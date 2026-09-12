@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatVND } from "@/lib/format";
 import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
+import { Carousel, CountUp } from "@/components/motion-extra";
 
 export const Route = createFileRoute("/")({
   head: () => ({
