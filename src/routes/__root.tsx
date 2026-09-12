@@ -17,6 +17,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ChatWidget } from "@/components/chat-widget";
 import { Toaster } from "@/components/ui/sonner";
+import { CursorGlow, ScrollProgress } from "@/components/motion-extra";
 
 function NotFoundComponent() {
   return (
