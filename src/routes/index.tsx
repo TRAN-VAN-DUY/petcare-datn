@@ -7,6 +7,7 @@ import { formatVND } from "@/lib/format";
 import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
 import { Carousel, CountUp } from "@/components/motion-extra";
 import { HeroGather } from "@/components/hero-gather";
+import { DirectorSlider } from "@/components/director-slider";
 
 
 export const Route = createFileRoute("/")({
@@ -136,6 +137,8 @@ function Home() {
           </div>
         </div>
       </section>
+
+      <DirectorSlider />
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

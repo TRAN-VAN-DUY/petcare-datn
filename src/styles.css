@@ -843,3 +843,122 @@
   z-index: 15;
   background: radial-gradient(58% 50% at 50% 45%, color-mix(in oklab, var(--background) 88%, transparent) 0%, color-mix(in oklab, var(--background) 45%, transparent) 62%, transparent 78%);
 }
+
+/* ============ Director slider (Vibe Direct style) ============ */
+.director-heading {
+  letter-spacing: -0.02em;
+}
+.director-track {
+  min-height: 320px;
+}
+.director-panel {
+  position: relative;
+  flex: 0 1 18%;
+  min-width: 0;
+  cursor: pointer;
+  transition: flex-basis 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+}
+.director-panel.is-active {
+  flex-basis: 32%;
+  cursor: default;
+}
+.director-panel.is-edge {
+  opacity: 0.55;
+}
+.director-frame {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid hsl(var(--border) / 0.5);
+  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7);
+  animation: card-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.director-frame img {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+  filter: saturate(0.85) brightness(0.8);
+}
+.director-panel.is-active .director-frame img,
+.director-panel:hover .director-frame img {
+  transform: scale(1.05);
+  filter: saturate(1.05) brightness(1);
+}
+.director-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(5, 10, 12, 0.55), transparent 45%);
+  pointer-events: none;
+}
+.director-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  white-space: nowrap;
+}
+.director-panel.is-active .director-label,
+.director-panel:not(.is-edge) .director-label {
+  opacity: 1;
+  transform: translateY(0);
+}
+.director-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--primary));
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+.director-panel:hover .director-icon {
+  transform: translateY(-3px);
+  box-shadow: 0 0 18px hsl(var(--primary) / 0.45);
+}
+.director-arrow {
+  position: absolute;
+  top: 38%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: hsl(var(--card) / 0.85);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+  backdrop-filter: blur(8px);
+  transition: transform 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+}
+.director-arrow:hover {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 0 24px hsl(var(--primary) / 0.5);
+  transform: scale(1.1);
+}
+.director-phrase {
+  animation: director-phrase-in 0.45s ease both;
+}
+@keyframes director-phrase-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .director-panel { flex-basis: 26%; }
+  .director-panel.is-active { flex-basis: 48%; }
+  .director-panel.is-edge { display: none; }
+  .director-track { min-height: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .director-panel, .director-frame, .director-frame img, .director-label, .director-icon, .director-arrow {
+    transition: none !important;
+    animation: none !important;
+  }
+}
