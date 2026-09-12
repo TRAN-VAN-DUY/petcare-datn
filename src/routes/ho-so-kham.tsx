@@ -82,7 +82,7 @@ function RecordsPage() {
         Toàn bộ lịch hẹn và kết quả khám của các bé cưng nhà bạn.
       </p>
 
-      <div className="mt-10 space-y-4">
+      <div className="mt-10 space-y-4 stagger-children">
         {(data ?? []).map((a) => (
           <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover">
             <div className="flex flex-wrap items-start justify-between gap-3">
