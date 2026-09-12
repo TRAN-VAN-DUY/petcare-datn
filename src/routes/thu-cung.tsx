@@ -101,8 +101,8 @@ function PetsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Thú cưng của tôi</h1>
+    <div className="page-aura mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <h1 className="animate-rise text-4xl font-bold">Thú cưng của tôi</h1>
       <p className="mt-3 text-muted-foreground">
         Một tài khoản có thể quản lý nhiều bé cưng khác nhau.
       </p>
@@ -110,7 +110,7 @@ function PetsPage() {
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="grid gap-4 sm:grid-cols-2">
           {(pets ?? []).map((p) => (
-            <article key={p.id} className="rounded-2xl p-6 glass-card">
+            <article key={p.id} className="rounded-2xl p-6 glass-card lift-hover">
               <div className="flex items-start justify-between">
                 <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
                   <PawPrint className="size-5" />
@@ -138,13 +138,13 @@ function PetsPage() {
             </article>
           ))}
           {(pets ?? []).length === 0 && (
-            <p className="rounded-2xl p-8 text-sm text-muted-foreground glass-card">
+            <p className="rounded-2xl p-8 text-sm text-muted-foreground glass-card lift-hover">
               Bạn chưa thêm bé cưng nào.
             </p>
           )}
         </div>
 
-        <aside className="h-fit space-y-4 rounded-2xl p-6 glass-card">
+        <aside className="h-fit space-y-4 rounded-2xl p-6 glass-card lift-hover">
           <h2 className="text-lg font-semibold">Thêm thú cưng</h2>
           <div className="space-y-2">
             <Label htmlFor="p-name">Tên</Label>

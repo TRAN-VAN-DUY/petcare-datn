@@ -48,7 +48,7 @@ export function ChatWidget() {
   return (
     <>
       {open && (
-        <div className="animate-rise fixed bottom-24 right-4 z-50 flex h-[30rem] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl glass-card">
+        <div className="animate-rise fixed bottom-24 right-4 z-50 flex h-[30rem] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl glass-card lift-hover">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">

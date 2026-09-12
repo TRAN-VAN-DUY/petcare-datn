@@ -117,7 +117,7 @@ function ServicesPage() {
         Chọn dịch vụ phù hợp với bé cưng của bạn. Nhấn trái tim để lưu lại và đặt lịch sau.
       </p>
 
-      <div className="animate-rise mt-8 grid gap-3 rounded-2xl p-4 glass-card sm:grid-cols-3">
+      <div className="animate-rise mt-8 grid gap-3 rounded-2xl p-4 glass-card lift-hover sm:grid-cols-3">
         <Input
           placeholder="Tìm dịch vụ…"
           value={search}
@@ -154,7 +154,7 @@ function ServicesPage() {
         {filtered.map((s) => {
           const isFav = favorites?.includes(s.id);
           return (
-            <Tilt3D key={s.id} className="flex h-full flex-col rounded-2xl p-6 glass-card">
+            <Tilt3D key={s.id} className="flex h-full flex-col rounded-2xl p-6 glass-card lift-hover">
               <div className="flex items-start justify-between gap-3">
                 <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
                 <Button

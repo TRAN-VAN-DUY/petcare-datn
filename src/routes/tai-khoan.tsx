@@ -59,13 +59,13 @@ function AccountPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Thông tin cá nhân</h1>
+    <div className="page-aura mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <h1 className="animate-rise text-4xl font-bold">Thông tin cá nhân</h1>
       <p className="mt-3 text-sm text-muted-foreground">
         Vai trò: {roles.length ? roles.join(", ") : "khách hàng"}
       </p>
 
-      <div className="mt-8 space-y-4 rounded-2xl p-6 glass-card">
+      <div className="mt-8 space-y-4 rounded-2xl p-6 glass-card lift-hover">
         <div className="space-y-2">
           <Label>Email</Label>
           <Input value={profile?.email ?? ""} readOnly />

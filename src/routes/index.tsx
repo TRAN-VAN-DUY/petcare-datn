@@ -142,7 +142,7 @@ function Home() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {highlights.map((h, i) => (
             <Reveal key={h.title} delay={i * 90}>
-              <Tilt3D className="h-full rounded-2xl p-6 glass-card">
+              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
               <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <h.icon className="size-5" />
               </span>
@@ -171,7 +171,7 @@ function Home() {
 
         <Marquee className="mt-8" duration={55}>
           {(services ?? []).map((s) => (
-            <Tilt3D key={s.id} className="w-[320px] rounded-2xl p-6 glass-card">
+            <Tilt3D key={s.id} className="w-[320px] rounded-2xl p-6 glass-card lift-hover">
               <Link to="/dich-vu" className="block">
                 <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
                 <h3 className="mt-2 text-lg font-semibold">{s.name}</h3>
@@ -190,7 +190,7 @@ function Home() {
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(doctors ?? []).map((d, i) => (
             <Reveal key={d.id} delay={i * 90}>
-              <Tilt3D className="h-full rounded-2xl p-6 glass-card">
+              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
               <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
                 {d.full_name.split(" ").slice(-1)[0]?.[0]}
               </div>
