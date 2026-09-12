@@ -70,10 +70,11 @@ export function HeroGather() {
       const r = root.getBoundingClientRect();
       const vh = window.innerHeight || 1;
       // tiến trình "tụ lại" điều khiển bằng cuộn chuột: 0 = tản ra, 1 = chồng ảnh
-      const sc = clamp01(-r.top / (vh * 0.62));
+      // tốc độ thu nhanh hơn: cuộn 1/2 màn hình là đã tụ hoàn toàn
+      const sc = clamp01(-r.top / (vh * 0.5));
       const gather = easeOut(sc);
       // sau khi tụ xong thì trôi đi và mờ dần
-      const after = clamp01((-r.top - vh * 0.62) / (vh * 0.6));
+      const after = clamp01((-r.top - vh * 0.5) / (vh * 0.55));
       const scale = Math.min(1, r.width / 1200);
 
       nodes.forEach((node, i) => {
