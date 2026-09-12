@@ -94,7 +94,13 @@ export function DirectorSlider() {
       </div>
 
       {/* slider track */}
-      <div className="director-track relative mx-auto mt-8 flex items-stretch justify-center gap-3 px-2">
+      <div
+        className="director-track relative mx-auto mt-8 flex items-stretch justify-center gap-3 px-2"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setTimeout(() => setPaused(false), 4000)}
+      >
         {visible.map((s) => {
           const abs = Math.abs(s.off);
           return (
