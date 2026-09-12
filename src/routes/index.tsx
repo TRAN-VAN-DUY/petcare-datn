@@ -165,7 +165,7 @@ function Home() {
               Giá minh bạch, thời lượng rõ ràng cho từng dịch vụ.
             </p>
           </div>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="arrow-nudge">
             <Link to="/dich-vu">
               Tất cả dịch vụ <ArrowRight className="size-4" />
             </Link>
