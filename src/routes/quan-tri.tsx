@@ -88,8 +88,8 @@ function StaffPage() {
   const isAdmin = hasRole("admin");
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Khu vực nhân viên</h1>
+    <div className="page-aura mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <h1 className="animate-rise text-4xl font-bold">Khu vực nhân viên</h1>
       <p className="mt-3 text-muted-foreground">
         Quản lý toàn bộ hoạt động của phòng khám theo vai trò của bạn.
       </p>
@@ -195,7 +195,7 @@ function AppointmentsPanel() {
 
       <div className="mt-6 space-y-4">
         {rows.map((a) => (
-          <article key={a.id} className="rounded-2xl p-6 glass-card">
+          <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold">
@@ -297,7 +297,7 @@ function AppointmentsPanel() {
           </article>
         ))}
         {rows.length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card">
+          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover">
             Không có lịch hẹn nào.
           </p>
         )}
@@ -484,7 +484,7 @@ function ServicesPanel() {
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-3">
         {(services ?? []).map((s) => (
-          <div key={s.id} className="flex flex-wrap items-center gap-3 rounded-2xl p-4 glass-card">
+          <div key={s.id} className="flex flex-wrap items-center gap-3 rounded-2xl p-4 glass-card lift-hover">
             <div className="min-w-48 flex-1">
               <p className="font-semibold">{s.name}</p>
               <p className="text-xs text-muted-foreground">
@@ -508,7 +508,7 @@ function ServicesPanel() {
         ))}
       </div>
 
-      <aside className="h-fit space-y-3 rounded-2xl p-6 glass-card">
+      <aside className="h-fit space-y-3 rounded-2xl p-6 glass-card lift-hover">
         <h3 className="text-lg font-semibold">Thêm dịch vụ</h3>
         <Input
           placeholder="Tên dịch vụ"
@@ -588,7 +588,7 @@ function DoctorsPanel() {
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="grid gap-3 sm:grid-cols-2">
         {(doctors ?? []).map((d) => (
-          <div key={d.id} className="rounded-2xl p-5 glass-card">
+          <div key={d.id} className="rounded-2xl p-5 glass-card lift-hover">
             <p className="font-semibold">{d.full_name}</p>
             <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
             <p className="mt-2 text-sm text-muted-foreground">{d.achievements}</p>
@@ -607,7 +607,7 @@ function DoctorsPanel() {
         ))}
       </div>
 
-      <aside className="h-fit space-y-3 rounded-2xl p-6 glass-card">
+      <aside className="h-fit space-y-3 rounded-2xl p-6 glass-card lift-hover">
         <h3 className="text-lg font-semibold">Thêm bác sĩ</h3>
         <Input
           placeholder="Họ tên"
@@ -679,7 +679,7 @@ function UsersPanel() {
   return (
     <div className="space-y-3">
       {(data ?? []).map((u) => (
-        <div key={u.id} className="flex flex-wrap items-center gap-4 rounded-2xl p-5 glass-card">
+        <div key={u.id} className="flex flex-wrap items-center gap-4 rounded-2xl p-5 glass-card lift-hover">
           <div className="min-w-56 flex-1">
             <p className="font-semibold">{u.full_name || "(chưa đặt tên)"}</p>
             <p className="text-sm text-muted-foreground">

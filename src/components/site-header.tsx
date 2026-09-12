@@ -27,8 +27,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
+        <Link to="/" className="group flex items-center gap-2">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110">
             <PawPrint className="size-5" />
           </span>
           <span className="font-display text-lg font-semibold tracking-tight">PetCare Clinic</span>
@@ -39,7 +39,7 @@ export function SiteHeader() {
             <Link
               key={item.to}
               to={item.to}
-              className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="story-link rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               activeProps={{ className: "text-foreground bg-secondary" }}
               activeOptions={{ exact: item.to === "/" }}
             >

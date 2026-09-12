@@ -340,3 +340,149 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- page-level motion ---------- */
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@utility page-enter {
+  animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ambient grid + glow behind any page section */
+@utility page-aura {
+  position: relative;
+  isolation: isolate;
+}
+
+@utility page-aura {
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 80px 80px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
+    opacity: 0.35;
+    animation: grid-drift 30s linear infinite;
+    pointer-events: none;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: -160px;
+    left: 50%;
+    z-index: -1;
+    width: 760px;
+    height: 420px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse,
+      color-mix(in oklab, var(--primary) 16%, transparent) 0%,
+      transparent 70%
+    );
+    filter: blur(30px);
+    animation: orbit-soft 22s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+
+/* animated underline for nav links */
+@utility story-link {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 4px;
+    left: 12px;
+    right: 12px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+/* subtle lift for every glass surface */
+@utility lift-hover {
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.4s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-glow);
+  }
+}
+
+/* staggered list entry */
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) rotateX(10deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateX(0);
+  }
+}
+
+@utility stagger-children {
+  & > * {
+    animation: stagger-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  & > *:nth-child(1) {
+    animation-delay: 0.04s;
+  }
+  & > *:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  & > *:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  & > *:nth-child(4) {
+    animation-delay: 0.22s;
+  }
+  & > *:nth-child(5) {
+    animation-delay: 0.28s;
+  }
+  & > *:nth-child(6) {
+    animation-delay: 0.34s;
+  }
+  & > *:nth-child(7) {
+    animation-delay: 0.4s;
+  }
+  & > *:nth-child(8) {
+    animation-delay: 0.46s;
+  }
+  & > *:nth-child(n + 9) {
+    animation-delay: 0.52s;
+  }
+}

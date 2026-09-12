@@ -92,7 +92,7 @@ function AuthPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-16">
+    <div className="page-aura mx-auto flex max-w-md flex-col px-4 py-16">
       <div className="flex items-center gap-2 self-center">
         <span className="flex size-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
           <PawPrint className="size-5" />
@@ -100,7 +100,7 @@ function AuthPage() {
         <span className="font-display text-xl font-semibold">PetCare Clinic</span>
       </div>
 
-      <div className="mt-8 rounded-2xl p-6 glass-card">
+      <div className="mt-8 rounded-2xl p-6 glass-card lift-hover">
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="signin">Đăng nhập</TabsTrigger>

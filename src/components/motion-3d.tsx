@@ -77,7 +77,7 @@ export function Tilt3D({
   };
 
   return (
-    <div className="scene-3d">
+    <div className="scene-3d h-full">
       <div
         ref={ref}
         onPointerMove={handleMove}

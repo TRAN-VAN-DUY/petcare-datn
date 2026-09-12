@@ -76,15 +76,15 @@ function RecordsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Hồ sơ khám bệnh</h1>
+    <div className="page-aura mx-auto max-w-5xl px-4 py-16 sm:px-6">
+      <h1 className="animate-rise text-4xl font-bold">Hồ sơ khám bệnh</h1>
       <p className="mt-3 text-muted-foreground">
         Toàn bộ lịch hẹn và kết quả khám của các bé cưng nhà bạn.
       </p>
 
-      <div className="mt-10 space-y-4">
+      <div className="mt-10 space-y-4 stagger-children">
         {(data ?? []).map((a) => (
-          <article key={a.id} className="rounded-2xl p-6 glass-card">
+          <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">
@@ -145,7 +145,7 @@ function RecordsPage() {
         ))}
 
         {(data ?? []).length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card">
+          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover">
             Chưa có lịch hẹn nào.{" "}
             <Link to="/dat-lich" className="text-primary underline">
               Đặt lịch ngay

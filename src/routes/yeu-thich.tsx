@@ -86,9 +86,9 @@ function FavoritesPage() {
         Tích chọn các dịch vụ muốn sử dụng rồi chuyển sang trang đặt lịch.
       </p>
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-8 space-y-3 stagger-children">
         {rows.map((r) => (
-          <div key={r.service_id} className="flex items-center gap-4 rounded-2xl p-5 glass-card">
+          <div key={r.service_id} className="flex items-center gap-4 rounded-2xl p-5 glass-card lift-hover">
             <Checkbox
               checked={selected.includes(r.service_id)}
               onCheckedChange={(checked) =>
@@ -116,7 +116,7 @@ function FavoritesPage() {
           </div>
         ))}
         {rows.length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card">
+          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover">
             Bạn chưa lưu dịch vụ nào.{" "}
             <Link to="/dich-vu" className="text-primary underline">
               Khám phá dịch vụ
@@ -126,7 +126,7 @@ function FavoritesPage() {
       </div>
 
       {rows.length > 0 && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 glass-card">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 glass-card lift-hover">
           <div>
             <p className="text-sm text-muted-foreground">Đã chọn {selected.length} dịch vụ</p>
             <p className="font-display text-2xl font-bold">{formatVND(total)}</p>

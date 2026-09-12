@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -108,6 +109,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+function AnimatedMain() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  return (
+    <main className="flex-1">
+      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <div key={pathname} className="page-enter">
+        <Outlet />
+      </div>
+    </main>
+  );
+}
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="vi" className="dark">
@@ -130,10 +143,7 @@ function RootComponent() {
       <AuthProvider>
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
-          <main className="flex-1">
-            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
-          </main>
+          <AnimatedMain />
           <SiteFooter />
         </div>
         <ChatWidget />
