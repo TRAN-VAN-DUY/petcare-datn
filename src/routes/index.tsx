@@ -7,6 +7,7 @@ import { formatVND } from "@/lib/format";
 import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
 import { Carousel, CountUp } from "@/components/motion-extra";
 import { HeroGather } from "@/components/hero-gather";
+import { DirectorSlider } from "@/components/director-slider";
 
 
 export const Route = createFileRoute("/")({
@@ -92,6 +93,7 @@ function Home() {
 
         {/* Bộ ảnh tản ra rồi tụ lại quanh tiêu đề */}
         <HeroGather />
+        <DirectorSlider />
 
 
         <div className="relative z-20 mx-auto max-w-5xl px-4 pb-28 pt-24 text-center sm:px-6 lg:pb-36 lg:pt-32">
