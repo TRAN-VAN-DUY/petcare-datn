@@ -100,7 +100,7 @@ function AuthPage() {
         <span className="font-display text-xl font-semibold">PetCare Clinic</span>
       </div>
 
-      <div className="mt-8 rounded-2xl p-6 glass-card lift-hover">
+      <div className="mt-8 rounded-2xl p-6 glass-card lift-hover shine-hover">
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="signin">Đăng nhập</TabsTrigger>

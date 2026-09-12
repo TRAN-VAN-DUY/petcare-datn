@@ -17,6 +17,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ChatWidget } from "@/components/chat-widget";
 import { Toaster } from "@/components/ui/sonner";
+import { CursorGlow, ScrollProgress } from "@/components/motion-extra";
 
 function NotFoundComponent() {
   return (
@@ -141,7 +142,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="flex min-h-screen flex-col">
+        <ScrollProgress />
+        <CursorGlow />
+        <div className="relative z-10 flex min-h-screen flex-col">
           <SiteHeader />
           <AnimatedMain />
           <SiteFooter />

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatVND } from "@/lib/format";
 import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
+import { Carousel, CountUp } from "@/components/motion-extra";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -101,23 +102,25 @@ function Home() {
               tảng duy nhất.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg">
+              <Button asChild size="lg" className="shine-hover arrow-nudge">
                 <Link to="/dat-lich">
                   Đặt lịch ngay <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="secondary">
+              <Button asChild size="lg" variant="secondary" className="shine-hover">
                 <Link to="/dich-vu">Xem bảng giá dịch vụ</Link>
               </Button>
             </div>
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6">
               {[
-                { k: "12+", v: "Năm kinh nghiệm" },
-                { k: "20K+", v: "Lượt khám mỗi năm" },
-                { k: "4.9/5", v: "Đánh giá khách hàng" },
+                { n: 12, suffix: "+", decimals: 0, v: "Năm kinh nghiệm" },
+                { n: 20, suffix: "K+", decimals: 0, v: "Lượt khám mỗi năm" },
+                { n: 4.9, suffix: "/5", decimals: 1, v: "Đánh giá khách hàng" },
               ].map((s) => (
                 <div key={s.v}>
-                  <dt className="font-display text-2xl font-bold text-primary">{s.k}</dt>
+                  <dt className="font-display text-2xl font-bold text-primary">
+                    <CountUp value={s.n} decimals={s.decimals} suffix={s.suffix} />
+                  </dt>
                   <dd className="mt-1 text-xs text-muted-foreground">{s.v}</dd>
                 </div>
               ))}
@@ -142,7 +145,7 @@ function Home() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {highlights.map((h, i) => (
             <Reveal key={h.title} delay={i * 90}>
-              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
+              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover">
               <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <h.icon className="size-5" />
               </span>
@@ -162,7 +165,7 @@ function Home() {
               Giá minh bạch, thời lượng rõ ràng cho từng dịch vụ.
             </p>
           </div>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="arrow-nudge">
             <Link to="/dich-vu">
               Tất cả dịch vụ <ArrowRight className="size-4" />
             </Link>
@@ -171,7 +174,7 @@ function Home() {
 
         <Marquee className="mt-8" duration={55}>
           {(services ?? []).map((s) => (
-            <Tilt3D key={s.id} className="w-[320px] rounded-2xl p-6 glass-card lift-hover">
+            <Tilt3D key={s.id} className="w-[320px] rounded-2xl p-6 glass-card lift-hover shine-hover">
               <Link to="/dich-vu" className="block">
                 <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
                 <h3 className="mt-2 text-lg font-semibold">{s.name}</h3>
@@ -187,20 +190,20 @@ function Home() {
         <Reveal as="div">
           <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
         </Reveal>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(doctors ?? []).map((d, i) => (
-            <Reveal key={d.id} delay={i * 90}>
-              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
+        <Carousel
+          className="mt-8"
+          perView={3}
+          items={(doctors ?? []).map((d) => (
+            <Tilt3D key={d.id} className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover shine-hover">
               <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
                 {d.full_name.split(" ").slice(-1)[0]?.[0]}
               </div>
               <h3 className="mt-4 text-base font-semibold">{d.full_name}</h3>
               <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
               <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{d.achievements}</p>
-              </Tilt3D>
-            </Reveal>
+            </Tilt3D>
           ))}
-        </div>
+        />
       </section>
     </div>
   );

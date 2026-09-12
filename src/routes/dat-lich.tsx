@@ -212,7 +212,7 @@ function BookingPage() {
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-6">
-          <section className="rounded-2xl p-6 glass-card lift-hover">
+          <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
             <h2 className="text-lg font-semibold">1. Thông tin chủ nuôi</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -241,7 +241,7 @@ function BookingPage() {
             </p>
           </section>
 
-          <section className="rounded-2xl p-6 glass-card lift-hover">
+          <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
             <h2 className="text-lg font-semibold">2. Chọn thú cưng</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(pets ?? []).map((p) => (
@@ -294,7 +294,7 @@ function BookingPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl p-6 glass-card lift-hover">
+          <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
             <h2 className="text-lg font-semibold">3. Chọn dịch vụ</h2>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {(services ?? []).map((s) => (
@@ -315,7 +315,7 @@ function BookingPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl p-6 glass-card lift-hover">
+          <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
             <h2 className="text-lg font-semibold">4. Chọn bác sĩ & thời gian</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(doctors ?? []).map((d) => (

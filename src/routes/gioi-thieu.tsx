@@ -71,7 +71,7 @@ function AboutPage() {
       <div className="mt-12 grid gap-4 md:grid-cols-3 scene-3d">
         {values.map((v, i) => (
           <Reveal key={v.title} delay={i * 90}>
-            <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
+            <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover">
             <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <v.icon className="size-5" />
             </span>
@@ -91,7 +91,7 @@ function AboutPage() {
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {(doctors ?? []).map((d, i) => (
           <Reveal key={d.id} delay={i * 80}>
-            <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
+            <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover">
             <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
               {d.full_name.split(" ").slice(-1)[0]?.[0]}
             </div>
