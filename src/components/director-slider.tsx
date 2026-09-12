@@ -11,6 +11,7 @@ import {
   Stethoscope,
   Syringe,
   PawPrint,
+  type LucideIcon,
 } from "lucide-react";
 import slideExam from "@/assets/slide-exam.jpg";
 import slideGroom from "@/assets/slide-groom.jpg";
@@ -106,7 +107,10 @@ export function DirectorSlider() {
               </div>
               <div className="director-label">
                 <span className="director-icon">
-                  <s.icon className="h-4 w-4" />
+                  {(() => {
+                    const Icon = s.icon as LucideIcon;
+                    return <Icon className="h-4 w-4" />;
+                  })()}
                 </span>
                 <span className="font-display text-sm font-semibold">{s.label}</span>
               </div>
