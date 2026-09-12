@@ -486,3 +486,227 @@
     animation-delay: 0.52s;
   }
 }
+
+/* ---------- reference-page motion pack ---------- */
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-slide-up {
+  animation: slide-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-up {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.97);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@utility animate-card-up {
+  animation: card-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* top scroll progress bar */
+@utility scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+
+  & > span {
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform-origin: left;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    box-shadow: 0 0 12px color-mix(in oklab, var(--primary) 60%, transparent);
+    transition: transform 0.12s linear;
+  }
+}
+
+/* pointer spotlight */
+@utility cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 440px;
+  height: 440px;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--primary) 12%, transparent) 0%,
+    transparent 65%
+  );
+
+  &.is-on {
+    opacity: 1;
+  }
+}
+
+/* horizontal carousel */
+@utility carousel-track {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 0.25rem;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility carousel-item {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  width: calc((100% - (var(--per-view) - 1) * 1rem) / var(--per-view));
+  min-width: 260px;
+}
+
+@utility carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.3s ease,
+    border-color 0.3s ease;
+
+  &:hover {
+    color: var(--primary);
+    border-color: color-mix(in oklab, var(--primary) 50%, transparent);
+    transform: scale(1.08);
+  }
+}
+
+@utility carousel-dot {
+  height: 6px;
+  width: 18px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  transition:
+    width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.4s ease;
+
+  &.is-active {
+    width: 34px;
+    background: var(--primary);
+  }
+}
+
+/* auto advancing tabs */
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@utility auto-tab {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+  transition:
+    color 0.3s ease,
+    border-color 0.3s ease,
+    background 0.3s ease;
+
+  &:hover {
+    color: var(--foreground);
+  }
+
+  &.is-active {
+    color: var(--foreground);
+    border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+    background: color-mix(in oklab, var(--primary) 10%, transparent);
+  }
+}
+
+@utility auto-tab-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: left;
+  background: var(--primary);
+  animation: tab-progress linear forwards;
+}
+
+/* shine sweep across a surface on hover */
+@keyframes shine-sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+@utility shine-hover {
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--foreground) 12%, transparent),
+      transparent
+    );
+    transform: translateX(-120%) skewX(-18deg);
+    pointer-events: none;
+  }
+
+  &:hover::after {
+    animation: shine-sweep 0.9s ease;
+  }
+}
+
+/* arrow nudge inside links/buttons */
+@utility arrow-nudge {
+  & svg {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &:hover svg {
+    transform: translateX(3px);
+  }
+}
