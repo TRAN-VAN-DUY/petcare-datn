@@ -152,16 +152,16 @@ export function DirectorSlider() {
                   </div>
                   <div className="director-shade" />
                 </div>
-                <span className="director-card-icon">
-                  <Icon className="h-4 w-4" />
-                </span>
               </div>
               <span className="director-card-hover-cta" aria-hidden="true">
                 <span>Đặt lịch ngay</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </span>
               <span className="director-card-label">
-                <span className="director-grad">{s.label}</span>
+                <span className="director-card-icon" aria-hidden="true">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span>{s.label}</span>
               </span>
             </Link>
           );
