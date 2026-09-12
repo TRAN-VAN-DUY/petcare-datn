@@ -86,7 +86,7 @@ function FavoritesPage() {
         Tích chọn các dịch vụ muốn sử dụng rồi chuyển sang trang đặt lịch.
       </p>
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-8 space-y-3 stagger-children">
         {rows.map((r) => (
           <div key={r.service_id} className="flex items-center gap-4 rounded-2xl p-5 glass-card lift-hover">
             <Checkbox
