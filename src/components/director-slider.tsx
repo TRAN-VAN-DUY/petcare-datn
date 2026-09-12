@@ -40,12 +40,23 @@ const phrases = [
 export function DirectorSlider() {
   const [index, setIndex] = useState(0);
   const [phrase, setPhrase] = useState(0);
+  const [paused, setPaused] = useState(false);
   const n = slides.length;
 
   useEffect(() => {
     const t = setInterval(() => setPhrase((p) => (p + 1) % phrases.length), 3200);
     return () => clearInterval(t);
   }, []);
+
+  // auto-advance like the reference — slides slide sideways on their own,
+  // pausing while the user hovers/touches the slider
+  useEffect(() => {
+    if (paused) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % n), 3000);
+    return () => clearInterval(t);
+  }, [paused, n]);
 
   // 5 visible panels: active center, 2 each side
   const visible = [-2, -1, 0, 1, 2].map((off) => {
@@ -83,7 +94,13 @@ export function DirectorSlider() {
       </div>
 
       {/* slider track */}
-      <div className="director-track relative mx-auto mt-8 flex items-stretch justify-center gap-3 px-2">
+      <div
+        className="director-track relative mx-auto mt-8 flex items-stretch justify-center gap-3 px-2"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setTimeout(() => setPaused(false), 4000)}
+      >
         {visible.map((s) => {
           const abs = Math.abs(s.off);
           return (
