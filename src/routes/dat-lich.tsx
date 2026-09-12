@@ -20,9 +20,10 @@ import { formatVND, SPECIES } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dat-lich")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    services: typeof search.services === "string" ? search.services : "",
-  }),
+  validateSearch: (search: Record<string, unknown>): { services?: string } => {
+    const value = search["services"];
+    return typeof value === "string" && value ? { services: value } : {};
+  },
   head: () => ({
     meta: [
       { title: "Đặt lịch hẹn khám thú cưng — PetCare Clinic" },
@@ -155,10 +156,22 @@ function BookingPage() {
 
   const submit = async () => {
     if (!user) return;
-    if (!petId) return toast.error("Vui lòng chọn thú cưng.");
-    if (chosen.length === 0) return toast.error("Vui lòng chọn ít nhất một dịch vụ.");
-    if (!doctorId) return toast.error("Vui lòng chọn bác sĩ.");
-    if (!slot) return toast.error("Vui lòng chọn khung giờ.");
+    if (!petId) {
+      toast.error("Vui lòng chọn thú cưng.");
+      return;
+    }
+    if (chosen.length === 0) {
+      toast.error("Vui lòng chọn ít nhất một dịch vụ.");
+      return;
+    }
+    if (!doctorId) {
+      toast.error("Vui lòng chọn bác sĩ.");
+      return;
+    }
+    if (!slot) {
+      toast.error("Vui lòng chọn khung giờ.");
+      return;
+    }
 
     setSubmitting(true);
     const { data: appt, error } = await supabase

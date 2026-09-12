@@ -154,7 +154,10 @@ function AppointmentsPanel() {
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ["staff-appointments"] });
 
-  const update = async (id: string, patch: Record<string, unknown>) => {
+  const update = async (
+    id: string,
+    patch: { doctor_id?: string; status?: string; payment_status?: string },
+  ) => {
     const { error } = await supabase.from("appointments").update(patch).eq("id", id);
     if (error) {
       toast.error("Cập nhật thất bại.");
@@ -358,7 +361,10 @@ function RecordDialog({
         .from("medical_records")
         .update(form)
         .eq("id", existing.id);
-      if (error) return toast.error("Lưu thất bại.");
+      if (error) {
+        toast.error("Lưu thất bại.");
+        return;
+      }
     } else {
       const { error } = await supabase.from("medical_records").insert({
         ...form,
@@ -366,7 +372,10 @@ function RecordDialog({
         pet_id: appointment.pet_id,
         doctor_id: appointment.doctor_id,
       });
-      if (error) return toast.error("Lưu thất bại.");
+      if (error) {
+        toast.error("Lưu thất bại.");
+        return;
+      }
     }
     onSaved();
     toast.success("Đã lưu hồ sơ bệnh án");
@@ -452,7 +461,10 @@ function ServicesPanel() {
       price: Number(form.price || 0),
       duration_minutes: Number(form.duration_minutes || 30),
     });
-    if (error) return toast.error("Không thêm được dịch vụ.");
+    if (error) {
+      toast.error("Không thêm được dịch vụ.");
+      return;
+    }
     setForm({ ...form, name: "", price: "", description: "" });
     refresh();
     toast.success("Đã thêm dịch vụ");
@@ -563,7 +575,10 @@ function DoctorsPanel() {
       achievements: form.achievements,
       bio: form.bio,
     });
-    if (error) return toast.error("Không thêm được bác sĩ.");
+    if (error) {
+      toast.error("Không thêm được bác sĩ.");
+      return;
+    }
     setForm({ full_name: "", years_experience: "1", achievements: "", bio: "" });
     refresh();
     toast.success("Đã thêm bác sĩ");
@@ -650,7 +665,10 @@ function UsersPanel() {
   const setRole = async (userId: string, role: AppRole, enabled: boolean) => {
     if (enabled) {
       const { error } = await supabase.from("user_roles").insert({ user_id: userId, role });
-      if (error) return toast.error("Không cấp được quyền.");
+      if (error) {
+        toast.error("Không cấp được quyền.");
+        return;
+      }
     } else {
       await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", role);
     }
