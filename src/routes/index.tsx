@@ -1,24 +1,196 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, CalendarCheck, HeartPulse, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
+import heroPets from "@/assets/hero-pets.jpg";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { formatVND } from "@/lib/format";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "PetCare Clinic — Đặt lịch khám & chăm sóc thú cưng" },
+      {
+        name: "description",
+        content:
+          "Phòng khám thú cưng hiện đại: đặt lịch online, hồ sơ bệnh án số và trợ lý ảo tư vấn 24/7.",
+      },
+      { property: "og:title", content: "PetCare Clinic — Chăm sóc thú cưng toàn diện" },
+      {
+        property: "og:description",
+        content: "Đặt lịch khám, spa, tiêm phòng cho thú cưng chỉ trong vài bước.",
+      },
+    ],
+  }),
+  component: Home,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const highlights = [
+  {
+    icon: Stethoscope,
+    title: "Bác sĩ giàu kinh nghiệm",
+    desc: "Đội ngũ bác sĩ thú y đa khoa, theo dõi sát từng ca bệnh.",
+  },
+  {
+    icon: CalendarCheck,
+    title: "Đặt lịch trong 1 phút",
+    desc: "Chọn bác sĩ, chọn giờ và nhận xác nhận ngay trên hệ thống.",
+  },
+  {
+    icon: HeartPulse,
+    title: "Hồ sơ bệnh án số",
+    desc: "Lịch sử khám, đơn thuốc và ghi chú luôn sẵn sàng khi bạn cần.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Thanh toán an toàn",
+    desc: "Quét mã QR tại quầy hoặc thanh toán online, minh bạch từng dịch vụ.",
+  },
+];
+
+function Home() {
+  const { data: services } = useQuery({
+    queryKey: ["featured-services"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("services")
+        .select("*")
+        .eq("is_active", true)
+        .order("price")
+        .limit(6);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: doctors } = useQuery({
+    queryKey: ["featured-doctors"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("doctors")
+        .select("*")
+        .eq("is_active", true)
+        .order("years_experience", { ascending: false })
+        .limit(4);
+      if (error) throw error;
+      return data;
+    },
+  });
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div>
+      <section className="relative overflow-hidden hero-glow">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
+          <div className="animate-rise">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs text-muted-foreground">
+              <Sparkles className="size-3.5 text-primary" />
+              Trợ lý ảo thông minh hỗ trợ 24/7
+            </span>
+            <h1 className="mt-6 text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+              Chăm sóc bé cưng <span className="text-gradient">như người thân</span> trong nhà
+            </h1>
+            <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
+              Đặt lịch khám, spa, tiêm phòng và theo dõi hồ sơ bệnh án của thú cưng trên một nền
+              tảng duy nhất.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button asChild size="lg">
+                <Link to="/dat-lich">
+                  Đặt lịch ngay <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="secondary">
+                <Link to="/dich-vu">Xem bảng giá dịch vụ</Link>
+              </Button>
+            </div>
+            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6">
+              {[
+                { k: "12+", v: "Năm kinh nghiệm" },
+                { k: "20K+", v: "Lượt khám mỗi năm" },
+                { k: "4.9/5", v: "Đánh giá khách hàng" },
+              ].map((s) => (
+                <div key={s.v}>
+                  <dt className="font-display text-2xl font-bold text-primary">{s.k}</dt>
+                  <dd className="mt-1 text-xs text-muted-foreground">{s.v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className="relative animate-float">
+            <div className="overflow-hidden rounded-3xl border border-border glow-ring">
+              <img
+                src={heroPets}
+                alt="Chó golden retriever và mèo được chăm sóc tại PetCare Clinic"
+                width={1600}
+                height={1104}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {highlights.map((h) => (
+            <div key={h.title} className="rounded-2xl p-6 glass-card">
+              <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <h.icon className="size-5" />
+              </span>
+              <h3 className="mt-4 text-base font-semibold">{h.title}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{h.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-bold">Dịch vụ nổi bật</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Giá minh bạch, thời lượng rõ ràng cho từng dịch vụ.
+            </p>
+          </div>
+          <Button asChild variant="ghost">
+            <Link to="/dich-vu">
+              Tất cả dịch vụ <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+        </div>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {(services ?? []).map((s) => (
+            <Link
+              key={s.id}
+              to="/dich-vu"
+              className="group rounded-2xl p-6 transition-transform glass-card hover:-translate-y-1"
+            >
+              <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
+              <h3 className="mt-2 text-lg font-semibold">{s.name}</h3>
+              <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{s.description}</p>
+              <p className="mt-4 font-display text-xl font-bold">{formatVND(s.price)}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {(doctors ?? []).map((d) => (
+            <div key={d.id} className="rounded-2xl p-6 glass-card">
+              <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
+                {d.full_name.split(" ").slice(-1)[0]?.[0]}
+              </div>
+              <h3 className="mt-4 text-base font-semibold">{d.full_name}</h3>
+              <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
+              <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{d.achievements}</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
