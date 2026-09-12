@@ -102,23 +102,25 @@ function Home() {
               tảng duy nhất.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg">
+              <Button asChild size="lg" className="shine-hover arrow-nudge">
                 <Link to="/dat-lich">
                   Đặt lịch ngay <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="secondary">
+              <Button asChild size="lg" variant="secondary" className="shine-hover">
                 <Link to="/dich-vu">Xem bảng giá dịch vụ</Link>
               </Button>
             </div>
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6">
               {[
-                { k: "12+", v: "Năm kinh nghiệm" },
-                { k: "20K+", v: "Lượt khám mỗi năm" },
-                { k: "4.9/5", v: "Đánh giá khách hàng" },
+                { n: 12, suffix: "+", decimals: 0, v: "Năm kinh nghiệm" },
+                { n: 20, suffix: "K+", decimals: 0, v: "Lượt khám mỗi năm" },
+                { n: 4.9, suffix: "/5", decimals: 1, v: "Đánh giá khách hàng" },
               ].map((s) => (
                 <div key={s.v}>
-                  <dt className="font-display text-2xl font-bold text-primary">{s.k}</dt>
+                  <dt className="font-display text-2xl font-bold text-primary">
+                    <CountUp value={s.n} decimals={s.decimals} suffix={s.suffix} />
+                  </dt>
                   <dd className="mt-1 text-xs text-muted-foreground">{s.v}</dd>
                 </div>
               ))}
