@@ -108,7 +108,7 @@ function PetsPage() {
       </p>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 stagger-children">
           {(pets ?? []).map((p) => (
             <article key={p.id} className="rounded-2xl p-6 glass-card lift-hover">
               <div className="flex items-start justify-between">
