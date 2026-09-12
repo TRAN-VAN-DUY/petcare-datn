@@ -94,28 +94,9 @@ function Home() {
           style={{ animationDelay: "-6s" }}
         />
 
-        {/* Bộ ảnh xếp nghiêng trôi phía sau tiêu đề */}
-        <div className="hero-fan" aria-hidden="true">
-          <div className="fan-card" style={{ left: "6%", top: "8%", ["--fan-rot" as string]: "-9deg", ["--fan-delay" as string]: "0.05s" }}>
-            <img src={petCorgi} alt="" loading="lazy" width={768} height={512} />
-          </div>
-          <div className="fan-card fan-hide-sm" style={{ left: "34%", top: "2%", ["--fan-rot" as string]: "4deg", ["--fan-delay" as string]: "0.15s" }}>
-            <img src={petVet} alt="" loading="lazy" width={768} height={512} />
-          </div>
-          <div className="fan-card" style={{ right: "5%", top: "10%", ["--fan-rot" as string]: "8deg", ["--fan-delay" as string]: "0.25s" }}>
-            <img src={petCat} alt="" loading="lazy" width={768} height={512} />
-          </div>
-          <div className="fan-card" style={{ left: "2%", bottom: "6%", ["--fan-rot" as string]: "7deg", ["--fan-delay" as string]: "0.35s" }}>
-            <img src={petSpa} alt="" loading="lazy" width={768} height={512} />
-          </div>
-          <div className="fan-card fan-hide-sm" style={{ left: "30%", bottom: "-4%", ["--fan-rot" as string]: "-6deg", ["--fan-delay" as string]: "0.45s" }}>
-            <img src={heroPets} alt="" loading="lazy" width={1600} height={1104} />
-          </div>
-          <div className="fan-card" style={{ right: "3%", bottom: "4%", ["--fan-rot" as string]: "-8deg", ["--fan-delay" as string]: "0.55s" }}>
-            <img src={petRabbit} alt="" loading="lazy" width={768} height={512} />
-          </div>
-          <div className="fan-dim" />
-        </div>
+        {/* Bộ ảnh tản ra rồi tụ lại quanh tiêu đề */}
+        <HeroGather />
+
 
         <div className="relative mx-auto max-w-5xl px-4 pb-28 pt-24 text-center sm:px-6 lg:pb-36 lg:pt-32">
           <div className="animate-rise">
