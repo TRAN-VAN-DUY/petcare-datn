@@ -142,7 +142,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="flex min-h-screen flex-col">
+        <ScrollProgress />
+        <CursorGlow />
+        <div className="relative z-10 flex min-h-screen flex-col">
           <SiteHeader />
           <AnimatedMain />
           <SiteFooter />
