@@ -15,6 +15,7 @@ import { Route as DatLichRouteImport } from './routes/dat-lich'
 import { Route as DichVuRouteImport } from './routes/dich-vu'
 import { Route as GioiThieuRouteImport } from './routes/gioi-thieu'
 import { Route as HoSoKhamRouteImport } from './routes/ho-so-kham'
+import { Route as QuanTriRouteImport } from './routes/quan-tri'
 import { Route as TaiKhoanRouteImport } from './routes/tai-khoan'
 import { Route as ThuCungRouteImport } from './routes/thu-cung'
 import { Route as YeuThichRouteImport } from './routes/yeu-thich'
@@ -49,6 +50,11 @@ const HoSoKhamRoute = HoSoKhamRouteImport.update({
   path: '/ho-so-kham',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuanTriRoute = QuanTriRouteImport.update({
+  id: '/quan-tri',
+  path: '/quan-tri',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TaiKhoanRoute = TaiKhoanRouteImport.update({
   id: '/tai-khoan',
   path: '/tai-khoan',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/dich-vu': typeof DichVuRoute
   '/gioi-thieu': typeof GioiThieuRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/dich-vu': typeof DichVuRoute
   '/gioi-thieu': typeof GioiThieuRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/dich-vu': typeof DichVuRoute
   '/gioi-thieu': typeof GioiThieuRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/dich-vu'
     | '/gioi-thieu'
     | '/ho-so-kham'
+    | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/dich-vu'
     | '/gioi-thieu'
     | '/ho-so-kham'
+    | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/dich-vu'
     | '/gioi-thieu'
     | '/ho-so-kham'
+    | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   DichVuRoute: typeof DichVuRoute
   GioiThieuRoute: typeof GioiThieuRoute
   HoSoKhamRoute: typeof HoSoKhamRoute
+  QuanTriRoute: typeof QuanTriRoute
   TaiKhoanRoute: typeof TaiKhoanRoute
   ThuCungRoute: typeof ThuCungRoute
   YeuThichRoute: typeof YeuThichRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HoSoKhamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quan-tri': {
+      id: '/quan-tri'
+      path: '/quan-tri'
+      fullPath: '/quan-tri'
+      preLoaderRoute: typeof QuanTriRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tai-khoan': {
       id: '/tai-khoan'
       path: '/tai-khoan'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   DichVuRoute: DichVuRoute,
   GioiThieuRoute: GioiThieuRoute,
   HoSoKhamRoute: HoSoKhamRoute,
+  QuanTriRoute: QuanTriRoute,
   TaiKhoanRoute: TaiKhoanRoute,
   ThuCungRoute: ThuCungRoute,
   YeuThichRoute: YeuThichRoute,
