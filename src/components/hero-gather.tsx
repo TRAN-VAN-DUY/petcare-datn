@@ -65,31 +65,37 @@ export function HeroGather() {
 
     const tick = (now: number) => {
       const t = now - start;
-      // tiến trình "tụ lại": 0 = tản ra, 1 = chồng ảnh giữa màn hình
-      const intro = easeOut(clamp01(t / 1400));
+      // hiện dần các tấm ảnh khi vừa vào trang (vẫn đang tản ra)
+      const appear = easeOut(clamp01((t - 150) / 900));
       const r = root.getBoundingClientRect();
-      const scrolled = clamp01(-r.top / Math.max(1, r.height));
+      const vh = window.innerHeight || 1;
+      // tiến trình "tụ lại" điều khiển bằng cuộn chuột: 0 = tản ra, 1 = chồng ảnh
+      const sc = clamp01(-r.top / (vh * 0.62));
+      const gather = easeOut(sc);
+      // sau khi tụ xong thì trôi đi và mờ dần
+      const after = clamp01((-r.top - vh * 0.62) / (vh * 0.6));
       const scale = Math.min(1, r.width / 1200);
 
       nodes.forEach((node, i) => {
         const c = CARDS[i]!;
-        const x = (c.sx + (c.gx - c.sx) * intro) * scale;
-        const y = (c.sy + (c.gy - c.sy) * intro) * scale;
+        const x = (c.sx + (c.gx - c.sx) * gather) * scale;
+        const y = (c.sy + (c.gy - c.sy) * gather) * scale;
         const bobY = Math.sin((t / c.dur) * Math.PI * 2) * c.ay;
         const bobX = Math.cos((t / c.dur) * Math.PI * 2) * c.ax;
         const px = mx * 26 * c.depth;
         const py = my * 20 * c.depth;
-        const drift = scrolled * 140 * c.depth;
-        const rot = c.rot * intro + mx * 3 * c.depth;
-        const s = (0.86 + 0.14 * intro) * (1 - scrolled * 0.08);
+        const drift = after * 180 * c.depth;
+        const rot = c.rot * gather + mx * 3 * c.depth;
+        const s = (1.06 - 0.06 * gather) * (1 - after * 0.1);
         node.style.transform = `translate3d(${x + bobX + px}px, ${y + bobY + py - drift}px, 0) rotate(${rot}deg) scale(${s})`;
-        node.style.opacity = String(Math.min(intro * 1.4, 1) * (1 - scrolled * 0.9));
+        node.style.opacity = String(appear * (1 - after * 0.95));
         node.style.zIndex = String(c.z);
       });
 
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
+
 
     return () => {
       cancelAnimationFrame(raf);
