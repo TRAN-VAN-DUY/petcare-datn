@@ -84,7 +84,7 @@ function RecordsPage() {
 
       <div className="mt-10 space-y-4 stagger-children">
         {(data ?? []).map((a) => (
-          <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover">
+          <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover shine-hover">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">
@@ -145,7 +145,7 @@ function RecordsPage() {
         ))}
 
         {(data ?? []).length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover">
+          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover shine-hover">
             Chưa có lịch hẹn nào.{" "}
             <Link to="/dat-lich" className="text-primary underline">
               Đặt lịch ngay

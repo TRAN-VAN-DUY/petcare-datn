@@ -110,7 +110,7 @@ function PetsPage() {
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="grid gap-4 sm:grid-cols-2 stagger-children">
           {(pets ?? []).map((p) => (
-            <article key={p.id} className="rounded-2xl p-6 glass-card lift-hover">
+            <article key={p.id} className="rounded-2xl p-6 glass-card lift-hover shine-hover">
               <div className="flex items-start justify-between">
                 <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
                   <PawPrint className="size-5" />
@@ -138,13 +138,13 @@ function PetsPage() {
             </article>
           ))}
           {(pets ?? []).length === 0 && (
-            <p className="rounded-2xl p-8 text-sm text-muted-foreground glass-card lift-hover">
+            <p className="rounded-2xl p-8 text-sm text-muted-foreground glass-card lift-hover shine-hover">
               Bạn chưa thêm bé cưng nào.
             </p>
           )}
         </div>
 
-        <aside className="h-fit space-y-4 rounded-2xl p-6 glass-card lift-hover">
+        <aside className="h-fit space-y-4 rounded-2xl p-6 glass-card lift-hover shine-hover">
           <h2 className="text-lg font-semibold">Thêm thú cưng</h2>
           <div className="space-y-2">
             <Label htmlFor="p-name">Tên</Label>

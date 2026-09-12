@@ -65,7 +65,7 @@ function AccountPage() {
         Vai trò: {roles.length ? roles.join(", ") : "khách hàng"}
       </p>
 
-      <div className="mt-8 space-y-4 rounded-2xl p-6 glass-card lift-hover">
+      <div className="mt-8 space-y-4 rounded-2xl p-6 glass-card lift-hover shine-hover">
         <div className="space-y-2">
           <Label>Email</Label>
           <Input value={profile?.email ?? ""} readOnly />
