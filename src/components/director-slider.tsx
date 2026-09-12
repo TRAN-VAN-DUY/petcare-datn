@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUp,
@@ -10,9 +10,10 @@ import {
   Sparkles,
   Stethoscope,
   Syringe,
-  PawPrint,
+  ArrowRight,
   type LucideIcon,
 } from "lucide-react";
+
 import slideExam from "@/assets/slide-exam.jpg";
 import slideGroom from "@/assets/slide-groom.jpg";
 import slideVaccine from "@/assets/slide-vaccine.jpg";
@@ -37,10 +38,14 @@ const phrases = [
   "Xem hồ sơ bệnh án của bé...",
 ];
 
+// spacing between cards along the arc (px)
+const SPACING = 250;
+
 export function DirectorSlider() {
-  const [index, setIndex] = useState(0);
   const [phrase, setPhrase] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const posRef = useRef(0);
+  const pausedRef = useRef(false);
   const n = slides.length;
 
   useEffect(() => {
@@ -48,21 +53,50 @@ export function DirectorSlider() {
     return () => clearInterval(t);
   }, []);
 
-  // auto-advance like the reference — slides slide sideways on their own,
-  // pausing while the user hovers/touches the slider
+  // Continuous horizontal glide: every card's coordinates (x along the arc,
+  // y dip, rotation, scale, depth) are recomputed every frame — like the
+  // reference "arc" carousel where cards never stop drifting sideways.
   useEffect(() => {
-    if (paused) return;
+    const track = trackRef.current;
+    if (!track) return;
+    const cards = Array.from(track.querySelectorAll<HTMLElement>(".director-card"));
+    if (!cards.length) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % n), 3000);
-    return () => clearInterval(t);
-  }, [paused, n]);
+    const speed = 0.42; // cards per second
+    let raf = 0;
+    let last = performance.now();
 
-  // 5 visible panels: active center, 2 each side
-  const visible = [-2, -1, 0, 1, 2].map((off) => {
-    const i = (index + off + n) % n;
-    return { ...slides[i], off, key: i };
-  });
+    const tick = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (!pausedRef.current && !reduced) posRef.current += speed * dt;
+      const pos = posRef.current;
+      cards.forEach((el, i) => {
+        // wrapped offset of this card from the focal point, in [-n/2, n/2)
+        let off = ((i - pos) % n + n) % n;
+        if (off > n / 2) off -= n;
+        const x = off * SPACING;
+        const y = Math.pow(Math.abs(off), 1.7) * 26; // arc dip
+        const rot = off * 5;
+        const scale = Math.max(0.72, 1 - Math.abs(off) * 0.09);
+        const fade = Math.max(0, 1 - Math.max(0, Math.abs(off) - 2) / 0.9);
+        el.style.transform = `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) rotate(${rot}deg) scale(${scale})`;
+        el.style.zIndex = String(100 - Math.round(Math.abs(off) * 10));
+        el.style.opacity = String(fade);
+        el.style.pointerEvents = fade < 0.3 ? "none" : "auto";
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+
+  const pause = (v: boolean) => {
+    pausedRef.current = v;
+  };
+  const nudge = (dir: 1 | -1) => {
+    posRef.current += dir;
+  };
 
   return (
     <section className="director-section relative overflow-hidden py-20" aria-label="Trải nghiệm PetCare">
@@ -93,80 +127,72 @@ export function DirectorSlider() {
         </svg>
       </div>
 
-      {/* slider track */}
+      {/* arc track — cards glide continuously along the curve */}
       <div
-        className="director-track relative mx-auto mt-8 flex items-stretch justify-center gap-3 px-2"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onTouchStart={() => setPaused(true)}
-        onTouchEnd={() => setTimeout(() => setPaused(false), 4000)}
+        ref={trackRef}
+        className="director-track"
+        onMouseEnter={() => pause(true)}
+        onMouseLeave={() => pause(false)}
+        onTouchStart={() => pause(true)}
+        onTouchEnd={() => setTimeout(() => pause(false), 4000)}
       >
-        {visible.map((s) => {
-          const abs = Math.abs(s.off);
+        {slides.map((s, i) => {
+          const Icon = s.icon as LucideIcon;
           return (
-            <div
-              key={s.key}
-              className={`director-panel ${abs === 0 ? "is-active" : ""} ${abs === 2 ? "is-edge" : ""}`}
-              onClick={() => s.off !== 0 && setIndex((index + s.off + n) % n)}
-              role={s.off !== 0 ? "button" : undefined}
-              aria-label={s.off !== 0 ? s.label : undefined}
+            <Link
+              key={i}
+              to="/dat-lich"
+              className="director-card"
+              aria-label={s.label}
             >
-              <div className="director-frame">
-                <img
-                  src={s.src}
-                  alt={s.label}
-                  loading="lazy"
-                  width={768}
-                  height={960}
-                  className="h-full w-full object-cover"
-                />
-                <div className="director-shade" />
-              </div>
-              <div className="director-label">
-                <span className="director-icon">
-                  {(() => {
-                    const Icon = s.icon as LucideIcon;
-                    return <Icon className="h-4 w-4" />;
-                  })()}
+              <div className="director-card-media-wrap">
+                <div className="director-card-image">
+                  <div className="director-card-zoom">
+                    <img className="director-card-media" src={s.src} alt={s.label} loading="lazy" />
+                  </div>
+                  <div className="director-shade" />
+                </div>
+                <span className="director-card-icon">
+                  <Icon className="h-4 w-4" />
                 </span>
-                <span className="font-display text-sm font-semibold">{s.label}</span>
               </div>
-            </div>
+              <span className="director-card-hover-cta" aria-hidden="true">
+                <span>Đặt lịch ngay</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+              <span className="director-card-label">
+                <span className="director-grad">{s.label}</span>
+              </span>
+            </Link>
           );
         })}
 
-        {/* nav arrows */}
-        <button
-          type="button"
-          aria-label="Trước"
-          onClick={() => setIndex((index - 1 + n) % n)}
-          className="director-arrow left-3 sm:left-8"
-        >
+        {/* arrows nudge the flow */}
+        <button className="director-arrow left-3 sm:left-8" onClick={() => nudge(-1)} aria-label="Trước">
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <button
-          type="button"
-          aria-label="Sau"
-          onClick={() => setIndex((index + 1) % n)}
-          className="director-arrow right-3 sm:right-8"
-        >
+        <button className="director-arrow right-3 sm:right-8" onClick={() => nudge(1)} aria-label="Sau">
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
-      {/* prompt bar */}
-      <div className="mx-auto mt-10 max-w-xl px-4">
+      {/* prompt-style bar */}
+      <div className="relative z-10 mx-auto mt-10 flex max-w-xl items-center gap-3 px-4">
         <Link
           to="/dat-lich"
-          className="director-prompt group flex items-center gap-3 rounded-full border border-border/60 bg-card/70 py-2 pl-5 pr-2 backdrop-blur transition-colors hover:border-primary/50"
+          className="glass-card shine-hover flex flex-1 items-center gap-3 rounded-full px-5 py-3.5 text-sm text-muted-foreground transition hover:border-primary/50"
         >
-          <PawPrint className="h-5 w-5 shrink-0 text-primary" />
-          <span key={phrase} className="director-phrase flex-1 truncate text-left text-sm text-muted-foreground">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          <span key={phrase} className="director-phrase truncate">
             {phrases[phrase]}
           </span>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_20px_hsl(var(--primary)/0.5)] transition-transform group-hover:scale-110">
-            <ArrowUp className="h-5 w-5" />
-          </span>
+        </Link>
+        <Link
+          to="/dat-lich"
+          aria-label="Đặt lịch"
+          className="btn-primary-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-foreground"
+        >
+          <ArrowUp className="h-5 w-5" />
         </Link>
       </div>
     </section>
