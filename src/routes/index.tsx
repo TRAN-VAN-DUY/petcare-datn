@@ -2,6 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarCheck, HeartPulse, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
 import heroPets from "@/assets/hero-pets.jpg";
+import petCorgi from "@/assets/pet-corgi.jpg";
+import petCat from "@/assets/pet-cat.jpg";
+import petVet from "@/assets/pet-vet.jpg";
+import petRabbit from "@/assets/pet-rabbit.jpg";
+import petSpa from "@/assets/pet-spa.jpg";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatVND } from "@/lib/format";
@@ -88,20 +93,46 @@ function Home() {
           className="orb-glow right-[-8%] top-[20%] size-[380px] bg-accent/15"
           style={{ animationDelay: "-6s" }}
         />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
+
+        {/* Bộ ảnh xếp nghiêng trôi phía sau tiêu đề */}
+        <div className="hero-fan" aria-hidden="true">
+          <div className="fan-card" style={{ left: "6%", top: "8%", ["--fan-rot" as string]: "-9deg", ["--fan-delay" as string]: "0.05s" }}>
+            <img src={petCorgi} alt="" loading="lazy" width={768} height={512} />
+          </div>
+          <div className="fan-card fan-hide-sm" style={{ left: "34%", top: "2%", ["--fan-rot" as string]: "4deg", ["--fan-delay" as string]: "0.15s" }}>
+            <img src={petVet} alt="" loading="lazy" width={768} height={512} />
+          </div>
+          <div className="fan-card" style={{ right: "5%", top: "10%", ["--fan-rot" as string]: "8deg", ["--fan-delay" as string]: "0.25s" }}>
+            <img src={petCat} alt="" loading="lazy" width={768} height={512} />
+          </div>
+          <div className="fan-card" style={{ left: "2%", bottom: "6%", ["--fan-rot" as string]: "7deg", ["--fan-delay" as string]: "0.35s" }}>
+            <img src={petSpa} alt="" loading="lazy" width={768} height={512} />
+          </div>
+          <div className="fan-card fan-hide-sm" style={{ left: "30%", bottom: "-4%", ["--fan-rot" as string]: "-6deg", ["--fan-delay" as string]: "0.45s" }}>
+            <img src={heroPets} alt="" loading="lazy" width={1600} height={1104} />
+          </div>
+          <div className="fan-card" style={{ right: "3%", bottom: "4%", ["--fan-rot" as string]: "-8deg", ["--fan-delay" as string]: "0.55s" }}>
+            <img src={petRabbit} alt="" loading="lazy" width={768} height={512} />
+          </div>
+          <div className="fan-dim" />
+        </div>
+
+        <div className="relative mx-auto max-w-5xl px-4 pb-28 pt-24 text-center sm:px-6 lg:pb-36 lg:pt-32">
           <div className="animate-rise">
-            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
               <Sparkles className="size-3.5 text-primary" />
               Trợ lý ảo thông minh hỗ trợ 24/7
             </span>
-            <h1 className="mt-6 text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-              Chăm sóc bé cưng <span className="text-gradient">như người thân</span> trong nhà
+            <h1 className="mx-auto mt-6 text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+              Chăm sóc bé cưng
+              <br />
+              <span className="text-gradient">như người thân</span> trong nhà
             </h1>
-            <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
+            <p className="mx-auto mt-6 max-w-xl text-base text-muted-foreground sm:text-lg">
               Đặt lịch khám, spa, tiêm phòng và theo dõi hồ sơ bệnh án của thú cưng trên một nền
               tảng duy nhất.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="shine-hover arrow-nudge">
                 <Link to="/dat-lich">
                   Đặt lịch ngay <ArrowRight className="size-4" />
@@ -111,7 +142,7 @@ function Home() {
                 <Link to="/dich-vu">Xem bảng giá dịch vụ</Link>
               </Button>
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6">
+            <dl className="mx-auto mt-14 grid max-w-lg grid-cols-3 gap-6">
               {[
                 { n: 12, suffix: "+", decimals: 0, v: "Năm kinh nghiệm" },
                 { n: 20, suffix: "K+", decimals: 0, v: "Lượt khám mỗi năm" },
@@ -125,18 +156,6 @@ function Home() {
                 </div>
               ))}
             </dl>
-          </div>
-
-          <div className="relative animate-float-3d">
-            <div className="overflow-hidden rounded-3xl border border-border glow-ring">
-              <img
-                src={heroPets}
-                alt="Chó golden retriever và mèo được chăm sóc tại PetCare Clinic"
-                width={1600}
-                height={1104}
-                className="h-full w-full object-cover"
-              />
-            </div>
           </div>
         </div>
       </section>

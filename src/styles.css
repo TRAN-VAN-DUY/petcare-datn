@@ -710,3 +710,83 @@
     transform: translateX(3px);
   }
 }
+
+/* ===== Hero photo fan (OpenArt-style collage) ===== */
+.hero-fan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  perspective: 1200px;
+}
+.fan-card {
+  position: absolute;
+  width: clamp(140px, 18vw, 260px);
+  aspect-ratio: 3 / 2;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  box-shadow:
+    0 24px 60px -18px color-mix(in oklab, #000 70%, transparent),
+    0 0 0 1px color-mix(in oklab, #000 30%, transparent);
+  opacity: 0;
+  transform-style: preserve-3d;
+  animation:
+    fan-in 1s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    fan-float 7s ease-in-out infinite;
+  animation-delay: var(--fan-delay, 0s), calc(var(--fan-delay, 0s) + 1s);
+  will-change: transform;
+}
+.fan-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fan-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, color-mix(in oklab, #000 55%, transparent));
+}
+@keyframes fan-in {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0.85) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--fan-rot, 0deg));
+  }
+}
+@keyframes fan-float {
+  0%,
+  100% {
+    transform: rotate(var(--fan-rot, 0deg)) translateY(0);
+  }
+  50% {
+    transform: rotate(calc(var(--fan-rot, 0deg) * 0.9)) translateY(-14px);
+  }
+}
+.hero-fan .fan-card {
+  mask-image: radial-gradient(120% 120% at 50% 40%, #000 70%, transparent 100%);
+}
+.fan-dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--background) 78%, transparent) 0%, transparent 70%);
+}
+@media (max-width: 768px) {
+  .fan-card {
+    width: clamp(96px, 26vw, 140px);
+  }
+  .fan-card.fan-hide-sm {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fan-card {
+    animation: none;
+    opacity: 1;
+    transform: rotate(var(--fan-rot, 0deg));
+  }
+}
