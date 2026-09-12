@@ -190,20 +190,20 @@ function Home() {
         <Reveal as="div">
           <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
         </Reveal>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(doctors ?? []).map((d, i) => (
-            <Reveal key={d.id} delay={i * 90}>
-              <Tilt3D className="h-full rounded-2xl p-6 glass-card lift-hover">
+        <Carousel
+          className="mt-8"
+          perView={3}
+          items={(doctors ?? []).map((d) => (
+            <Tilt3D key={d.id} className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover">
               <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
                 {d.full_name.split(" ").slice(-1)[0]?.[0]}
               </div>
               <h3 className="mt-4 text-base font-semibold">{d.full_name}</h3>
               <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
               <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{d.achievements}</p>
-              </Tilt3D>
-            </Reveal>
+            </Tilt3D>
           ))}
-        </div>
+        />
       </section>
     </div>
   );
