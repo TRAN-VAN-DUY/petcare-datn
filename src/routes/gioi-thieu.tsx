@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Award, HeartHandshake, Microscope } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Reveal, Tilt3D } from "@/components/motion-3d";
 
 export const Route = createFileRoute("/gioi-thieu")({
   head: () => ({
@@ -55,8 +56,8 @@ function AboutPage() {
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <div className="max-w-3xl">
+    <div className="page-aura mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <div className="max-w-3xl animate-rise">
         <h1 className="text-4xl font-bold sm:text-5xl">
           Chúng tôi chăm sóc thú cưng <span className="text-gradient">bằng cả trái tim</span>
         </h1>
@@ -67,25 +68,30 @@ function AboutPage() {
         </p>
       </div>
 
-      <div className="mt-12 grid gap-4 md:grid-cols-3">
-        {values.map((v) => (
-          <div key={v.title} className="rounded-2xl p-6 glass-card">
+      <div className="mt-12 grid gap-4 md:grid-cols-3 scene-3d">
+        {values.map((v, i) => (
+          <Reveal key={v.title} delay={i * 90}>
+            <Tilt3D className="h-full rounded-2xl p-6 glass-card">
             <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <v.icon className="size-5" />
             </span>
             <h2 className="mt-4 text-lg font-semibold">{v.title}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{v.desc}</p>
-          </div>
+            </Tilt3D>
+          </Reveal>
         ))}
       </div>
 
-      <h2 className="mt-16 text-3xl font-bold">Đội ngũ bác sĩ</h2>
+      <Reveal>
+        <h2 className="mt-16 text-3xl font-bold">Đội ngũ bác sĩ</h2>
+      </Reveal>
       <p className="mt-2 text-sm text-muted-foreground">
         Tất cả bác sĩ đều là bác sĩ thú y đa khoa, khác biệt ở số năm kinh nghiệm và thành tựu.
       </p>
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(doctors ?? []).map((d) => (
-          <div key={d.id} className="rounded-2xl p-6 glass-card">
+        {(doctors ?? []).map((d, i) => (
+          <Reveal key={d.id} delay={i * 80}>
+            <Tilt3D className="h-full rounded-2xl p-6 glass-card">
             <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
               {d.full_name.split(" ").slice(-1)[0]?.[0]}
             </div>
@@ -93,7 +99,8 @@ function AboutPage() {
             <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
             <p className="mt-3 text-sm text-muted-foreground">{d.bio}</p>
             <p className="mt-3 text-xs text-muted-foreground">{d.achievements}</p>
-          </div>
+            </Tilt3D>
+          </Reveal>
         ))}
       </div>
     </div>

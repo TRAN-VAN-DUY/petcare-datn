@@ -111,13 +111,13 @@ function ServicesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Dịch vụ & bảng giá</h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">
+    <div className="page-aura mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <h1 className="animate-rise text-4xl font-bold">Dịch vụ & bảng giá</h1>
+      <p className="animate-rise mt-3 max-w-2xl text-muted-foreground">
         Chọn dịch vụ phù hợp với bé cưng của bạn. Nhấn trái tim để lưu lại và đặt lịch sau.
       </p>
 
-      <div className="mt-8 grid gap-3 rounded-2xl p-4 glass-card sm:grid-cols-3">
+      <div className="animate-rise mt-8 grid gap-3 rounded-2xl p-4 glass-card sm:grid-cols-3">
         <Input
           placeholder="Tìm dịch vụ…"
           value={search}
@@ -150,11 +150,11 @@ function ServicesPage() {
         </Select>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 stagger-children scene-3d">
         {filtered.map((s) => {
           const isFav = favorites?.includes(s.id);
           return (
-            <article key={s.id} className="flex flex-col rounded-2xl p-6 glass-card">
+            <Tilt3D key={s.id} className="flex h-full flex-col rounded-2xl p-6 glass-card">
               <div className="flex items-start justify-between gap-3">
                 <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
                 <Button
@@ -174,7 +174,7 @@ function ServicesPage() {
                   <Clock className="size-3.5" /> {s.duration_minutes} phút
                 </span>
               </div>
-            </article>
+            </Tilt3D>
           );
         })}
       </div>
