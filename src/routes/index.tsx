@@ -5,6 +5,7 @@ import heroPets from "@/assets/hero-pets.jpg";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatVND } from "@/lib/format";
+import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -79,8 +80,14 @@ function Home() {
 
   return (
     <div>
-      <section className="relative overflow-hidden hero-glow">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
+      <section className="relative overflow-hidden hero-glow scene-3d">
+        <div className="hero-grid" />
+        <span className="orb-glow left-[-10%] top-[-10%] size-[420px] bg-primary/20" />
+        <span
+          className="orb-glow right-[-8%] top-[20%] size-[380px] bg-accent/15"
+          style={{ animationDelay: "-6s" }}
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
           <div className="animate-rise">
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs text-muted-foreground">
               <Sparkles className="size-3.5 text-primary" />
@@ -117,7 +124,7 @@ function Home() {
             </dl>
           </div>
 
-          <div className="relative animate-float">
+          <div className="relative animate-float-3d">
             <div className="overflow-hidden rounded-3xl border border-border glow-ring">
               <img
                 src={heroPets}
@@ -133,14 +140,16 @@ function Home() {
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {highlights.map((h) => (
-            <div key={h.title} className="rounded-2xl p-6 glass-card">
+          {highlights.map((h, i) => (
+            <Reveal key={h.title} delay={i * 90}>
+              <Tilt3D className="h-full rounded-2xl p-6 glass-card">
               <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <h.icon className="size-5" />
               </span>
               <h3 className="mt-4 text-base font-semibold">{h.title}</h3>
               <p className="mt-2 text-sm text-muted-foreground">{h.desc}</p>
-            </div>
+              </Tilt3D>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -160,34 +169,36 @@ function Home() {
           </Button>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Marquee className="mt-8" duration={55}>
           {(services ?? []).map((s) => (
-            <Link
-              key={s.id}
-              to="/dich-vu"
-              className="group rounded-2xl p-6 transition-transform glass-card hover:-translate-y-1"
-            >
-              <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
-              <h3 className="mt-2 text-lg font-semibold">{s.name}</h3>
-              <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{s.description}</p>
-              <p className="mt-4 font-display text-xl font-bold">{formatVND(s.price)}</p>
-            </Link>
+            <Tilt3D key={s.id} className="w-[320px] rounded-2xl p-6 glass-card">
+              <Link to="/dich-vu" className="block">
+                <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
+                <h3 className="mt-2 text-lg font-semibold">{s.name}</h3>
+                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{s.description}</p>
+                <p className="mt-4 font-display text-xl font-bold">{formatVND(s.price)}</p>
+              </Link>
+            </Tilt3D>
           ))}
-        </div>
+        </Marquee>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 scene-3d">
+        <Reveal as="div">
+          <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
+        </Reveal>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(doctors ?? []).map((d) => (
-            <div key={d.id} className="rounded-2xl p-6 glass-card">
+          {(doctors ?? []).map((d, i) => (
+            <Reveal key={d.id} delay={i * 90}>
+              <Tilt3D className="h-full rounded-2xl p-6 glass-card">
               <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
                 {d.full_name.split(" ").slice(-1)[0]?.[0]}
               </div>
               <h3 className="mt-4 text-base font-semibold">{d.full_name}</h3>
               <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
               <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{d.achievements}</p>
-            </div>
+              </Tilt3D>
+            </Reveal>
           ))}
         </div>
       </section>

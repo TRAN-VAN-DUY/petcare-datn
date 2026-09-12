@@ -196,3 +196,147 @@
 @utility animate-rise {
   animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* ---------- 3D + scroll motion system (OpenArt-style) ---------- */
+
+@utility hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 80%);
+  opacity: 0.35;
+  pointer-events: none;
+  animation: grid-drift 26s linear infinite;
+}
+
+@keyframes grid-drift {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      80px 80px,
+      80px 80px;
+  }
+}
+
+/* perspective wrapper */
+@utility scene-3d {
+  perspective: 1200px;
+  perspective-origin: 50% 40%;
+}
+
+/* card that tilts in 3d on hover */
+@utility tilt-3d {
+  transform-style: preserve-3d;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@utility tilt-3d-hover {
+  transform: translateY(-8px) rotateX(7deg) rotateY(-7deg) scale(1.02);
+  box-shadow: var(--shadow-glow);
+}
+
+@utility layer-pop {
+  transform: translateZ(40px);
+}
+
+/* floating 3d hero media */
+@keyframes float-3d {
+  0%,
+  100% {
+    transform: translateY(0) rotateX(4deg) rotateY(-6deg);
+  }
+  50% {
+    transform: translateY(-16px) rotateX(-3deg) rotateY(6deg);
+  }
+}
+
+@utility animate-float-3d {
+  transform-style: preserve-3d;
+  animation: float-3d 9s ease-in-out infinite;
+}
+
+/* scroll reveal with depth */
+@utility reveal-3d {
+  opacity: 0;
+  transform: translateY(42px) rotateX(14deg) scale(0.96);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@utility reveal-3d-in {
+  opacity: 1;
+  transform: translateY(0) rotateX(0deg) scale(1);
+}
+
+/* infinite marquee, pauses on hover */
+@keyframes marquee-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-x var(--marquee-duration, 48s) linear infinite;
+}
+
+@utility marquee-mask {
+  mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
+}
+
+@utility marquee-pause {
+  animation-play-state: paused;
+}
+
+/* orbiting glow blobs behind hero */
+@keyframes orbit-soft {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(40px, -30px, 0) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-30px, 24px, 0) scale(0.94);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@utility orb-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  pointer-events: none;
+  animation: orbit-soft 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
