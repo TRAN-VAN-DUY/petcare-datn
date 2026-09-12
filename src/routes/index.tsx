@@ -93,7 +93,6 @@ function Home() {
 
         {/* Bộ ảnh tản ra rồi tụ lại quanh tiêu đề */}
         <HeroGather />
-        <DirectorSlider />
 
 
         <div className="relative z-20 mx-auto max-w-5xl px-4 pb-28 pt-24 text-center sm:px-6 lg:pb-36 lg:pt-32">
