@@ -3,20 +3,20 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PawPrint, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/FE/components/ui/button";
+import { Input } from "@/FE/components/ui/input";
+import { Label } from "@/FE/components/ui/label";
+import { Textarea } from "@/FE/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/FE/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { formatDate, SPECIES } from "@/lib/format";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { formatDate, SPECIES } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/thu-cung")({
   head: () => ({

@@ -307,6 +307,111 @@
   animation-play-state: paused;
 }
 
+@keyframes marquee-x-reverse {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.doctor-marquee-section {
+  overflow: hidden;
+  padding: 4rem 0 5rem;
+}
+
+.doctor-marquee-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.doctor-marquee-row {
+  mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
+}
+
+.doctor-marquee-row-reverse .marquee-track {
+  animation-name: marquee-x-reverse;
+}
+
+.doctor-marquee-card {
+  border-color: color-mix(in oklab, var(--primary) 16%, var(--border));
+  transition: border-color 300ms ease, transform 300ms ease, background-color 300ms ease;
+}
+
+.doctor-marquee-card:hover {
+  border-color: color-mix(in oklab, var(--primary) 60%, var(--border));
+  transform: translateY(-5px);
+  background-color: color-mix(in oklab, var(--card) 88%, var(--primary));
+}
+
+.doctor-marquee-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.doctor-marquee-avatar {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid color-mix(in oklab, var(--primary) 50%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 15%, var(--surface));
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.doctor-marquee-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.doctor-marquee-quote {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-left: auto;
+  color: var(--accent);
+  opacity: 0.7;
+}
+
+.doctor-marquee-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: gap 200ms ease;
+}
+
+.doctor-marquee-link:hover {
+  gap: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .doctor-marquee-section {
+    padding: 3rem 0 4rem;
+  }
+
+  .doctor-marquee-header {
+    display: block;
+  }
+
+  .doctor-marquee-header > p {
+    margin-top: 1rem;
+  }
+}
+
 /* orbiting glow blobs behind hero */
 @keyframes orbit-soft {
   0% {

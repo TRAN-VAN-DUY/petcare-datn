@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarCheck, HeartPulse, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/FE/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { formatVND } from "@/lib/format";
-import { Marquee, Reveal, Tilt3D } from "@/components/motion-3d";
-import { Carousel, CountUp } from "@/components/motion-extra";
-import { HeroGather } from "@/components/hero-gather";
-import { DirectorSlider } from "@/components/director-slider";
+import { formatVND } from "@/FE/lib/format";
+import { Marquee, Reveal, Tilt3D } from "@/FE/components/motion-3d";
+import { CountUp } from "@/FE/components/motion-extra";
+import { HeroGather } from "@/FE/components/hero-gather";
+import { DirectorSlider } from "@/FE/components/director-slider";
+import { DoctorMarquee } from "@/FE/components/doctor-marquee";
 
 
 export const Route = createFileRoute("/")({
@@ -185,25 +186,7 @@ function Home() {
         </Marquee>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 scene-3d">
-        <Reveal as="div">
-          <h2 className="text-3xl font-bold">Đội ngũ bác sĩ</h2>
-        </Reveal>
-        <Carousel
-          className="mt-8"
-          perView={3}
-          items={(doctors ?? []).map((d) => (
-            <Tilt3D key={d.id} className="h-full rounded-2xl p-6 glass-card lift-hover shine-hover shine-hover">
-              <div className="flex size-14 items-center justify-center rounded-full bg-accent/20 font-display text-lg font-bold text-accent">
-                {d.full_name.split(" ").slice(-1)[0]?.[0]}
-              </div>
-              <h3 className="mt-4 text-base font-semibold">{d.full_name}</h3>
-              <p className="text-sm text-primary">{d.years_experience} năm kinh nghiệm</p>
-              <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{d.achievements}</p>
-            </Tilt3D>
-          ))}
-        />
-      </section>
+      <DoctorMarquee doctors={doctors ?? []} />
     </div>
   );
 }

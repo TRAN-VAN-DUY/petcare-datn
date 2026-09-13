@@ -2,11 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/FE/components/ui/button";
+import { Checkbox } from "@/FE/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { formatVND } from "@/lib/format";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { formatVND } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/yeu-thich")({
   head: () => ({

@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/FE/components/ui/button";
+import { Badge } from "@/FE/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/lib/format";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/ho-so-kham")({
   head: () => ({

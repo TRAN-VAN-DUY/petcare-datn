@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/FE/components/ui/button";
+import { Input } from "@/FE/components/ui/input";
+import { Label } from "@/FE/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/tai-khoan")({
   head: () => ({

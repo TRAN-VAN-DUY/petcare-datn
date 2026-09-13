@@ -2,22 +2,22 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/FE/components/ui/button";
+import { Checkbox } from "@/FE/components/ui/checkbox";
+import { Input } from "@/FE/components/ui/input";
+import { Label } from "@/FE/components/ui/label";
+import { Textarea } from "@/FE/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/FE/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { formatVND, SPECIES } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { formatVND, SPECIES } from "@/FE/lib/format";
+import { cn } from "@/FE/lib/utils";
 
 export const Route = createFileRoute("/dat-lich")({
   validateSearch: (search: Record<string, unknown>): { services?: string } => {

@@ -11,13 +11,13 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthProvider } from "@/hooks/useAuth";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
-import { ChatWidget } from "@/components/chat-widget";
-import { Toaster } from "@/components/ui/sonner";
-import { CursorGlow, ScrollProgress } from "@/components/motion-extra";
+import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
+import { AuthProvider } from "@/FE/hooks/useAuth";
+import { SiteHeader } from "@/FE/components/site-header";
+import { SiteFooter } from "@/FE/components/site-footer";
+import { ChatWidget } from "@/FE/components/chat-widget";
+import { Toaster } from "@/FE/components/ui/sonner";
+import { CursorGlow, ScrollProgress } from "@/FE/components/motion-extra";
 
 function NotFoundComponent() {
   return (

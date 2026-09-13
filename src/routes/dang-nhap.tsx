@@ -2,13 +2,13 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PawPrint } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/FE/components/ui/button";
+import { Input } from "@/FE/components/ui/input";
+import { Label } from "@/FE/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/FE/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/dang-nhap")({
   head: () => ({

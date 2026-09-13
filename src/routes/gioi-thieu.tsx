@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Award, HeartHandshake, Microscope } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Reveal, Tilt3D } from "@/components/motion-3d";
+import { Reveal, Tilt3D } from "@/FE/components/motion-3d";
 
 export const Route = createFileRoute("/gioi-thieu")({
   head: () => ({

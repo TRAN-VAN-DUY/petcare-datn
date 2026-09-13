@@ -2,29 +2,29 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/FE/components/ui/button";
+import { Badge } from "@/FE/components/ui/badge";
+import { Input } from "@/FE/components/ui/input";
+import { Label } from "@/FE/components/ui/label";
+import { Textarea } from "@/FE/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/FE/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@/FE/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/FE/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, type AppRole } from "@/hooks/useAuth";
-import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/lib/format";
+import { useAuth, type AppRole } from "@/FE/hooks/useAuth";
+import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/quan-tri")({
   head: () => ({
