@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BacSiRouteImport } from './routes/bac-si'
 import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as DatLichRouteImport } from './routes/dat-lich'
 import { Route as DichVuRouteImport } from './routes/dich-vu'
@@ -18,11 +19,18 @@ import { Route as HoSoKhamRouteImport } from './routes/ho-so-kham'
 import { Route as QuanTriRouteImport } from './routes/quan-tri'
 import { Route as TaiKhoanRouteImport } from './routes/tai-khoan'
 import { Route as ThuCungRouteImport } from './routes/thu-cung'
+import { Route as YTaRouteImport } from './routes/y-ta'
 import { Route as YeuThichRouteImport } from './routes/yeu-thich'
+import { Route as BacSiAppointmentIdRouteImport } from './routes/bac-si/$appointmentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BacSiRoute = BacSiRouteImport.update({
+  id: '/bac-si',
+  path: '/bac-si',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DangNhapRoute = DangNhapRouteImport.update({
@@ -65,14 +73,25 @@ const ThuCungRoute = ThuCungRouteImport.update({
   path: '/thu-cung',
   getParentRoute: () => rootRouteImport,
 } as any)
+const YTaRoute = YTaRouteImport.update({
+  id: '/y-ta',
+  path: '/y-ta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const YeuThichRoute = YeuThichRouteImport.update({
   id: '/yeu-thich',
   path: '/yeu-thich',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BacSiAppointmentIdRoute = BacSiAppointmentIdRouteImport.update({
+  id: '/$appointmentId',
+  path: '/$appointmentId',
+  getParentRoute: () => BacSiRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bac-si': typeof BacSiRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
   '/dich-vu': typeof DichVuRoute
@@ -81,10 +100,13 @@ export interface FileRoutesByFullPath {
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
+  '/y-ta': typeof YTaRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bac-si': typeof BacSiRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
   '/dich-vu': typeof DichVuRoute
@@ -93,11 +115,14 @@ export interface FileRoutesByTo {
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
+  '/y-ta': typeof YTaRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bac-si': typeof BacSiRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
   '/dich-vu': typeof DichVuRoute
@@ -106,12 +131,15 @@ export interface FileRoutesById {
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
+  '/y-ta': typeof YTaRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/bac-si'
     | '/dang-nhap'
     | '/dat-lich'
     | '/dich-vu'
@@ -120,10 +148,13 @@ export interface FileRouteTypes {
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
+    | '/y-ta'
     | '/yeu-thich'
+    | '/bac-si/$appointmentId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/bac-si'
     | '/dang-nhap'
     | '/dat-lich'
     | '/dich-vu'
@@ -132,10 +163,13 @@ export interface FileRouteTypes {
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
+    | '/y-ta'
     | '/yeu-thich'
+    | '/bac-si/$appointmentId'
   id:
     | '__root__'
     | '/'
+    | '/bac-si'
     | '/dang-nhap'
     | '/dat-lich'
     | '/dich-vu'
@@ -144,11 +178,14 @@ export interface FileRouteTypes {
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
+    | '/y-ta'
     | '/yeu-thich'
+    | '/bac-si/$appointmentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BacSiRoute: typeof BacSiRouteWithChildren
   DangNhapRoute: typeof DangNhapRoute
   DatLichRoute: typeof DatLichRoute
   DichVuRoute: typeof DichVuRoute
@@ -157,6 +194,7 @@ export interface RootRouteChildren {
   QuanTriRoute: typeof QuanTriRoute
   TaiKhoanRoute: typeof TaiKhoanRoute
   ThuCungRoute: typeof ThuCungRoute
+  YTaRoute: typeof YTaRoute
   YeuThichRoute: typeof YeuThichRoute
 }
 
@@ -167,6 +205,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bac-si': {
+      id: '/bac-si'
+      path: '/bac-si'
+      fullPath: '/bac-si'
+      preLoaderRoute: typeof BacSiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dang-nhap': {
@@ -225,6 +270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ThuCungRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/y-ta': {
+      id: '/y-ta'
+      path: '/y-ta'
+      fullPath: '/y-ta'
+      preLoaderRoute: typeof YTaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/yeu-thich': {
       id: '/yeu-thich'
       path: '/yeu-thich'
@@ -232,11 +284,29 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YeuThichRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bac-si/$appointmentId': {
+      id: '/bac-si/$appointmentId'
+      path: '/$appointmentId'
+      fullPath: '/bac-si/$appointmentId'
+      preLoaderRoute: typeof BacSiAppointmentIdRouteImport
+      parentRoute: typeof BacSiRoute
+    }
   }
 }
 
+interface BacSiRouteChildren {
+  BacSiAppointmentIdRoute: typeof BacSiAppointmentIdRoute
+}
+
+const BacSiRouteChildren: BacSiRouteChildren = {
+  BacSiAppointmentIdRoute: BacSiAppointmentIdRoute,
+}
+
+const BacSiRouteWithChildren = BacSiRoute._addFileChildren(BacSiRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BacSiRoute: BacSiRouteWithChildren,
   DangNhapRoute: DangNhapRoute,
   DatLichRoute: DatLichRoute,
   DichVuRoute: DichVuRoute,
@@ -245,6 +315,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuanTriRoute: QuanTriRoute,
   TaiKhoanRoute: TaiKhoanRoute,
   ThuCungRoute: ThuCungRoute,
+  YTaRoute: YTaRoute,
   YeuThichRoute: YeuThichRoute,
 }
 export const routeTree = rootRouteImport
