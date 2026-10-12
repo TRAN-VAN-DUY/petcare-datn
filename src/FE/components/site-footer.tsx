@@ -41,6 +41,16 @@ export function SiteFooter() {
                 Dịch vụ yêu thích
               </Link>
             </li>
+            <li>
+              <Link to="/goc-cham-soc" className="hover:text-foreground">
+                Góc chăm sóc
+              </Link>
+            </li>
+            <li>
+              <Link to="/hoi-dap" className="hover:text-foreground">
+                Hỏi đáp
+              </Link>
+            </li>
           </ul>
         </div>
 

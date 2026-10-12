@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
@@ -41,6 +41,12 @@ function FavoritesPage() {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
 
+  useEffect(() => {
+    if (!loading && !user) {
+      void navigate({ to: "/dang-nhap", search: { returnTo: "/yeu-thich" } });
+    }
+  }, [loading, navigate, user]);
+
   const { data } = useQuery({
     queryKey: ["favorites-full", user?.id],
     enabled: !!user,
@@ -58,10 +64,12 @@ function FavoritesPage() {
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="text-2xl font-bold">Đăng nhập để xem dịch vụ yêu thích</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Danh sách yêu thích được lưu theo tài khoản của bạn.
+          Bạn cần đăng nhập để xem và quản lý danh sách dịch vụ yêu thích.
         </p>
         <Button asChild className="mt-6">
-          <Link to="/dang-nhap">Đăng nhập</Link>
+          <Link to="/dang-nhap" search={{ returnTo: "/yeu-thich" }}>
+            Đăng nhập
+          </Link>
         </Button>
       </div>
     );

@@ -79,7 +79,7 @@ function RecordsPage() {
     <div className="page-aura mx-auto max-w-5xl px-4 py-16 sm:px-6">
       <h1 className="animate-rise text-4xl font-bold">Hồ sơ khám bệnh</h1>
       <p className="mt-3 text-muted-foreground">
-        Toàn bộ lịch hẹn và kết quả khám của các bé cưng nhà bạn.
+        Xem lại chẩn đoán, cân nặng, mũi tiêm và ghi chú của bác sĩ trong từng lần khám.
       </p>
 
       <div className="mt-10 space-y-4 stagger-children">

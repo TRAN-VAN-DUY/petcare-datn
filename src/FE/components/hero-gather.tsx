@@ -24,14 +24,114 @@ type Card = {
 };
 
 const CARDS: Card[] = [
-  { src: petCorgi, sx: -520, sy: -170, gx: -205, gy: -160, rot: 22, z: 8, dur: 7000, ay: 8, ax: 6, depth: 0.5 },
-  { src: petCat, sx: -470, sy: 150, gx: -192, gy: 44, rot: -10, z: 6, dur: 6500, ay: 8, ax: 6, depth: 0.8 },
-  { src: petVet, sx: -300, sy: -420, gx: -141, gy: -140, rot: 6, z: 1, dur: 7500, ay: 10, ax: 0, depth: 0.35, hideSm: true },
-  { src: heroPets, sx: -120, sy: 320, gx: -51, gy: 82, rot: 0, z: 10, dur: 5500, ay: 6, ax: 6, depth: 1 },
-  { src: petSpa, sx: 250, sy: -430, gx: 90, gy: -153, rot: -20, z: 7, dur: 6000, ay: 6, ax: 6, depth: 0.45, hideSm: true },
-  { src: petRabbit, sx: 480, sy: 210, gx: 160, gy: 57, rot: -14, z: 2, dur: 6000, ay: 10, ax: 0, depth: 0.7 },
-  { src: petCat, sx: 540, sy: -40, gx: 192, gy: -3, rot: 8, z: 3, dur: 7000, ay: 8, ax: 0, depth: 0.6, hideSm: true },
-  { src: petVet, sx: 560, sy: -330, gx: 199, gy: -134, rot: 12, z: 4, dur: 5000, ay: 8, ax: 0, depth: 0.4, hideSm: true },
+  {
+    src: petCorgi,
+    sx: -520,
+    sy: -170,
+    gx: -205,
+    gy: -160,
+    rot: 22,
+    z: 8,
+    dur: 7000,
+    ay: 8,
+    ax: 6,
+    depth: 0.5,
+  },
+  {
+    src: petCat,
+    sx: -470,
+    sy: 150,
+    gx: -192,
+    gy: 44,
+    rot: -10,
+    z: 6,
+    dur: 6500,
+    ay: 8,
+    ax: 6,
+    depth: 0.8,
+  },
+  {
+    src: petVet,
+    sx: -300,
+    sy: -420,
+    gx: -141,
+    gy: -140,
+    rot: 6,
+    z: 1,
+    dur: 7500,
+    ay: 10,
+    ax: 0,
+    depth: 0.35,
+    hideSm: true,
+  },
+  {
+    src: heroPets,
+    sx: -120,
+    sy: 320,
+    gx: -51,
+    gy: 82,
+    rot: 0,
+    z: 10,
+    dur: 5500,
+    ay: 6,
+    ax: 6,
+    depth: 1,
+  },
+  {
+    src: petSpa,
+    sx: 250,
+    sy: -430,
+    gx: 90,
+    gy: -153,
+    rot: -20,
+    z: 7,
+    dur: 6000,
+    ay: 6,
+    ax: 6,
+    depth: 0.45,
+    hideSm: true,
+  },
+  {
+    src: petRabbit,
+    sx: 480,
+    sy: 210,
+    gx: 160,
+    gy: 57,
+    rot: -14,
+    z: 2,
+    dur: 6000,
+    ay: 10,
+    ax: 0,
+    depth: 0.7,
+  },
+  {
+    src: petCat,
+    sx: 540,
+    sy: -40,
+    gx: 192,
+    gy: -3,
+    rot: 8,
+    z: 3,
+    dur: 7000,
+    ay: 8,
+    ax: 0,
+    depth: 0.6,
+    hideSm: true,
+  },
+  {
+    src: petVet,
+    sx: 560,
+    sy: -330,
+    gx: 199,
+    gy: -134,
+    rot: 12,
+    z: 4,
+    dur: 5000,
+    ay: 8,
+    ax: 0,
+    depth: 0.4,
+    hideSm: true,
+  },
 ];
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -52,12 +152,16 @@ export function HeroGather() {
     const start = performance.now();
     let mx = 0;
     let my = 0;
+    let targetMx = 0;
+    let targetMy = 0;
+    let gatherProgress = 0;
+    let previousNow = start;
     let raf = 0;
 
     const onMove = (e: PointerEvent) => {
       const r = root.getBoundingClientRect();
-      mx = (e.clientX - (r.left + r.width / 2)) / r.width;
-      my = (e.clientY - (r.top + r.height / 2)) / r.height;
+      targetMx = (e.clientX - (r.left + r.width / 2)) / r.width;
+      targetMy = (e.clientY - (r.top + r.height / 2)) / r.height;
     };
     if (window.matchMedia("(pointer: fine)").matches) {
       window.addEventListener("pointermove", onMove, { passive: true });
@@ -65,6 +169,9 @@ export function HeroGather() {
 
     const tick = (now: number) => {
       const t = now - start;
+      const frameSeconds = Math.min(0.05, (now - previousNow) / 1000);
+      const follow = 1 - Math.exp(-8 * frameSeconds);
+      previousNow = now;
       // hiện dần các tấm ảnh khi vừa vào trang (vẫn đang tản ra)
       const appear = easeOut(clamp01((t - 150) / 900));
       const r = root.getBoundingClientRect();
@@ -72,10 +179,15 @@ export function HeroGather() {
       // tiến trình "tụ lại" điều khiển bằng cuộn chuột: 0 = tản ra, 1 = chồng ảnh
       // tốc độ thu nhanh hơn: cuộn 1/2 màn hình là đã tụ hoàn toàn
       const sc = clamp01(-r.top / (vh * 0.5));
-      const gather = easeOut(sc);
+      const targetGather = easeOut(sc);
+      gatherProgress += (targetGather - gatherProgress) * follow;
+      const gather = gatherProgress;
+      mx += (targetMx - mx) * follow;
+      my += (targetMy - my) * follow;
       // sau khi tụ xong thì trôi đi và mờ dần
       const after = clamp01((-r.top - vh * 0.5) / (vh * 0.55));
-      const scale = Math.min(1, r.width / 1200);
+      // Use the extra desktop width for the fan instead of leaving empty gutters.
+      const scale = Math.min(1.25, Math.max(1, r.width / 1050));
 
       nodes.forEach((node, i) => {
         const c = CARDS[i]!;
@@ -96,7 +208,6 @@ export function HeroGather() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-
 
     return () => {
       cancelAnimationFrame(raf);

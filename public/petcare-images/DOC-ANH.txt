@@ -1,0 +1,32 @@
+BỘ ẢNH WEBSITE PETCARE CLINIC
+=============================
+
+Cấu trúc:
+  svg/   32 file vector, sửa màu và nét trực tiếp bằng trình soạn thảo văn bản
+  png/   32 file ảnh bitmap, dùng được ngay
+
+Danh mục và kích thước:
+  dv-01 … dv-12        1200x900 (4:3)    ảnh thẻ 12 dịch vụ
+  banner-*             1600x600          ảnh đầu 5 nhóm dịch vụ
+  hero-nen             2400x1200         nền khối hero trang chủ
+  bacsi-01 … 06        800x800 (1:1)     ảnh đại diện 6 bác sĩ, trừu tượng
+  csvc-01 … 04         1200x800 (3:2)    4 hạng mục cơ sở vật chất
+  blog-01 … 04         1200x675 (16:9)   ảnh bìa bài viết
+
+Màu theo nhóm dịch vụ:
+  Khám và điều trị        xanh ngọc   #45E3B4
+  Phòng bệnh              xanh lam    #4FD8E0
+  Xét nghiệm, chẩn đoán   xanh dương  #6BC6F5
+  Làm đẹp, chăm sóc       hổ phách    #F5B964
+  Phẫu thuật              tím xanh    #8CA0FF
+
+Cách dùng:
+  Dùng PNG cho web. Khi cần đổi màu, mở file SVG tương ứng, tìm mã màu
+  trong thẻ <defs> và thay. Mỗi file SVG độc lập, không phụ thuộc font.
+
+  Nén lại trước khi đưa lên production: ảnh thẻ dịch vụ nên xuất WebP
+  chất lượng 80, giữ thêm bản PNG làm dự phòng.
+
+Ảnh bác sĩ:
+  Đây là ảnh trừu tượng, cố ý không vẽ khuôn mặt. Khi có ảnh chụp thật
+  thì thay, giữ nguyên tỉ lệ 1:1 và cắt theo khung vai trở lên.

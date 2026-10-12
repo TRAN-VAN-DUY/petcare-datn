@@ -11,6 +11,10 @@ import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/dang-nhap")({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => {
+    const returnTo = search["returnTo"];
+    return typeof returnTo === "string" && returnTo.startsWith("/") ? { returnTo } : {};
+  },
   head: () => ({
     meta: [
       { title: "Đăng nhập & đăng ký — PetCare Clinic" },
@@ -28,11 +32,16 @@ export const Route = createFileRoute("/dang-nhap")({
 function AuthPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { returnTo } = Route.useSearch();
   const [busy, setBusy] = useState(false);
 
+  const continueAfterAuth = () => {
+    void navigate({ to: (returnTo ?? "/") as never });
+  };
+
   useEffect(() => {
-    if (user) void navigate({ to: "/tai-khoan" });
-  }, [user, navigate]);
+    if (user) void navigate({ to: (returnTo ?? "/") as never });
+  }, [user, navigate, returnTo]);
 
   const signIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -48,7 +57,7 @@ function AuthPage() {
       return;
     }
     toast.success("Đăng nhập thành công");
-    void navigate({ to: "/tai-khoan" });
+    continueAfterAuth();
   };
 
   const signUp = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -88,7 +97,7 @@ function AuthPage() {
       return;
     }
     if (result.redirected) return;
-    void navigate({ to: "/tai-khoan" });
+    continueAfterAuth();
   };
 
   return (
@@ -99,6 +108,10 @@ function AuthPage() {
         </span>
         <span className="font-display text-xl font-semibold">PetCare Clinic</span>
       </div>
+
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Đăng nhập xong, bạn sẽ quay lại đúng trang đang thực hiện.
+      </p>
 
       <div className="mt-8 rounded-2xl p-6 glass-card lift-hover shine-hover">
         <Tabs defaultValue="signin">
@@ -158,6 +171,9 @@ function AuthPage() {
         <Button variant="secondary" className="w-full" onClick={() => void googleSignIn()}>
           Tiếp tục với Google
         </Button>
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Chúng tôi cần email để gửi xác nhận lịch hẹn và nhắc lịch cho bé cưng.
+        </p>
       </div>
 
       <p className="mt-6 text-center text-xs text-muted-foreground">

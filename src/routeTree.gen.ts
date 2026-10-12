@@ -14,11 +14,14 @@ import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as DatLichRouteImport } from './routes/dat-lich'
 import { Route as DichVuRouteImport } from './routes/dich-vu'
 import { Route as GioiThieuRouteImport } from './routes/gioi-thieu'
+import { Route as GocChamSocRouteImport } from './routes/goc-cham-soc'
 import { Route as HoSoKhamRouteImport } from './routes/ho-so-kham'
+import { Route as HoiDapRouteImport } from './routes/hoi-dap'
 import { Route as QuanTriRouteImport } from './routes/quan-tri'
 import { Route as TaiKhoanRouteImport } from './routes/tai-khoan'
 import { Route as ThuCungRouteImport } from './routes/thu-cung'
 import { Route as YeuThichRouteImport } from './routes/yeu-thich'
+import { Route as DichVuServiceIdRouteImport } from './routes/dich-vu.$serviceId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -45,9 +48,19 @@ const GioiThieuRoute = GioiThieuRouteImport.update({
   path: '/gioi-thieu',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GocChamSocRoute = GocChamSocRouteImport.update({
+  id: '/goc-cham-soc',
+  path: '/goc-cham-soc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HoSoKhamRoute = HoSoKhamRouteImport.update({
   id: '/ho-so-kham',
   path: '/ho-so-kham',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HoiDapRoute = HoiDapRouteImport.update({
+  id: '/hoi-dap',
+  path: '/hoi-dap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuanTriRoute = QuanTriRouteImport.update({
@@ -70,43 +83,57 @@ const YeuThichRoute = YeuThichRouteImport.update({
   path: '/yeu-thich',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DichVuServiceIdRoute = DichVuServiceIdRouteImport.update({
+  id: '/$serviceId',
+  path: '/$serviceId',
+  getParentRoute: () => DichVuRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
-  '/dich-vu': typeof DichVuRoute
+  '/dich-vu': typeof DichVuRouteWithChildren
   '/gioi-thieu': typeof GioiThieuRoute
+  '/goc-cham-soc': typeof GocChamSocRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/hoi-dap': typeof HoiDapRoute
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
-  '/dich-vu': typeof DichVuRoute
+  '/dich-vu': typeof DichVuRouteWithChildren
   '/gioi-thieu': typeof GioiThieuRoute
+  '/goc-cham-soc': typeof GocChamSocRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/hoi-dap': typeof HoiDapRoute
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
-  '/dich-vu': typeof DichVuRoute
+  '/dich-vu': typeof DichVuRouteWithChildren
   '/gioi-thieu': typeof GioiThieuRoute
+  '/goc-cham-soc': typeof GocChamSocRoute
   '/ho-so-kham': typeof HoSoKhamRoute
+  '/hoi-dap': typeof HoiDapRoute
   '/quan-tri': typeof QuanTriRoute
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -116,11 +143,14 @@ export interface FileRouteTypes {
     | '/dat-lich'
     | '/dich-vu'
     | '/gioi-thieu'
+    | '/goc-cham-soc'
     | '/ho-so-kham'
+    | '/hoi-dap'
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/dich-vu/$serviceId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -128,11 +158,14 @@ export interface FileRouteTypes {
     | '/dat-lich'
     | '/dich-vu'
     | '/gioi-thieu'
+    | '/goc-cham-soc'
     | '/ho-so-kham'
+    | '/hoi-dap'
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/dich-vu/$serviceId'
   id:
     | '__root__'
     | '/'
@@ -140,20 +173,25 @@ export interface FileRouteTypes {
     | '/dat-lich'
     | '/dich-vu'
     | '/gioi-thieu'
+    | '/goc-cham-soc'
     | '/ho-so-kham'
+    | '/hoi-dap'
     | '/quan-tri'
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/dich-vu/$serviceId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DangNhapRoute: typeof DangNhapRoute
   DatLichRoute: typeof DatLichRoute
-  DichVuRoute: typeof DichVuRoute
+  DichVuRoute: typeof DichVuRouteWithChildren
   GioiThieuRoute: typeof GioiThieuRoute
+  GocChamSocRoute: typeof GocChamSocRoute
   HoSoKhamRoute: typeof HoSoKhamRoute
+  HoiDapRoute: typeof HoiDapRoute
   QuanTriRoute: typeof QuanTriRoute
   TaiKhoanRoute: typeof TaiKhoanRoute
   ThuCungRoute: typeof ThuCungRoute
@@ -197,11 +235,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GioiThieuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/goc-cham-soc': {
+      id: '/goc-cham-soc'
+      path: '/goc-cham-soc'
+      fullPath: '/goc-cham-soc'
+      preLoaderRoute: typeof GocChamSocRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ho-so-kham': {
       id: '/ho-so-kham'
       path: '/ho-so-kham'
       fullPath: '/ho-so-kham'
       preLoaderRoute: typeof HoSoKhamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hoi-dap': {
+      id: '/hoi-dap'
+      path: '/hoi-dap'
+      fullPath: '/hoi-dap'
+      preLoaderRoute: typeof HoiDapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quan-tri': {
@@ -232,16 +284,36 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YeuThichRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dich-vu/$serviceId': {
+      id: '/dich-vu/$serviceId'
+      path: '/$serviceId'
+      fullPath: '/dich-vu/$serviceId'
+      preLoaderRoute: typeof DichVuServiceIdRouteImport
+      parentRoute: typeof DichVuRoute
+    }
   }
 }
+
+interface DichVuRouteChildren {
+  DichVuServiceIdRoute: typeof DichVuServiceIdRoute
+}
+
+const DichVuRouteChildren: DichVuRouteChildren = {
+  DichVuServiceIdRoute: DichVuServiceIdRoute,
+}
+
+const DichVuRouteWithChildren =
+  DichVuRoute._addFileChildren(DichVuRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DangNhapRoute: DangNhapRoute,
   DatLichRoute: DatLichRoute,
-  DichVuRoute: DichVuRoute,
+  DichVuRoute: DichVuRouteWithChildren,
   GioiThieuRoute: GioiThieuRoute,
+  GocChamSocRoute: GocChamSocRoute,
   HoSoKhamRoute: HoSoKhamRoute,
+  HoiDapRoute: HoiDapRoute,
   QuanTriRoute: QuanTriRoute,
   TaiKhoanRoute: TaiKhoanRoute,
   ThuCungRoute: ThuCungRoute,

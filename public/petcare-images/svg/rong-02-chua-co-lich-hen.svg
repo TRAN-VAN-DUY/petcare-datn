@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#06100E"/><stop offset="1" stop-color="#0E6B55" stop-opacity="0.55"/></linearGradient>
+ <radialGradient id="gl" cx="0.7" cy="0.25" r="0.8">
+   <stop offset="0" stop-color="#2DD4A7" stop-opacity="0.34"/><stop offset="1" stop-color="#2DD4A7" stop-opacity="0"/></radialGradient>
+ <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+   <circle cx="2" cy="2" r="1.5" fill="#2DD4A7" opacity="0.13"/></pattern>
+</defs>
+<rect width="800" height="600" fill="url(#bg)"/>
+<rect width="800" height="600" fill="url(#dots)"/>
+<rect width="800" height="600" fill="url(#gl)"/><circle cx="608" cy="132" r="300" fill="none" stroke="#2DD4A7" stroke-opacity="0.15" stroke-width="1.6"/><circle cx="608" cy="132" r="444" fill="none" stroke="#2DD4A7" stroke-opacity="0.11" stroke-width="1.6"/><circle cx="608" cy="132" r="588" fill="none" stroke="#2DD4A7" stroke-opacity="0.07" stroke-width="1.6"/><g transform="translate(298.0 198.0) scale(2.0400)" fill="none" stroke="#2DD4A7" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"><path d="M18 28h64v56H18z"/><path d="M18 44h64"/><path d="M32 18v14"/><path d="M68 18v14"/><path d="M40 58h20"/><path d="M40 70h12"/></g></svg>

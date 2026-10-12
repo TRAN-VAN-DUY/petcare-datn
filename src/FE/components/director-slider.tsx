@@ -71,11 +71,12 @@ export function DirectorSlider() {
       last = t;
       if (!pausedRef.current && !reduced) posRef.current += speed * dt;
       const pos = posRef.current;
+      const spacing = window.innerWidth >= 1280 ? 310 : window.innerWidth >= 1024 ? 285 : SPACING;
       cards.forEach((el, i) => {
         // wrapped offset of this card from the focal point, in [-n/2, n/2)
         let off = ((i - pos) % n + n) % n;
         if (off > n / 2) off -= n;
-        const x = off * SPACING;
+        const x = off * spacing;
         const y = Math.pow(Math.abs(off), 1.7) * 26; // arc dip
         const rot = off * 5;
         const scale = Math.max(0.72, 1 - Math.abs(off) * 0.09);

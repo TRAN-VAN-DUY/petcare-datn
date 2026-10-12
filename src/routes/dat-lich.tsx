@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/FE/hooks/useAuth";
 import { formatVND, SPECIES } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
+import { fetchServiceCatalog } from "@/FE/lib/service-catalog-api";
 
 export const Route = createFileRoute("/dat-lich")({
   validateSearch: (search: Record<string, unknown>): { services?: string } => {
@@ -58,6 +59,13 @@ function BookingPage() {
   const [newPet, setNewPet] = useState({ name: "", species: "dog", breed: "" });
 
   useEffect(() => {
+    if (!loading && !user) {
+      toast.info("Bạn cần đăng nhập để đặt lịch cho bé cưng.");
+      void navigate({ to: "/dang-nhap", search: { returnTo: "/dat-lich" } });
+    }
+  }, [loading, navigate, user]);
+
+  useEffect(() => {
     if (preselected) setChosen(preselected.split(",").filter(Boolean));
   }, [preselected]);
 
@@ -73,15 +81,7 @@ function BookingPage() {
 
   const { data: services } = useQuery({
     queryKey: ["services"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("category");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: fetchServiceCatalog,
   });
 
   const { data: doctors } = useQuery({
@@ -131,7 +131,9 @@ function BookingPage() {
           Hệ thống cần thông tin chủ nuôi để xác nhận lịch hẹn.
         </p>
         <Button asChild className="mt-6">
-          <Link to="/dang-nhap">Đăng nhập / Đăng ký</Link>
+          <Link to="/dang-nhap" search={{ returnTo: "/dat-lich" }}>
+            Đăng nhập / Đăng ký
+          </Link>
         </Button>
       </div>
     );
@@ -207,13 +209,13 @@ function BookingPage() {
     <div className="page-aura mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <h1 className="animate-rise text-4xl font-bold">Đặt lịch hẹn</h1>
       <p className="mt-3 text-muted-foreground">
-        Chi nhánh 120 Nguyễn Trãi, Thanh Xuân, Hà Nội · 08:00 – 20:00 mỗi ngày.
+      Chọn dịch vụ, bé cưng, ngày giờ và bác sĩ. Phòng khám nhận lịch hẹn từ thứ Hai đến thứ Bảy, 08:00 – 16:00.
       </p>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-6">
           <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
-            <h2 className="text-lg font-semibold">1. Thông tin chủ nuôi</h2>
+            <h2 className="text-lg font-semibold">Thông tin chủ nuôi</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Họ và tên</Label>
@@ -242,7 +244,7 @@ function BookingPage() {
           </section>
 
           <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
-            <h2 className="text-lg font-semibold">2. Chọn thú cưng</h2>
+            <h2 className="text-lg font-semibold">Bước 1 — Chọn bé cưng</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(pets ?? []).map((p) => (
                 <button
@@ -295,7 +297,7 @@ function BookingPage() {
           </section>
 
           <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
-            <h2 className="text-lg font-semibold">3. Chọn dịch vụ</h2>
+            <h2 className="text-lg font-semibold">Bước 2 — Chọn dịch vụ</h2>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {(services ?? []).map((s) => (
                 <label
@@ -316,7 +318,7 @@ function BookingPage() {
           </section>
 
           <section className="rounded-2xl p-6 glass-card lift-hover shine-hover">
-            <h2 className="text-lg font-semibold">4. Chọn bác sĩ & thời gian</h2>
+            <h2 className="text-lg font-semibold">Bước 3 — Ngày, giờ và bác sĩ</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(doctors ?? []).map((d) => (
                 <button
@@ -393,7 +395,7 @@ function BookingPage() {
         </div>
 
         <aside className="h-fit rounded-2xl p-6 glass-card lg:sticky lg:top-24">
-          <h2 className="text-lg font-semibold">Tóm tắt lịch hẹn</h2>
+          <h2 className="text-lg font-semibold">Bước 4 — Xác nhận và thanh toán</h2>
           <ul className="mt-4 space-y-2 text-sm">
             <li className="flex justify-between gap-3">
               <span className="text-muted-foreground">Thú cưng</span>
@@ -422,7 +424,7 @@ function BookingPage() {
             Xác nhận đặt lịch
           </Button>
           <p className="mt-3 text-xs text-muted-foreground">
-            Thanh toán bằng quét mã QR tại quầy hoặc online sau khi lịch được xác nhận.
+            Bạn có thể quét mã QR hoặc trả tại quầy sau khi hoàn tất dịch vụ.
           </p>
         </aside>
       </div>

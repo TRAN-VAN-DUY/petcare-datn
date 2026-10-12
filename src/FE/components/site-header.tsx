@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Heart, Menu, PawPrint, UserRound, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Menu, Moon, PawPrint, Sun, UserRound, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import {
   DropdownMenu,
@@ -17,12 +17,38 @@ const navItems = [
   { to: "/gioi-thieu", label: "Về chúng tôi" },
   { to: "/dich-vu", label: "Dịch vụ" },
   { to: "/dat-lich", label: "Đặt lịch" },
+  { to: "/yeu-thich", label: "Yêu thích" },
+  { to: "/goc-cham-soc", label: "Góc chăm sóc" },
+  { to: "/hoi-dap", label: "Hỏi đáp" },
 ] as const;
 
 export function SiteHeader() {
   const { user, profile, isStaff, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("petcare-theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = savedTheme ? savedTheme === "dark" : prefersDark;
+    document.documentElement.classList.toggle("dark", isDark);
+    setDarkMode(isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const nextDarkMode = !darkMode;
+    const applyTheme = () => {
+      document.documentElement.classList.toggle("dark", nextDarkMode);
+      window.localStorage.setItem("petcare-theme", nextDarkMode ? "dark" : "light");
+      setDarkMode(nextDarkMode);
+    };
+
+    const root = document.documentElement;
+    root.classList.add("theme-smooth");
+    applyTheme();
+    window.setTimeout(() => root.classList.remove("theme-smooth"), 700);
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-xl">
@@ -49,10 +75,14 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="icon" aria-label="Dịch vụ yêu thích">
-            <Link to="/yeu-thich">
-              <Heart className="size-5" />
-            </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={darkMode ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
+            title={darkMode ? "Nền sáng" : "Nền tối"}
+            onClick={toggleTheme}
+          >
+            {darkMode ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </Button>
 
           {user ? (
