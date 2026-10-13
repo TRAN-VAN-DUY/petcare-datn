@@ -71,7 +71,7 @@ export function DirectorSlider() {
       last = t;
       if (!pausedRef.current && !reduced) posRef.current += speed * dt;
       const pos = posRef.current;
-      const spacing = window.innerWidth >= 1280 ? 310 : window.innerWidth >= 1024 ? 285 : SPACING;
+      const spacing = window.innerWidth >= 1280 ? 360 : window.innerWidth >= 1024 ? 320 : SPACING;
       cards.forEach((el, i) => {
         // wrapped offset of this card from the focal point, in [-n/2, n/2)
         let off = ((i - pos) % n + n) % n;
@@ -178,10 +178,10 @@ export function DirectorSlider() {
       </div>
 
       {/* prompt-style bar */}
-      <div className="relative z-10 mx-auto mt-10 flex max-w-xl items-center gap-3 px-4">
+      <div className="relative z-10 mx-auto mt-10 flex max-w-3xl items-center gap-3 px-4">
         <Link
           to="/dat-lich"
-          className="glass-card shine-hover flex flex-1 items-center gap-3 rounded-full px-5 py-3.5 text-sm text-muted-foreground transition hover:border-primary/50"
+          className="glass-card shine-hover flex min-h-14 flex-1 items-center gap-3 rounded-full px-6 py-4 text-sm text-muted-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-base"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
           <span key={phrase} className="director-phrase truncate">
@@ -191,7 +191,7 @@ export function DirectorSlider() {
         <Link
           to="/dat-lich"
           aria-label="Đặt lịch"
-          className="btn-primary-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-foreground"
+          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-[transform,background-color] duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >
           <ArrowUp className="h-5 w-5" />
         </Link>

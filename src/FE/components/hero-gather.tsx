@@ -5,6 +5,7 @@ import petCat from "@/FE/assets/pet-cat.jpg";
 import petVet from "@/FE/assets/pet-vet.jpg";
 import petRabbit from "@/FE/assets/pet-rabbit.jpg";
 import petSpa from "@/FE/assets/pet-spa.jpg";
+import slideGroom from "@/FE/assets/slide-groom.jpg";
 
 type Card = {
   src: string;
@@ -21,13 +22,15 @@ type Card = {
   ax: number;
   depth: number;
   hideSm?: boolean;
+  /** neo dọc theo khối chữ: sy/gy tính bằng px thật, không co theo chiều cao hero */
+  textAnchored?: boolean;
 };
 
 const CARDS: Card[] = [
   {
     src: petCorgi,
     sx: -520,
-    sy: -170,
+    sy: -25,
     gx: -205,
     gy: -160,
     rot: 22,
@@ -40,7 +43,7 @@ const CARDS: Card[] = [
   {
     src: petCat,
     sx: -470,
-    sy: 150,
+    sy: 195,
     gx: -192,
     gy: 44,
     rot: -10,
@@ -52,8 +55,8 @@ const CARDS: Card[] = [
   },
   {
     src: petVet,
-    sx: -300,
-    sy: -420,
+    sx: -355,
+    sy: -215,
     gx: -141,
     gy: -140,
     rot: 6,
@@ -66,8 +69,8 @@ const CARDS: Card[] = [
   },
   {
     src: heroPets,
-    sx: -120,
-    sy: 320,
+    sx: -145,
+    sy: 350,
     gx: -51,
     gy: 82,
     rot: 0,
@@ -78,18 +81,34 @@ const CARDS: Card[] = [
     depth: 1,
   },
   {
+    // Đối xứng với ảnh chó và mèo ở dưới
+    src: slideGroom,
+    sx: 145,
+    sy: 350,
+    gx: 51,
+    gy: 82,
+    rot: 0,
+    z: 9,
+    dur: 5800,
+    ay: 6,
+    ax: 6,
+    depth: 1,
+  },
+  {
+    // Nằm ngay trên dòng "Trợ lý ảo thông minh hỗ trợ 24/7"
     src: petSpa,
-    sx: 250,
-    sy: -430,
+    sx: 0,
+    sy: -336,
     gx: 90,
-    gy: -153,
+    gy: -191,
     rot: -20,
     z: 7,
     dur: 6000,
-    ay: 6,
+    ay: 4,
     ax: 6,
     depth: 0.45,
     hideSm: true,
+    textAnchored: true,
   },
   {
     src: petRabbit,
@@ -120,8 +139,8 @@ const CARDS: Card[] = [
   },
   {
     src: petVet,
-    sx: 560,
-    sy: -330,
+    sx: 400,
+    sy: -225,
     gx: 199,
     gy: -134,
     rot: 12,
@@ -188,11 +207,13 @@ export function HeroGather() {
       const after = clamp01((-r.top - vh * 0.5) / (vh * 0.55));
       // Use the extra desktop width for the fan instead of leaving empty gutters.
       const scale = Math.min(1.25, Math.max(1, r.width / 1050));
+      // Vị trí dọc thiết kế cho hero cao ~870px; hero thấp hơn thì co lại để ảnh không chui dưới header.
+      const scaleY = scale * Math.min(1, r.height / 870);
 
       nodes.forEach((node, i) => {
         const c = CARDS[i]!;
         const x = (c.sx + (c.gx - c.sx) * gather) * scale;
-        const y = (c.sy + (c.gy - c.sy) * gather) * scale;
+        const y = (c.sy + (c.gy - c.sy) * gather) * (c.textAnchored ? 1 : scaleY);
         const bobY = Math.sin((t / c.dur) * Math.PI * 2) * c.ay;
         const bobX = Math.cos((t / c.dur) * Math.PI * 2) * c.ax;
         const px = mx * 26 * c.depth;

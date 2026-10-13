@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
 import { AuthProvider } from "@/FE/hooks/useAuth";
+import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
 import { SiteHeader } from "@/FE/components/site-header";
 import { SiteFooter } from "@/FE/components/site-footer";
 import { ChatWidget } from "@/FE/components/chat-widget";
@@ -138,6 +139,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useScrollReveal();
 
   return (
     <QueryClientProvider client={queryClient}>

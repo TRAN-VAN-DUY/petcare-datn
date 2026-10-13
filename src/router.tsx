@@ -9,6 +9,9 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // Đổi trang thì nhảy thẳng lên đầu trang mới, không cuộn mượt từ vị trí cũ
+    // (html đang bật scroll-behavior: smooth cho liên kết neo trong trang).
+    scrollRestorationBehavior: "instant",
     defaultPreloadStaleTime: 0,
   });
 

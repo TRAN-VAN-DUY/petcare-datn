@@ -1,80 +1,174 @@
 import { Link } from "@tanstack/react-router";
-import { Clock, MapPin, PawPrint, Phone } from "lucide-react";
+import { ArrowRight, ArrowUp, CalendarCheck, Clock, MapPin, PawPrint, Phone } from "lucide-react";
+import { useEffect, useState } from "react";
+
+const footerLinks = [
+  { to: "/dich-vu", label: "Dịch vụ" },
+  { to: "/gioi-thieu", label: "Về chúng tôi" },
+  { to: "/dat-lich", label: "Đặt lịch hẹn" },
+  { to: "/yeu-thich", label: "Dịch vụ yêu thích" },
+  { to: "/goc-cham-soc", label: "Góc chăm sóc" },
+] as const;
+
+// Giờ mở cửa thật của phòng khám: 08:00 – 20:00 mỗi ngày
+const OPEN_HOUR = 8;
+const CLOSE_HOUR = 20;
+
+// Token "quick": 200ms cubic-bezier(.2,0,.2,1)
+const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+const focusRingOnPrimary =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary";
+
+// Trạng thái mở cửa theo giờ Hà Nội, không phụ thuộc múi giờ máy người xem.
+// Chỉ tính sau khi mount để HTML máy chủ và máy khách khớp nhau.
+function useOpenNow() {
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => {
+    const check = () => {
+      const hour = Number(
+        new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()),
+      );
+      setOpen(hour >= OPEN_HOUR && hour < CLOSE_HOUR);
+    };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return open;
+}
 
 export function SiteFooter() {
+  const openNow = useOpenNow();
+
+  const scrollToTop = () => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "instant" : "smooth" });
+  };
+
   return (
-    <footer className="mt-24 border-t border-border/60 bg-surface">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4">
-        <div className="md:col-span-2">
-          <div className="flex items-center gap-2">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <PawPrint className="size-5" />
-            </span>
-            <span className="font-display text-lg font-semibold">PetCare Clinic</span>
+    <footer className="relative mt-36 border-t border-primary/35 bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-background))] dark:bg-[color-mix(in_oklab,var(--color-primary)_9%,var(--color-card))]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        {/* Thẻ kêu gọi đặt lịch nổi lên trên mép footer */}
+        <div className="relative -mt-24 overflow-hidden rounded-[32px] bg-linear-to-br from-primary to-[color-mix(in_oklab,var(--color-primary)_68%,black)] px-6 dark:from-[color-mix(in_oklab,var(--color-primary)_55%,black)] dark:to-[color-mix(in_oklab,var(--color-primary)_30%,black)] py-10 text-white shadow-[0_32px_64px_-32px_var(--color-primary)] sm:px-12 sm:py-12">
+          {/* Họa tiết trang trí */}
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border-[40px] border-white/10" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-40 size-56 rounded-full bg-white/10 blur-2xl" />
+          <PawPrint aria-hidden="true" className="pointer-events-none absolute bottom-6 right-8 size-24 -rotate-12 text-white/10" />
+
+          <div className="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+            <div className="max-w-xl">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-white/80">Phòng khám PetCare</p>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.02em] text-balance sm:text-4xl">
+                Bé cưng cần khám? Đặt lịch chỉ trong vài phút.
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/dat-lich"
+                className={`group inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[color-mix(in_oklab,var(--color-primary)_70%,black)] shadow-[0_12px_24px_-12px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5 active:translate-y-0 ${quick} ${focusRingOnPrimary}`}
+              >
+                <CalendarCheck className="size-4" />
+                Đặt lịch ngay
+                <ArrowRight className={`size-4 transition-transform group-hover:translate-x-1 ${quick}`} />
+              </Link>
+              <a
+                href="tel:19006868"
+                className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-white/40 px-6 text-sm font-semibold transition-colors hover:bg-white/10 ${quick} ${focusRingOnPrimary}`}
+              >
+                <Phone className="size-4" />
+                1900 6868
+              </a>
+            </div>
           </div>
-          <p className="mt-4 max-w-sm text-sm text-muted-foreground">
-            Phòng khám thú cưng với đội ngũ bác sĩ tận tâm, trang thiết bị hiện đại và trợ lý ảo hỗ
-            trợ bạn 24/7.
-          </p>
         </div>
 
-        <div>
-          <h3 className="text-sm font-semibold">Liên kết</h3>
-          <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-            <li>
-              <Link to="/dich-vu" className="hover:text-foreground">
-                Dịch vụ
-              </Link>
-            </li>
-            <li>
-              <Link to="/gioi-thieu" className="hover:text-foreground">
-                Về chúng tôi
-              </Link>
-            </li>
-            <li>
-              <Link to="/dat-lich" className="hover:text-foreground">
-                Đặt lịch hẹn
-              </Link>
-            </li>
-            <li>
-              <Link to="/yeu-thich" className="hover:text-foreground">
-                Dịch vụ yêu thích
-              </Link>
-            </li>
-            <li>
-              <Link to="/goc-cham-soc" className="hover:text-foreground">
-                Góc chăm sóc
-              </Link>
-            </li>
-            <li>
-              <Link to="/hoi-dap" className="hover:text-foreground">
-                Hỏi đáp
-              </Link>
-            </li>
-          </ul>
-        </div>
+        <div className="grid gap-10 pb-12 pt-14 md:grid-cols-12 md:gap-8">
+          {/* Thương hiệu */}
+          <div className="md:col-span-5">
+            <Link to="/" className={`group inline-flex items-center gap-3 rounded-xl ${focusRing}`}>
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 group-hover:rotate-12 motion-reduce:transition-none">
+                <PawPrint className="size-5" />
+              </span>
+              <span className="font-display text-xl font-bold tracking-[-0.02em]">PetCare Clinic</span>
+            </Link>
+            <p className="mt-5 max-w-sm text-[15px] leading-[1.65] text-foreground/75">
+              Phòng khám thú cưng với đội ngũ bác sĩ tận tâm, trang thiết bị hiện đại và trợ lý ảo hỗ trợ bạn 24/7.
+            </p>
+            <div className="mt-6 flex items-center gap-3">
+              {/* Trạng thái mở cửa theo giờ Hà Nội; ẩn tới khi tính xong để không nháy sai */}
+              <p
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
+                  openNow === false ? "bg-warning/15 text-warning" : "bg-primary/12 text-primary"
+                } ${openNow === null ? "invisible" : ""}`}
+              >
+                <span className="relative flex size-2.5">
+                  {openNow && (
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:animate-none" />
+                  )}
+                  <span className={`relative inline-flex size-2.5 rounded-full ${openNow === false ? "bg-warning" : "bg-primary"}`} />
+                </span>
+                {openNow === false ? "Đã đóng cửa · mở lại lúc 08:00" : "Đang mở cửa · đến 20:00"}
+              </p>
+              <button
+                type="button"
+                onClick={scrollToTop}
+                aria-label="Lên đầu trang"
+                className={`flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-[transform,color,border-color] hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary ${quick} ${focusRing}`}
+              >
+                <ArrowUp className="size-5" />
+              </button>
+            </div>
+          </div>
 
-        <div>
-          <h3 className="text-sm font-semibold">Chi nhánh</h3>
-          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
-            <li className="flex gap-2">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-              120 Nguyễn Trãi, Thanh Xuân, Hà Nội
-            </li>
-            <li className="flex gap-2">
-              <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
-              1900 6868
-            </li>
-            <li className="flex gap-2">
-              <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
-              08:00 – 20:00 mỗi ngày
-            </li>
-          </ul>
+          {/* Liên kết */}
+          <nav aria-label="Liên kết chân trang" className="md:col-span-3">
+            <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">Khám phá</h3>
+            <ul className="mt-3">
+              {footerLinks.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className={`group -mx-2 flex min-h-11 items-center rounded-lg px-2 text-[15px] font-medium text-foreground/80 transition-colors hover:text-primary ${quick} ${focusRing}`}
+                  >
+                    <span aria-hidden="true" className={`h-px w-0 bg-primary transition-[width,margin] group-hover:mr-2 group-hover:w-4 ${quick}`} />
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Liên hệ */}
+          <div className="md:col-span-4">
+            <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">Liên hệ</h3>
+            <ul className="mt-4 space-y-3">
+              <li className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/18 text-primary">
+                  <MapPin className="size-5" />
+                </span>
+                <span className="pt-2 text-[15px]">120 Nguyễn Trãi, Thanh Xuân, Hà Nội</span>
+              </li>
+              <li>
+                <a href="tel:19006868" className={`group -m-1 flex items-center gap-3 rounded-xl p-1 ${focusRing}`}>
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/18 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground ${quick}`}>
+                    <Phone className="size-5" />
+                  </span>
+                  <span className="text-[15px] font-semibold">1900 6868</span>
+                </a>
+              </li>
+              <li className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/18 text-primary">
+                  <Clock className="size-5" />
+                </span>
+                <span className="text-[15px]">08:00 – 20:00 mỗi ngày</span>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
-      <div className="border-t border-border/60 py-5 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} PetCare Clinic. Mọi quyền được bảo lưu.
-      </div>
+
     </footer>
   );
 }

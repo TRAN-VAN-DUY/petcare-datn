@@ -46,7 +46,16 @@ Hỗ trợ cả hai chế độ qua class dark của Tailwind.
   story   600ms cubic-bezier(.16,1,.3,1)   vẽ nét, màn hình thành công
 
 ## Quy tắc bắt buộc
-1. Trạng thái nghỉ của mọi khối là ĐÃ HIỆN ĐẦY ĐỦ. Không để opacity:0 chờ cuộn.
+1. Trạng thái nghỉ của mọi khối là ĐÃ HIỆN ĐẦY ĐỦ. Ngoại lệ: toàn site dùng hiệu
+   ứng "cuộn tới mới hiện" (fade-up) qua hook useScrollReveal (src/FE/hooks/
+   use-scroll-reveal.ts, gắn ở __root). Hook tự gắn data-reveal cho mọi section,
+   khối con trực tiếp của trang và footer; muốn hiệu ứng lần lượt cho phần tử con
+   thì tự gắn data-reveal kèm --reveal-delay. Điều kiện: chỉ ẩn sau khi JS đã chạy
+   (class reveal-ready trên html), hiện ngay khi bật giảm chuyển động, khối đã nằm
+   trong màn hình lúc xuất hiện thì hiện luôn (trừ trang gắn data-reveal-replay, ví dụ
+   /gioi-thieu: khối trong màn hình vẫn chạy hiệu ứng trồi lên khi mở trang).
+   Hiệu ứng chạy hai chiều: khối ra khỏi màn hình thì ẩn lại, cuộn ngược lên thì
+   khối trượt xuống từ phía trên.
 2. Mọi hiệu ứng tắt sạch dưới @media (prefers-reduced-motion: reduce).
 3. Vùng bấm tối thiểu 44x44px kể cả khi icon nhỏ hơn.
 4. Mọi phần tử bấm được phải có focus ring nhìn thấy khi dùng bàn phím.

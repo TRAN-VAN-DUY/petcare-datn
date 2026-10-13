@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/FE/components/ui/button";
@@ -58,11 +58,14 @@ function BookingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [newPet, setNewPet] = useState({ name: "", species: "dog", breed: "" });
 
+  // Effect có thể chạy lại vài lần trong lúc đang chuyển trang (navigate đổi tham chiếu),
+  // nên chỉ báo và chuyển hướng một lần; id cố định để sonner gộp thông báo trùng.
+  const redirectedRef = useRef(false);
   useEffect(() => {
-    if (!loading && !user) {
-      toast.info("Bạn cần đăng nhập để đặt lịch cho bé cưng.");
-      void navigate({ to: "/dang-nhap", search: { returnTo: "/dat-lich" } });
-    }
+    if (loading || user || redirectedRef.current) return;
+    redirectedRef.current = true;
+    toast.info("Bạn cần đăng nhập để đặt lịch cho bé cưng.", { id: "booking-login-required" });
+    void navigate({ to: "/dang-nhap", search: { returnTo: "/dat-lich" } });
   }, [loading, navigate, user]);
 
   useEffect(() => {

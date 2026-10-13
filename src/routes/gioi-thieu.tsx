@@ -1,9 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, MapPin, Phone } from "lucide-react";
-import { Button } from "@/FE/components/ui/button";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Reveal, Tilt3D } from "@/FE/components/motion-3d";
+import { CareTabs } from "@/FE/components/care-tabs";
+import { FacilityBento } from "@/FE/components/facility-bento";
+import aboutBanner from "@/FE/assets/slide-exam.jpg";
+import petVet from "@/FE/assets/pet-vet.jpg";
 
 export const Route = createFileRoute("/gioi-thieu")({
   head: () => ({
@@ -15,7 +17,58 @@ export const Route = createFileRoute("/gioi-thieu")({
   component: AboutPage,
 });
 
+// Ảnh mẫu từ Pexels (đã tách nền, nguồn ghi ở public/petcare-images/webp/NGUON-ANH.txt).
+// TODO: thay bằng ảnh chụp thật của bác sĩ phòng khám trước khi đưa lên chính thức.
+const doctorPortraits = [
+  "/petcare-images/webp/bacsi-11-minh-anh.webp",
+  "/petcare-images/webp/bacsi-13-lan-chi.webp",
+  "/petcare-images/webp/bacsi-12-quoc-huy.webp",
+  "/petcare-images/webp/bacsi-14-thu-ha.webp",
+];
+
+// Danh sách bác sĩ có sẵn trong dự án (cùng dữ liệu dự phòng ở doctor-marquee), dùng khi bảng doctors trống.
+const fallbackDoctors = [
+  { id: "demo-minh-anh", name: "BS. Nguyễn Minh Anh", photo: doctorPortraits[0]! },
+  { id: "demo-lan-chi", name: "BS. Trần Lan Chi", photo: doctorPortraits[1]! },
+  { id: "demo-quoc-huy", name: "BS. Lê Quốc Huy", photo: doctorPortraits[2]! },
+  { id: "demo-thu-ha", name: "BS. Phạm Thu Hà", photo: doctorPortraits[3]! },
+];
+
+const milestones = [
+  { year: "2014", text: "Mở phòng khám đầu tiên tại Thanh Xuân với hai bác sĩ." },
+  { year: "2018", text: "Trang bị phòng xét nghiệm và chẩn đoán hình ảnh tại chỗ." },
+  { year: "2022", text: "Mở khu spa và lưu trú ngắn ngày." },
+  { year: "2026", text: "Đưa vào vận hành hệ thống đặt lịch và hồ sơ bệnh án trực tuyến." },
+];
+
+// Gắn hiệu ứng "cuộn tới mới hiện" cho từng khối; step tăng thì khối hiện trễ hơn 80ms (tối đa 6 bậc).
+const reveal = (step = 0) => ({
+  "data-reveal": "",
+  style: { "--reveal-delay": `${Math.min(step, 6) * 80}ms` } as CSSProperties,
+});
+
 function AboutPage() {
+  // Parallax nhẹ cho ảnh banner: ảnh trôi chậm hơn nội dung khi cuộn. Tắt khi bật giảm chuyển động.
+  const bannerImageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const layer = bannerImageRef.current;
+    if (!layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const offset = Math.min(window.scrollY, 600) * 0.15;
+        layer.style.transform = `translate3d(0, ${offset}px, 0)`;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
   const { data: doctors } = useQuery({
     queryKey: ["doctors"],
     queryFn: async () => {
@@ -25,71 +78,188 @@ function AboutPage() {
     },
   });
 
-  return (
-    <div className="page-aura mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <section className="max-w-3xl animate-rise">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B1 · Về PetCare</p>
-        <h1 className="mt-4 text-4xl font-bold sm:text-5xl">Chúng tôi chăm sóc thú cưng bằng cả trái tim</h1>
-        <p className="mt-5 text-muted-foreground">PetCare Clinic ra đời với mong muốn mang tới dịch vụ thú y minh bạch và dễ tiếp cận cho mọi gia đình. Từ khám tổng quát, tiêm phòng, spa đến phẫu thuật, tất cả đều diễn ra tại một chi nhánh duy nhất với quy trình khép kín.</p>
-        <p className="mt-3 text-muted-foreground">Chúng tôi cố tình giữ quy mô một cơ sở, để mỗi bé cưng đều có một bác sĩ nhớ mặt và nhớ bệnh.</p>
-      </section>
+  const teamDoctors = doctors?.length
+    ? doctors.map((doctor, index) => ({
+        id: doctor.id,
+        name: doctor.full_name,
+        photo: doctor.photo_url || doctorPortraits[index % doctorPortraits.length]!,
+      }))
+    : fallbackDoctors;
 
-      <section className="mt-16 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B2 · Câu chuyện phòng khám</p>
-          <h2 className="mt-3 text-3xl font-bold">Bắt đầu từ một con mèo không ai nhận chữa</h2>
-          <div className="mt-5 space-y-4 text-sm leading-7 text-muted-foreground">
-            <p>Năm 2013, bác sĩ Nguyễn Minh Anh nhận một con mèo hoang gãy chân sau mà ba phòng khám trước đó đều từ chối vì nó quá dữ và chủ nuôi không có đủ tiền. Ca mổ kéo dài bốn tiếng trong một phòng khám đi mượn. Con mèo sống, và người phụ nữ mang nó đến hôm ấy trở thành khách hàng đầu tiên của PetCare.</p>
-            <p>Một năm sau, phòng khám mở cửa tại 120 Nguyễn Trãi với hai bác sĩ, một bàn khám và một chiếc máy siêu âm cũ. Nguyên tắc đặt ra từ ngày đầu vẫn giữ tới giờ: báo giá trước khi làm, không bán thuốc bé không cần, và không từ chối ca khó chỉ vì nó khó.</p>
-            <p>Mười hai năm sau, chúng tôi vẫn chỉ có một cơ sở. Đó là lựa chọn, không phải giới hạn. Chúng tôi muốn khi bạn bước vào, người cầm hồ sơ của bé đã biết lần trước bé bị gì.</p>
+  return (
+    <div data-reveal-replay="">
+      {/* Banner đầu trang tràn hết chiều ngang. Ảnh gốc chỉ rộng 768px nên đặt ở nửa phải
+          (phóng ~1,3 lần, vẫn nét) và hòa dần vào nền tối bên trái thay vì kéo phủ cả banner. */}
+      <section className="relative flex h-[488px] items-center overflow-hidden bg-surface-2">
+        {/* Ảnh gốc tông tối: nền sáng chỉ tăng sáng nhẹ để không chói, nền tối giữ gần như ảnh gốc */}
+        <div ref={bannerImageRef} className="absolute -top-24 bottom-0 right-0 w-full will-change-transform md:w-[60%]">
+        <img
+          src={aboutBanner}
+          alt="Bác sĩ thú y dùng ống nghe khám cho chú chó Golden Retriever"
+          width={768}
+          height={960}
+          className="about-hero-img h-full w-full object-cover object-[50%_35%] brightness-[1.3] saturate-[1.05] dark:brightness-[0.9] dark:saturate-100"
+        />
+        </div>
+        <div
+          className="absolute inset-0 bg-surface-2/80 md:bg-transparent md:bg-linear-to-r md:from-surface-2 md:from-40% md:via-surface-2/70 md:via-55% md:to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto w-full max-w-7xl px-4 text-center sm:px-6 md:text-left">
+          <div className="md:max-w-[48%]">
+            {/* Tiêu đề trồi lên từng dòng sau mặt nạ, rồi nét gạch chân tự vẽ dưới chữ PetCare */}
+            <h1 className="font-display text-4xl font-bold tracking-[-0.02em] sm:text-6xl">
+              <span className="line-mask">
+                <span style={{ "--line-delay": "120ms" } as CSSProperties}>Câu chuyện</span>
+              </span>
+              <span className="line-mask">
+                <span style={{ "--line-delay": "240ms" } as CSSProperties}>
+                  của{" "}
+                  <span className="relative inline-block">
+                    <span className="text-gradient">PetCare</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 200 12"
+                      preserveAspectRatio="none"
+                      className="absolute -bottom-1 left-0 h-3 w-full text-primary"
+                    >
+                      <path className="draw-line" pathLength={1} d="M2 8 Q 60 2 110 6 T 198 4" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                </span>
+              </span>
+            </h1>
+            <p {...reveal(5)} className="mt-6 max-w-[65ch] text-base leading-[1.65] text-muted-foreground sm:text-lg">
+              Nơi những tấm lòng nhân ái, những con người ân cần, tận tuỵ vì sức khoẻ và hạnh phúc của thú cưng.
+            </p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 self-start">
-          <img src="/petcare-images/png/gt-01-cau-chuyen.png" alt="Câu chuyện phòng khám PetCare" width="1200" height="800" className="h-64 w-full rounded-2xl object-cover" />
-          <img src="/petcare-images/png/gt-04-chi-nhanh.png" alt="Chi nhánh PetCare hôm nay" width="1200" height="800" className="mt-8 h-64 w-full rounded-2xl object-cover" />
+      </section>
+
+      {/* Về chúng tôi: tấm nền bo hai góc trên, đè lên đáy banner 40px như trang mẫu */}
+      <section className="relative z-10 -mt-10 rounded-t-[40px] bg-card px-4 pb-24 pt-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.35)] sm:px-6 md:pb-[112px] md:pt-[72px] dark:border-t dark:border-primary/25 dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]">
+        <div className="mx-auto max-w-[1180px]">
+          <h2 {...reveal(0)} className="text-balance text-center font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl">
+            Về Chúng Tôi
+          </h2>
+          <div className="mt-10 grid gap-x-12 gap-y-6 text-[15px] leading-[1.65] text-muted-foreground md:text-base lg:grid-cols-2">
+            <div {...reveal(1)} className="space-y-4">
+              <p>
+                Thú cưng là một phần quan trọng như một thành viên gia đình của chúng ta. Vì vậy, khi thú cưng của chúng ta bị
+                nhiễm bệnh, hiển nhiên chúng ta cũng muốn chúng được các chuyên gia tận tuỵ chăm sóc.
+              </p>
+              <p>
+                Chúng tôi thành lập PetCare Clinic để đáp ứng nhu cầu cung cấp các dịch vụ chăm sóc sức khỏe và thú y chất
+                lượng cao cho các gia đình nuôi thú cưng tại Hà Nội.
+              </p>
+            </div>
+            <div {...reveal(2)} className="space-y-4">
+              <p>
+                Khi nói đến sức khỏe của thú cưng, chúng tôi áp dụng các tiêu chuẩn cao nhất mà bạn có thể tìm thấy ở các bệnh
+                viện thú y tốt nhất ở Bắc Mỹ, Châu Âu và Úc.
+              </p>
+              <p>
+                Chúng tôi luôn coi trọng việc xây dựng mối quan hệ tin cậy và lâu dài với khách hàng. PetCare tin rằng khách
+                hàng sẽ hoàn toàn yên tâm khi giao thú cưng của mình cho chúng tôi.
+              </p>
+            </div>
+          </div>
+
+          {/* Cột mốc quan trọng: dòng thời gian ngang trên desktop, màn nhỏ hơn xếp thành lưới */}
+          <div className="mt-16 md:mt-20">
+            <h3 {...reveal(0)} className="text-balance text-center font-display text-2xl font-bold tracking-[-0.02em] sm:text-3xl">
+              Cột Mốc Quan Trọng
+            </h3>
+            <ol className="relative mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-3 hidden h-0.5 rounded-full bg-linear-to-r from-primary/5 via-primary/45 to-primary/5 lg:block"
+              />
+              {milestones.map((item, index) => (
+                <li key={item.year} {...reveal(index + 1)} className="relative">
+                  <span className="relative z-10 flex size-6 items-center justify-center rounded-full bg-primary/20 ring-4 ring-card dark:ring-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]">
+                    <span className="size-2.5 rounded-full bg-primary" />
+                  </span>
+                  <p className="mt-4 font-display text-3xl font-extrabold tracking-[-0.02em] text-primary">{item.year}</p>
+                  <p className="mt-2 max-w-[32ch] text-[15px] leading-[1.65] text-muted-foreground">{item.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 
-      <section className="mt-16">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B3 · Cột mốc</p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[["2014", "Mở phòng khám đầu tiên tại Thanh Xuân với hai bác sĩ."], ["2018", "Trang bị phòng xét nghiệm và chẩn đoán hình ảnh tại chỗ."], ["2022", "Mở khu spa và lưu trú ngắn ngày."], ["2026", "Đưa vào vận hành hệ thống đặt lịch và hồ sơ bệnh án trực tuyến."]].map(([year, text]) => <div key={year} className="border-l-2 border-primary/40 pl-4"><p className="font-display text-xl font-bold text-primary">{year}</p><p className="mt-2 text-sm text-muted-foreground">{text}</p></div>)}
+      {/* Đội ngũ y khoa: lấy từ bảng doctors; bảng trống thì dùng danh sách bác sĩ có sẵn của dự án */}
+      <section className="relative z-20 -mt-10 rounded-t-[40px] bg-surface-2 px-4 pb-14 pt-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.25)] sm:px-6 md:pb-[72px] md:pt-[72px] dark:border-t dark:border-border/60 dark:bg-background">
+        <div className="mx-auto max-w-[1180px] text-center">
+          <h2 {...reveal(0)} className="text-balance font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">Đội Ngũ Y Khoa</h2>
+          <p {...reveal(1)} className="mx-auto mt-4 max-w-[65ch] text-[15px] leading-[1.65] text-muted-foreground md:text-base">
+            Đội ngũ của chúng tôi gồm những bác sĩ thú y đa khoa, gắn kết bằng đam mê, nhiệt huyết và
+            tình yêu dành cho động vật.
+          </p>
+          <h3 {...reveal(0)} className="mt-14 text-balance font-display text-2xl font-bold tracking-[-0.02em] sm:text-3xl">Bác Sĩ Thú Y</h3>
+          {teamDoctors.length === 0 ? (
+            <p {...reveal(1)} className="mt-6 text-sm text-muted-foreground">Danh sách bác sĩ đang được cập nhật.</p>
+          ) : (
+            <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-14">
+              {teamDoctors.map((doctor, index) => (
+                <li key={doctor.id} {...reveal(index % 3)} className="group w-[calc(50%-16px)] md:w-[calc((100%-64px)/3)]">
+                  {/* Nền mềm hình vòm sau ảnh tách nền; ở nền tối ảnh giảm sáng nhẹ để không chói */}
+                  <div className="relative mx-auto max-w-[280px] overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-[6%] bottom-0 top-[14%] rounded-t-full bg-linear-to-b from-primary/10 to-primary/20 dark:from-primary/10 dark:to-surface-2"
+                    />
+                    <img
+                      src={doctor.photo}
+                      alt={`Chân dung ${doctor.name}`}
+                      width={640}
+                      height={720}
+                      loading="lazy"
+                      className="relative aspect-[640/720] w-full object-contain object-bottom brightness-[0.97] dark:brightness-[0.8] dark:contrast-[0.95] dark:saturate-[0.9] transition-transform duration-200 ease-[cubic-bezier(.2,0,.2,1)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    />
+                  </div>
+                  <p className="mt-3 font-display text-lg font-bold tracking-[-0.02em] sm:text-xl">{doctor.name}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
-      <section className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[["12 năm", "hoạt động liên tục tại cùng một địa chỉ"], ["6 bác sĩ", "thú y đa khoa, tổng cộng 54 năm kinh nghiệm"], ["20.148", "lượt khám mỗi năm"], ["4,9/5", "từ 1.284 đánh giá của khách hàng"]].map(([number, label]) => <div key={number} className="rounded-2xl p-5 glass-card"><p className="font-display text-3xl font-bold text-primary">{number}</p><p className="mt-2 text-sm text-muted-foreground">{label}</p></div>)}
-      </section>
-
-      <section className="mt-16">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B5 · Cơ sở vật chất</p>
-        <h2 className="mt-3 text-3xl font-bold">Đi một vòng phòng khám</h2>
-        <p className="mt-3 max-w-2xl text-muted-foreground">Bốn khu vực khép kín trong cùng một tầng, bé cưng không phải di chuyển ra ngoài giữa các bước điều trị.</p>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[["/petcare-images/png/csvc-01-phong-kham.png", "Phòng khám", "Hai phòng tách biệt cho chó và mèo, giảm căng thẳng cho bé nhát."], ["/petcare-images/png/csvc-02-xet-nghiem.png", "Phòng xét nghiệm", "Máy huyết học, sinh hóa, siêu âm và X-quang kỹ thuật số."], ["/petcare-images/png/csvc-03-phong-mo.png", "Phòng mổ và hậu phẫu", "Có máy gây mê hô hấp và lồng hồi sức riêng."], ["/petcare-images/png/csvc-04-spa-luu-tru.png", "Khu spa và lưu trú", "Bồn tắm điều nhiệt, khu sấy tách biệt, lồng lưu trú có camera."]].map(([image, title, text]) => <article key={title} className="group overflow-hidden rounded-2xl glass-card"><img src={image} alt={title} width="1200" height="800" loading="lazy" className="aspect-[3/2] w-full object-cover transition-transform duration-200 group-hover:scale-[1.04]" /><div className="p-5"><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm text-muted-foreground">{text}</p></div></article>)}
+      {/* Banner khẩu hiệu tràn gần hết chiều ngang, bo đủ 4 góc; ảnh phủ một lớp màu chủ đạo đậm nên chữ trắng luôn rõ ở cả hai chế độ */}
+      <section className="relative z-20 bg-surface-2 px-2 pb-14 sm:px-4 md:pb-[72px] dark:bg-background">
+        <div {...reveal(0)} className="relative flex h-[360px] items-center justify-center overflow-hidden rounded-[32px] md:h-[450px]">
+          <img
+            src={petVet}
+            alt="Bác sĩ thú y đeo găng tay kiểm tra miệng cho chú chó Golden Retriever con"
+            width={768}
+            height={512}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_40%]"
+          />
+          <div className="absolute inset-0 bg-primary opacity-70 mix-blend-multiply" aria-hidden="true" />
+          <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
+          <h2 {...reveal(3)} className="relative px-6 text-center font-display text-3xl font-bold leading-[1.3] tracking-[-0.02em] text-balance text-white sm:text-4xl md:text-5xl">
+            Xây dựng một nơi
+            <br />
+            bé cưng luôn được đặt lên hàng đầu.
+          </h2>
         </div>
       </section>
 
-      <section className="mt-16">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B6 · Đội ngũ đầy đủ</p>
-        <h2 className="mt-3 text-3xl font-bold">Đội ngũ bác sĩ</h2>
-        <p className="mt-2 text-muted-foreground">Tất cả bác sĩ đều là bác sĩ thú y đa khoa, khác biệt ở số năm kinh nghiệm và thành tựu.</p>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(doctors ?? []).map((doctor, index) => <Reveal key={doctor.id} delay={index * 80}><Tilt3D className="h-full rounded-2xl p-5 glass-card lift-hover"><div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-display text-xl font-bold text-primary">{doctor.photo_url ? <img src={doctor.photo_url} alt={doctor.full_name} width="800" height="800" className="size-full object-cover" /> : doctor.full_name.split(" ").at(-1)?.[0]}</div><h3 className="mt-4 font-semibold">{doctor.full_name}</h3><p className="text-sm text-primary">{doctor.years_experience} năm kinh nghiệm</p><p className="mt-2 text-sm text-muted-foreground">{doctor.bio}</p><Button asChild variant="ghost" className="mt-3 px-0"><Link to="/dat-lich">Đặt lịch với bác sĩ <ArrowRight className="size-4" /></Link></Button></Tilt3D></Reveal>)}
+      {/* Chăm sóc sức khỏe toàn diện: tab bên trái, chồng thẻ 3D bên phải (giống trang mẫu) */}
+      <section className="relative z-30 -mt-10 rounded-t-[40px] bg-background px-4 pb-14 pt-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.25)] sm:px-6 md:pb-[72px] md:pt-[72px] dark:border-t dark:border-primary/25 dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]">
+        <div className="mx-auto max-w-[1180px]">
+          <CareTabs title="Chăm sóc sức khỏe toàn diện" />
         </div>
       </section>
 
-      <section className="mt-16 border-t border-border/60 pt-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B7 · Tuyển dụng</p>
-        <h2 className="mt-3 text-2xl font-bold">Làm việc cùng chúng tôi</h2>
-        <p className="mt-3 max-w-2xl text-sm text-muted-foreground">Chúng tôi tuyển bác sĩ thú y và kỹ thuật viên quanh năm. Không yêu cầu nhiều năm kinh nghiệm, yêu cầu kiên nhẫn với con vật đang sợ.</p>
-        <a href="mailto:vieclam@petcare.vn" className="mt-4 inline-block text-sm font-semibold text-primary underline">Gửi hồ sơ: vieclam@petcare.vn</a>
-      </section>
-
-      <section className="mt-16 border-t border-border/60 pt-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">B8 · Chi nhánh và giờ làm việc</p>
-        <h2 className="mt-3 text-2xl font-bold">Một chi nhánh, một đội ngũ</h2>
-        <div className="mt-4 space-y-2 text-sm text-muted-foreground"><p className="flex gap-2"><MapPin className="size-4 text-primary" />120 Nguyễn Trãi, Thanh Xuân, Hà Nội</p><p className="flex gap-2"><Phone className="size-4 text-primary" />1900 6868</p><p>Mở cửa 08:00 – 20:00 tất cả các ngày trong tuần. Bác sĩ nhận lịch hẹn từ thứ Hai đến thứ Bảy, 08:00 – 16:00.</p></div>
+      {/* Cơ sở vật chất: lưới bento 4 cảnh minh họa, vệt sáng theo con trỏ khi rê chuột */}
+      <section className="px-4 py-14 sm:px-6 md:py-24">
+        <div className="mx-auto max-w-[1180px]">
+          <FacilityBento />
+        </div>
       </section>
     </div>
   );

@@ -1,0 +1,15 @@
+ẢNH BÁC SĨ MẪU (đã tách nền, 640x720, WebP trong suốt)
+=====================================================
+
+Nguồn: Pexels, giấy phép Pexels License (dùng miễn phí, kể cả thương mại,
+không bắt buộc ghi công). https://www.pexels.com/license/
+
+  bacsi-11-minh-anh.webp   https://www.pexels.com/photo/4270366/
+  bacsi-12-quoc-huy.webp   https://www.pexels.com/photo/27666710/
+  bacsi-13-lan-chi.webp    https://www.pexels.com/photo/27666709/
+  bacsi-14-thu-ha.webp     https://www.pexels.com/photo/15641010/
+
+Lưu ý: người trong ảnh là người mẫu ảnh, không phải bác sĩ của PetCare.
+Giấy phép Pexels không cho phép dùng ảnh người theo cách gây hiểu nhầm rằng
+họ xác nhận hay làm việc cho thương hiệu. Chỉ dùng cho bản demo / đồ án;
+khi chạy thật phải thay bằng ảnh chụp bác sĩ của phòng khám.
