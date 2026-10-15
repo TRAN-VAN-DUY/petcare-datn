@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#06100E"/><stop offset="1" stop-color="#0E6B55" stop-opacity="0.55"/></linearGradient>
+ <radialGradient id="gl" cx="0.7" cy="0.25" r="0.8">
+   <stop offset="0" stop-color="#2DD4A7" stop-opacity="0.34"/><stop offset="1" stop-color="#2DD4A7" stop-opacity="0"/></radialGradient>
+ <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+   <circle cx="2" cy="2" r="1.5" fill="#2DD4A7" opacity="0.13"/></pattern>
+</defs>
+<rect width="600" height="600" fill="url(#bg)"/>
+<rect width="600" height="600" fill="url(#dots)"/>
+<rect width="600" height="600" fill="url(#gl)"/><circle cx="456" cy="132" r="300" fill="none" stroke="#2DD4A7" stroke-opacity="0.15" stroke-width="1.6"/><circle cx="456" cy="132" r="444" fill="none" stroke="#2DD4A7" stroke-opacity="0.11" stroke-width="1.6"/><circle cx="456" cy="132" r="588" fill="none" stroke="#2DD4A7" stroke-opacity="0.07" stroke-width="1.6"/><g fill="#2DD4A7" opacity="0.1"><ellipse cx="78.0" cy="157.5" rx="18.6" ry="15.0"/><ellipse cx="56.4" cy="130.5" rx="7.8" ry="10.1" transform="rotate(-58 56.4 130.5)"/><ellipse cx="69.3" cy="120.0" rx="9.0" ry="11.7" transform="rotate(-20 69.3 120.0)"/><ellipse cx="86.7" cy="120.0" rx="9.0" ry="11.7" transform="rotate(20 86.7 120.0)"/><ellipse cx="99.6" cy="130.5" rx="7.8" ry="10.1" transform="rotate(58 99.6 130.5)"/></g><g fill="#2DD4A7" opacity="0.09"><ellipse cx="522.0" cy="466.8" rx="14.879999999999999" ry="12.0"/><ellipse cx="504.7" cy="445.2" rx="6.2" ry="8.1" transform="rotate(-58 504.7 445.2)"/><ellipse cx="515.0" cy="436.8" rx="7.2" ry="9.4" transform="rotate(-20 515.0 436.8)"/><ellipse cx="529.0" cy="436.8" rx="7.2" ry="9.4" transform="rotate(20 529.0 436.8)"/><ellipse cx="539.3" cy="445.2" rx="6.2" ry="8.1" transform="rotate(58 539.3 445.2)"/></g><g transform="translate(180.0 180.0) scale(2.4000)" fill="none" stroke="#2DD4A7" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"><path d="M20 26h60v38H46L30 78V64H20z"/><path d="M36 42h28"/><path d="M36 52h18"/></g></svg>
