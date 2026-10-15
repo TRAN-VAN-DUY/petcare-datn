@@ -147,7 +147,7 @@ function RecordsPage() {
         {(data ?? []).length === 0 && (
           <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover shine-hover">
             Chưa có lịch hẹn nào.{" "}
-            <Link to="/dat-lich" className="text-primary underline">
+            <Link to="/dich-vu" className="text-primary underline">
               Đặt lịch ngay
             </Link>
           </p>

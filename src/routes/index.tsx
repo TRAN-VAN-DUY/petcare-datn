@@ -172,7 +172,7 @@ function Home() {
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="shine-hover arrow-nudge">
-                <Link to="/dat-lich">
+                <Link to="/dich-vu">
                   Đặt lịch ngay <ArrowRight className="size-4" />
                 </Link>
               </Button>

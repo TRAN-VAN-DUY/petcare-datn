@@ -1,11 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ArrowUp, CalendarCheck, Clock, MapPin, PawPrint, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
+import { scrollToTopIfHome } from "@/FE/lib/scroll-home";
 
 const footerLinks = [
   { to: "/dich-vu", label: "Dịch vụ" },
   { to: "/gioi-thieu", label: "Về chúng tôi" },
-  { to: "/dat-lich", label: "Đặt lịch hẹn" },
   { to: "/yeu-thich", label: "Dịch vụ yêu thích" },
   { to: "/goc-cham-soc", label: "Góc chăm sóc" },
 ] as const;
@@ -13,6 +13,12 @@ const footerLinks = [
 // Giờ mở cửa thật của phòng khám: 08:00 – 20:00 mỗi ngày
 const OPEN_HOUR = 8;
 const CLOSE_HOUR = 20;
+
+// Những trang không hiện thẻ "Bé cưng cần khám? Đặt lịch…" (đã có nút đặt lịch theo dịch vụ riêng)
+const HIDE_CTA_ON = ["/dich-vu", "/thu-cung", "/ho-so-kham"];
+
+// Những trang không có footer
+const HIDE_FOOTER_ON = ["/yeu-thich", "/dat-lich"];
 
 // Token "quick": 200ms cubic-bezier(.2,0,.2,1)
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
@@ -41,6 +47,13 @@ function useOpenNow() {
 
 export function SiteFooter() {
   const openNow = useOpenNow();
+  // Trang Yêu thích đã có nút đặt lịch riêng cho dịch vụ đã chọn, nên không lặp lại thẻ kêu gọi đặt lịch
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Ẩn cả ở trang con, ví dụ /dich-vu/kham-tong-quat
+  const showCta = !HIDE_CTA_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
+  // Trang Yêu thích (thanh tổng cố định như giỏ hàng) và trang Đặt lịch (form điền thông tin) bỏ hẳn footer
+  if (HIDE_FOOTER_ON.includes(pathname)) return null;
 
   const scrollToTop = () => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -48,9 +61,10 @@ export function SiteFooter() {
   };
 
   return (
-    <footer className="relative mt-36 border-t border-primary/35 bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-background))] dark:bg-[color-mix(in_oklab,var(--color-primary)_9%,var(--color-card))]">
+    <footer className={`relative ${showCta ? "mt-36" : "mt-24"} border-t border-primary/35 bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-background))] dark:bg-[color-mix(in_oklab,var(--color-primary)_9%,var(--color-card))]`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* Thẻ kêu gọi đặt lịch nổi lên trên mép footer */}
+        {showCta && (
         <div className="relative -mt-24 overflow-hidden rounded-[32px] bg-linear-to-br from-primary to-[color-mix(in_oklab,var(--color-primary)_68%,black)] px-6 dark:from-[color-mix(in_oklab,var(--color-primary)_55%,black)] dark:to-[color-mix(in_oklab,var(--color-primary)_30%,black)] py-10 text-white shadow-[0_32px_64px_-32px_var(--color-primary)] sm:px-12 sm:py-12">
           {/* Họa tiết trang trí */}
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border-[40px] border-white/10" />
@@ -66,7 +80,7 @@ export function SiteFooter() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
-                to="/dat-lich"
+                to="/dich-vu"
                 className={`group inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[color-mix(in_oklab,var(--color-primary)_70%,black)] shadow-[0_12px_24px_-12px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5 active:translate-y-0 ${quick} ${focusRingOnPrimary}`}
               >
                 <CalendarCheck className="size-4" />
@@ -83,11 +97,12 @@ export function SiteFooter() {
             </div>
           </div>
         </div>
+        )}
 
         <div className="grid gap-10 pb-12 pt-14 md:grid-cols-12 md:gap-8">
           {/* Thương hiệu */}
           <div className="md:col-span-5">
-            <Link to="/" className={`group inline-flex items-center gap-3 rounded-xl ${focusRing}`}>
+            <Link to="/" onClick={scrollToTopIfHome} className={`group inline-flex items-center gap-3 rounded-xl ${focusRing}`}>
               <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 group-hover:rotate-12 motion-reduce:transition-none">
                 <PawPrint className="size-5" />
               </span>

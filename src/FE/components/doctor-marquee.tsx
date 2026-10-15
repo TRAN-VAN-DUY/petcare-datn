@@ -74,7 +74,7 @@ function DoctorCard({ doctor }: { doctor: DoctorCardData }) {
       <p className="mt-4 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-muted-foreground">
         {doctor.achievements || doctor.bio || "Tận tâm đồng hành cùng sức khỏe thú cưng."}
       </p>
-      <Link to="/dat-lich" className="doctor-marquee-link mt-4">
+      <Link to="/dich-vu" className="doctor-marquee-link mt-4">
         Đặt lịch với bác sĩ <ArrowRight className="size-4" />
       </Link>
     </article>

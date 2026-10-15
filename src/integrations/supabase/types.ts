@@ -60,9 +60,11 @@ export type Database = {
         Row: {
           created_at: string
           doctor_id: string | null
+          duration_minutes: number
           id: string
           note: string | null
           owner_id: string
+          payment_method: string
           payment_status: string
           pet_id: string
           scheduled_at: string
@@ -73,9 +75,11 @@ export type Database = {
         Insert: {
           created_at?: string
           doctor_id?: string | null
+          duration_minutes?: number
           id?: string
           note?: string | null
           owner_id: string
+          payment_method?: string
           payment_status?: string
           pet_id: string
           scheduled_at: string
@@ -86,9 +90,11 @@ export type Database = {
         Update: {
           created_at?: string
           doctor_id?: string | null
+          duration_minutes?: number
           id?: string
           note?: string | null
           owner_id?: string
+          payment_method?: string
           payment_status?: string
           pet_id?: string
           scheduled_at?: string
@@ -242,6 +248,44 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          appointment_id: string | null
+          body: string
+          created_at: string
+          id: string
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          appointment_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pets: {
         Row: {
           birth_date: string | null
@@ -385,6 +429,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      book_appointment: {
+        Args: {
+          p_doctor_id: string
+          p_note?: string | null
+          p_payment_method: string
+          p_pet_id: string
+          p_scheduled_at: string
+          p_service_ids: string[]
+        }
+        Returns: string
+      }
+      confirm_demo_payment: { Args: { p_appointment_id: string }; Returns: undefined }
+      doctor_busy_slots: {
+        Args: { p_from: string; p_to: string }
+        Returns: { doctor_id: string; ends_at: string; starts_at: string }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

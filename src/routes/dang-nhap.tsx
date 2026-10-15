@@ -7,13 +7,13 @@ import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/FE/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/dang-nhap")({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string } => {
     const returnTo = search["returnTo"];
-    return typeof returnTo === "string" && returnTo.startsWith("/") ? { returnTo } : {};
+    // Chỉ nhận đường dẫn trong trang ("/..."); chặn "//tên-miền-khác" và "/\..." để không bị đẩy sang trang lạ
+    return typeof returnTo === "string" && /^\/(?![/\\])/.test(returnTo) ? { returnTo } : {};
   },
   head: () => ({
     meta: [
@@ -29,6 +29,15 @@ export const Route = createFileRoute("/dang-nhap")({
   component: AuthPage,
 });
 
+// Địa chỉ trang web để quay về sau khi xác nhận email / đăng nhập Google.
+// Lấy từ VITE_APP_URL (file .env.local, ví dụ http://192.168.1.121:8080); chưa đặt thì dùng địa chỉ đang mở.
+// Địa chỉ này phải nằm trong danh sách Redirect URLs của phần cài đặt đăng nhập, nếu không máy chủ
+// sẽ bỏ qua và quay về Site URL mặc định.
+function appUrl() {
+  const configured = import.meta.env["VITE_APP_URL"] as string | undefined;
+  return (configured || window.location.origin).replace(/\/$/, "");
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -36,11 +45,11 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   const continueAfterAuth = () => {
-    void navigate({ to: (returnTo ?? "/") as never });
+    void navigate({ href: returnTo ?? "/" });
   };
 
   useEffect(() => {
-    if (user) void navigate({ to: (returnTo ?? "/") as never });
+    if (user) void navigate({ href: returnTo ?? "/" });
   }, [user, navigate, returnTo]);
 
   const signIn = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -68,7 +77,8 @@ function AuthPage() {
       email: String(form.get("email")),
       password: String(form.get("password")),
       options: {
-        emailRedirectTo: `${window.location.origin}/tai-khoan`,
+        // Bấm link xác nhận trong email thì về trang chủ của bản chạy trên máy
+        emailRedirectTo: `${appUrl()}/`,
         data: {
           full_name: String(form.get("full_name")),
           phone: String(form.get("phone")),
@@ -88,16 +98,38 @@ function AuthPage() {
     toast.success("Đã tạo tài khoản. Kiểm tra email để xác nhận nhé!");
   };
 
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  // Đăng nhập Google gọi thẳng qua Supabase (không qua cổng OAuth của Lovable), quay về trang đăng nhập
+  // của bản chạy trên máy rồi tự chuyển tiếp. Cần cấu hình Google Client ID/Secret riêng trong phần cài đặt đăng nhập.
   const googleSignIn = async () => {
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (result.error) {
-      toast.error("Không đăng nhập được bằng Google.");
-      return;
+    setGoogleBusy(true);
+    try {
+      const redirectTo = `${appUrl()}/dang-nhap${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: true },
+      });
+      if (error || !data.url) {
+        toast.error("Không đăng nhập được bằng Google.");
+        return;
+      }
+
+      // Hỏi trước máy chủ: Google chưa có Client Secret thì báo rõ thay vì chuyển sang trang lỗi JSON
+      const probe = await fetch(data.url, { redirect: "manual" }).catch(() => null);
+      if (probe && probe.type !== "opaqueredirect" && !probe.ok) {
+        const body = (await probe.json().catch(() => null)) as { msg?: string } | null;
+        toast.error(
+          body?.msg?.includes("OAuth secret")
+            ? "Đăng nhập Google chưa được bật. Bạn dùng email và mật khẩu nhé."
+            : "Không đăng nhập được bằng Google.",
+        );
+        return;
+      }
+      window.location.assign(data.url);
+    } finally {
+      setGoogleBusy(false);
     }
-    if (result.redirected) return;
-    continueAfterAuth();
   };
 
   return (
@@ -168,8 +200,14 @@ function AuthPage() {
         <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" /> hoặc <span className="h-px flex-1 bg-border" />
         </div>
-        <Button variant="secondary" className="w-full" onClick={() => void googleSignIn()}>
-          Tiếp tục với Google
+        <Button
+          variant="secondary"
+          className="h-11 w-full"
+          disabled={googleBusy}
+          aria-busy={googleBusy}
+          onClick={() => void googleSignIn()}
+        >
+          {googleBusy ? "Đang chuyển sang Google…" : "Tiếp tục với Google"}
         </Button>
         <p className="mt-4 text-center text-xs text-muted-foreground">
           Chúng tôi cần email để gửi xác nhận lịch hẹn và nhắc lịch cho bé cưng.

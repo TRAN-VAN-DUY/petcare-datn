@@ -1,34 +1,39 @@
 import type { CSSProperties, PointerEvent } from "react";
 
 // Bốn khu vực cơ sở vật chất (nội dung giữ nguyên từ trang Về chúng tôi).
-// Ảnh là cảnh minh họa SVG tự vẽ, có chuyển động nhẹ bên trong và tự tắt khi bật giảm chuyển động.
+// Ảnh chụp thật từ Pexels (nguồn ghi ở public/petcare-images/webp/NGUON-ANH.txt).
+// TODO: thay bằng ảnh chụp chính các phòng của PetCare khi có.
 const facilities = [
   {
     title: "Phòng khám",
     text: "Hai phòng tách biệt cho chó và mèo, giảm căng thẳng cho bé nhát.",
-    image: "/petcare-images/svg/csvc-05-canh-phong-kham.svg",
-    alt: "Minh họa phòng khám: chú chó ngồi trên bàn khám inox, hai cửa phòng riêng cho chó và mèo, lồng mèo chờ khám",
+    image: "/petcare-images/webp/csvc-09-phong-kham.webp",
+    alt: "Bác sĩ thú y khám cho chú chó Becgie nằm trên bàn khám trong phòng khám sáng sủa",
+    position: "object-[60%_50%]",
     layout: "sm:col-span-2 lg:col-span-2 lg:row-span-2",
   },
   {
     title: "Phòng xét nghiệm",
     text: "Máy huyết học, sinh hóa, siêu âm và X-quang kỹ thuật số.",
-    image: "/petcare-images/svg/csvc-06-canh-xet-nghiem.svg",
-    alt: "Minh họa phòng xét nghiệm: kính hiển vi, máy ly tâm, máy huyết học, màn siêu âm và hộp đèn X-quang",
+    image: "/petcare-images/webp/csvc-10-xet-nghiem.webp",
+    alt: "Kỹ thuật viên đeo găng đặt ống mẫu vào máy ly tâm trong phòng xét nghiệm",
+    position: "object-[50%_40%]",
     layout: "sm:col-span-2 lg:col-span-2",
   },
   {
     title: "Phòng mổ và hậu phẫu",
     text: "Có máy gây mê hô hấp và lồng hồi sức riêng.",
-    image: "/petcare-images/svg/csvc-07-canh-phong-mo.svg",
-    alt: "Minh họa phòng mổ: đèn mổ, bàn mổ, máy gây mê, màn theo dõi nhịp tim và lồng hồi sức",
+    image: "/petcare-images/webp/csvc-11-phong-mo.webp",
+    alt: "Bác sĩ phẫu thuật mặc đồ bảo hộ làm thủ thuật cạnh màn hình theo dõi",
+    position: "object-[65%_40%]",
     layout: "",
   },
   {
     title: "Khu spa và lưu trú",
     text: "Bồn tắm điều nhiệt, khu sấy tách biệt, lồng lưu trú có camera.",
-    image: "/petcare-images/svg/csvc-08-canh-spa-luu-tru.svg",
-    alt: "Minh họa khu spa và lưu trú: chú chó trong bồn tắm đầy bọt, kệ khăn, máy sấy và dãy lồng lưu trú có camera",
+    image: "/petcare-images/webp/csvc-12-spa-luu-tru.webp",
+    alt: "Chú chó Poodle ngồi chờ cắt tỉa lông cạnh bồn tắm trong khu spa thú cưng",
+    position: "object-[70%_50%]",
     layout: "",
   },
 ];
@@ -50,14 +55,26 @@ export function FacilityBento() {
       <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
         <div className="max-w-2xl">
           <p data-reveal className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">
-            Cơ sở vật chất
+            Đi một vòng phòng khám
           </p>
+          {/* Tiêu đề chính của khối: chữ lớn, "Vật Chất" tô màu chủ đạo, gạch chân bên dưới */}
           <h2
             data-reveal
             style={{ "--reveal-delay": "80ms" } as CSSProperties}
-            className="mt-3 text-balance font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl"
+            className="mt-3 text-balance font-display text-4xl font-extrabold tracking-[-0.02em] sm:text-6xl"
           >
-            Đi một vòng phòng khám
+            Cơ Sở{" "}
+            <span className="relative inline-block">
+              <span className="text-gradient">Vật Chất</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 200 12"
+                preserveAspectRatio="none"
+                className="absolute -bottom-2 left-0 h-3 w-full text-primary"
+              >
+                <path d="M2 8 Q 60 2 110 6 T 198 4" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+              </svg>
+            </span>
           </h2>
           <p
             data-reveal
@@ -94,10 +111,10 @@ export function FacilityBento() {
                 <img
                   src={item.image}
                   alt={item.alt}
-                  width={1200}
-                  height={900}
+                  width={1600}
+                  height={1067}
                   loading="lazy"
-                  className={`absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-[1.04] motion-reduce:group-hover:scale-100 ${base}`}
+                  className={`absolute inset-0 h-full w-full object-cover ${item.position} transition-transform group-hover:scale-[1.04] motion-reduce:group-hover:scale-100 ${base}`}
                 />
                 {/* Vệt sáng theo con trỏ, chỉ hiện khi rê chuột */}
                 <div

@@ -142,7 +142,7 @@ export function DirectorSlider() {
           return (
             <Link
               key={i}
-              to="/dat-lich"
+              to="/dich-vu"
               className="director-card"
               aria-label={s.label}
             >
@@ -180,7 +180,7 @@ export function DirectorSlider() {
       {/* prompt-style bar */}
       <div className="relative z-10 mx-auto mt-10 flex max-w-3xl items-center gap-3 px-4">
         <Link
-          to="/dat-lich"
+          to="/dich-vu"
           className="glass-card shine-hover flex min-h-14 flex-1 items-center gap-3 rounded-full px-6 py-4 text-sm text-muted-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-base"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
@@ -189,7 +189,7 @@ export function DirectorSlider() {
           </span>
         </Link>
         <Link
-          to="/dat-lich"
+          to="/dich-vu"
           aria-label="Đặt lịch"
           className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-[transform,background-color] duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >

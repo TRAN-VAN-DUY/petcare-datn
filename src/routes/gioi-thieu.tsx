@@ -249,14 +249,14 @@ function AboutPage() {
       </section>
 
       {/* Chăm sóc sức khỏe toàn diện: tab bên trái, chồng thẻ 3D bên phải (giống trang mẫu) */}
-      <section className="relative z-30 -mt-10 rounded-t-[40px] bg-background px-4 pb-14 pt-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.25)] sm:px-6 md:pb-[72px] md:pt-[72px] dark:border-t dark:border-primary/25 dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]">
+      <section className="relative z-30 -mt-10 rounded-t-[40px] bg-background px-4 pb-24 pt-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.25)] sm:px-6 md:pb-[112px] md:pt-[72px] dark:border-t dark:border-primary/25 dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]">
         <div className="mx-auto max-w-[1180px]">
           <CareTabs title="Chăm sóc sức khỏe toàn diện" />
         </div>
       </section>
 
       {/* Cơ sở vật chất: lưới bento 4 cảnh minh họa, vệt sáng theo con trỏ khi rê chuột */}
-      <section className="px-4 py-14 sm:px-6 md:py-24">
+      <section className="relative z-40 -mt-10 rounded-[40px] bg-surface-2 px-4 py-14 shadow-[0_-16px_40px_-24px_rgb(0_0_0/0.3)] sm:px-6 md:py-24 dark:border-t dark:border-border/60 dark:bg-background">
         <div className="mx-auto max-w-[1180px]">
           <FacilityBento />
         </div>

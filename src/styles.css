@@ -1390,13 +1390,13 @@
   transition-delay: var(--reveal-delay, 0ms);
 }
 
-.reveal-ready [data-reveal]:not(.is-revealed) {
+.reveal-ready [data-reveal]:not([data-revealed]) {
   opacity: 0;
   transform: translateY(24px);
 }
 
 /* Cuộn ngược lên: khối vào từ mép trên nên trượt xuống thay vì trồi lên */
-.reveal-ready [data-reveal][data-reveal-from="top"]:not(.is-revealed) {
+.reveal-ready [data-reveal][data-reveal-from="top"]:not([data-revealed]) {
   transform: translateY(-24px);
 }
 
@@ -1405,8 +1405,8 @@
     transition: none;
   }
 
-  .reveal-ready [data-reveal]:not(.is-revealed),
-  .reveal-ready [data-reveal][data-reveal-from="top"]:not(.is-revealed) {
+  .reveal-ready [data-reveal]:not([data-revealed]),
+  .reveal-ready [data-reveal][data-reveal-from="top"]:not([data-revealed]) {
     opacity: 1;
     transform: none;
   }
@@ -1472,10 +1472,56 @@
   animation: draw-line 600ms cubic-bezier(0.16, 1, 0.3, 1) 720ms both;
 }
 
+/* Góc chăm sóc: đổi chủ đề thì thẻ bài viết trồi lên lần lượt (token "story" 600ms) */
+@keyframes care-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+}
+
+.care-card-in {
+  animation: care-card-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Thư viện ảnh chi tiết dịch vụ: đổi ảnh thì ảnh mới hiện dần và thu về đúng cỡ (token "story" 600ms).
+   Dùng thuộc tính scale riêng để không đè transform phóng to theo con trỏ. */
+@keyframes gallery-img-in {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
+
+.gallery-img-in {
+  animation: gallery-img-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Trang Yêu thích: trái tim "đập" một nhịp khi mở trang (token "story" 600ms) */
+@keyframes fav-heart-beat {
+  0%,
+  100% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.35;
+  }
+  60% {
+    scale: 0.92;
+  }
+}
+
+.fav-heart-beat {
+  animation: fav-heart-beat 600ms cubic-bezier(0.16, 1, 0.3, 1) 400ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .about-hero-img,
   .line-mask > span,
-  .draw-line {
+  .draw-line,
+  .care-card-in,
+  .gallery-img-in,
+  .fav-heart-beat {
     animation: none;
   }
 

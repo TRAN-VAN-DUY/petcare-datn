@@ -13,3 +13,40 @@ Lưu ý: người trong ảnh là người mẫu ảnh, không phải bác sĩ c
 Giấy phép Pexels không cho phép dùng ảnh người theo cách gây hiểu nhầm rằng
 họ xác nhận hay làm việc cho thương hiệu. Chỉ dùng cho bản demo / đồ án;
 khi chạy thật phải thay bằng ảnh chụp bác sĩ của phòng khám.
+
+ẢNH CƠ SỞ VẬT CHẤT MẪU (WebP 1600px, nguồn Pexels, cùng giấy phép ở trên)
+
+  csvc-09-phong-kham.webp     https://www.pexels.com/photo/6235114/
+  csvc-10-xet-nghiem.webp     https://www.pexels.com/photo/6627667/
+  csvc-11-phong-mo.webp       https://www.pexels.com/photo/3924779/
+  csvc-12-spa-luu-tru.webp    https://www.pexels.com/photo/19145874/
+
+Lưu ý: đây không phải ảnh chụp tại PetCare; thay bằng ảnh thật của phòng khám khi có.
+
+ẢNH DỊCH VỤ VÀ BÀI VIẾT (WebP, nguồn Pexels, cùng giấy phép ở trên)
+
+  dv-01-kham-tong-quat.webp      https://www.pexels.com/photo/6235233/
+  dv-02-kham-da-lieu.webp        https://www.pexels.com/photo/6125775/
+  dv-03-kham-tieu-hoa.webp       https://www.pexels.com/photo/6234598/
+  dv-04-tiem-phong.webp          https://www.pexels.com/photo/1350591/
+  dv-05-tay-giun-ve-ran.webp     https://www.pexels.com/photo/6234624/
+  dv-06-xet-nghiem-mau.webp      https://www.pexels.com/photo/4074727/
+  dv-07-sieu-am.webp             https://www.pexels.com/photo/6234610/
+  dv-08-x-quang.webp             https://www.pexels.com/photo/6234983/
+  dv-09-tam-goi-cat-tia.webp     https://www.pexels.com/photo/6131161/
+  dv-10-rang-mieng.webp          https://www.pexels.com/photo/6234622/
+  dv-11-triet-san.webp           https://www.pexels.com/photo/33982522/
+  dv-12-be-cao-tuoi.webp         https://www.pexels.com/photo/6234616/
+  dv-13-phong-kham.webp          https://www.pexels.com/photo/6234607/
+  dv-14-kham-mat.webp            https://www.pexels.com/photo/6235240/
+  dv-15-bac-si-va-be.webp        https://www.pexels.com/photo/6234633/
+  blog-05-lich-tiem-cho-con.webp https://www.pexels.com/photo/6235242/
+  blog-06-meo-tiem-dai.webp      https://www.pexels.com/photo/6234620/
+  blog-07-thua-can.webp          https://www.pexels.com/photo/4432260/
+  blog-08-thuc-an-cam.webp       https://www.pexels.com/photo/6234593/
+  blog-09-meo-giau-benh.webp     https://www.pexels.com/photo/5958800/
+  blog-10-tap-di-kham.webp       https://www.pexels.com/photo/6235664/
+  blog-11-cat-mong.webp          https://www.pexels.com/photo/6816839/
+  blog-12-sau-triet-san.webp     https://www.pexels.com/photo/5386801/
+
+Lưu ý: không phải ảnh chụp tại PetCare; người trong ảnh là người mẫu ảnh.

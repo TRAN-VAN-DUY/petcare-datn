@@ -70,7 +70,7 @@ const CARDS: Card[] = [
   {
     src: heroPets,
     sx: -145,
-    sy: 350,
+    sy: 305,
     gx: -51,
     gy: 82,
     rot: 0,
@@ -84,7 +84,7 @@ const CARDS: Card[] = [
     // Đối xứng với ảnh chó và mèo ở dưới
     src: slideGroom,
     sx: 145,
-    sy: 350,
+    sy: 305,
     gx: 51,
     gy: 82,
     rot: 0,

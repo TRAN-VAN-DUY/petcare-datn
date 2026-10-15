@@ -12,12 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
 import { useAuth } from "@/FE/hooks/useAuth";
+import { scrollToTopIfHome } from "@/FE/lib/scroll-home";
+import { NotificationBell } from "@/FE/components/notification-bell";
 
 const navItems = [
   { to: "/", label: "Trang chủ" },
   { to: "/gioi-thieu", label: "Về chúng tôi" },
   { to: "/dich-vu", label: "Dịch vụ" },
-  { to: "/dat-lich", label: "Đặt lịch" },
   { to: "/yeu-thich", label: "Yêu thích" },
   { to: "/goc-cham-soc", label: "Góc chăm sóc" },
 ] as const;
@@ -74,15 +75,16 @@ export function SiteHeader() {
     window.setTimeout(() => root.classList.remove("theme-smooth"), 700);
   };
 
-  // Ở đầu trang header trong suốt; cuộn xuống thì có nền mờ, viền, bóng và thu gọn chiều cao.
+  // Header dùng nền card (trắng ở nền sáng, sáng hơn nền trang ở nền tối) để tách khỏi nội dung bên dưới;
+  // cuộn xuống thì đậm nền hơn, bóng rõ hơn và thu gọn chiều cao.
   const solid = scrolled || open;
 
   return (
     <header
       className={`sticky top-0 z-50 border-b transition-[background-color,border-color,box-shadow] ${quick} ${
         solid
-          ? "border-border/60 bg-background/80 shadow-[0_8px_24px_-16px_rgb(0_0_0/0.45)] backdrop-blur-xl"
-          : "border-border/40 bg-background/70 backdrop-blur-md"
+          ? "border-border bg-card/95 shadow-[0_12px_32px_-18px_rgb(0_0_0/0.4)] backdrop-blur-xl"
+          : "border-border bg-card/90 shadow-[0_6px_20px_-16px_rgb(0_0_0/0.3)] backdrop-blur-md"
       }`}
     >
       <div
@@ -90,19 +92,20 @@ export function SiteHeader() {
           solid ? "h-16" : "h-20"
         }`}
       >
-        <Link to="/" className="group flex items-center gap-2">
+        <Link to="/" onClick={scrollToTopIfHome} className="group flex items-center gap-2">
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110">
             <PawPrint className="size-5" />
           </span>
-          <span className="font-display text-xl font-bold tracking-tight">PetCare Clinic</span>
+          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight sm:text-xl">PetCare Clinic</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="story-link rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={item.to === "/" ? scrollToTopIfHome : undefined}
+              className="story-link whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               activeProps={{ className: "bg-primary/12 font-semibold text-primary!" }}
               activeOptions={{ exact: item.to === "/" }}
             >
@@ -121,6 +124,9 @@ export function SiteHeader() {
           >
             {darkMode ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </Button>
+
+          {/* Chuông thông báo: chỉ hiện khi đã đăng nhập */}
+          <NotificationBell />
 
           {user ? (
             <DropdownMenu>
@@ -168,7 +174,7 @@ export function SiteHeader() {
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             aria-label="Menu"
             onClick={() => setOpen((v) => !v)}
           >
@@ -178,13 +184,16 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav className="border-t border-border/60 bg-background md:hidden">
+        <nav className="border-t border-border/60 bg-background lg:hidden">
           <div className="mx-auto flex max-w-7xl flex-col px-4 py-2">
             {navItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  if (item.to === "/") scrollToTopIfHome();
+                }}
                 className="rounded-lg px-3 py-3 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 {item.label}

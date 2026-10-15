@@ -23,15 +23,17 @@ export function useScrollReveal() {
       (entries) => {
         for (const entry of entries) {
           const el = entry.target as HTMLElement;
+          // Đánh dấu bằng thuộc tính data-revealed chứ không dùng class: React ghi đè cả className
+          // khi phần tử đổi trạng thái (tag, tab đang chọn), làm mất class và khối bị ẩn lại.
           if (entry.isIntersecting) {
-            el.classList.add("is-revealed");
+            el.setAttribute("data-revealed", "");
             continue;
           }
           // Ra khỏi màn hình thì ẩn lại để lần sau quay vào còn chạy hiệu ứng.
           // Ra ở mép trên (đang cuộn xuống) thì lần sau sẽ vào từ trên, nên trượt xuống;
           // ra ở mép dưới (đang cuộn lên) thì lần sau vào từ dưới, nên trồi lên.
           el.dataset["revealFrom"] = entry.boundingClientRect.top < 0 ? "top" : "bottom";
-          el.classList.remove("is-revealed");
+          el.removeAttribute("data-revealed");
         }
       },
       // Bắt đầu hiện ngay khi khối vừa chạm mép dưới màn hình.
@@ -84,13 +86,13 @@ export function useScrollReveal() {
           if (el.closest("[data-reveal-replay]")) {
             requestAnimationFrame(() =>
               requestAnimationFrame(() => {
-                el.classList.add("is-revealed");
+                el.setAttribute("data-revealed", "");
                 observer.observe(el);
               }),
             );
             continue;
           }
-          el.classList.add("is-revealed");
+          el.setAttribute("data-revealed", "");
         }
         // Theo dõi mọi khối, kể cả khối đã hiện, để hiệu ứng chạy lại khi cuộn lên/xuống.
         observer.observe(el);
@@ -103,8 +105,8 @@ export function useScrollReveal() {
     // Lưới an toàn: chạm đáy trang thì hiện hết những khối còn sót.
     const onScroll = () => {
       if (window.innerHeight + window.scrollY < html.scrollHeight - 2) return;
-      for (const el of document.querySelectorAll("[data-reveal]:not(.is-revealed)")) {
-        if (el.getBoundingClientRect().bottom > 0) el.classList.add("is-revealed");
+      for (const el of document.querySelectorAll("[data-reveal]:not([data-revealed])")) {
+        if (el.getBoundingClientRect().bottom > 0) el.setAttribute("data-revealed", "");
       }
     };
     window.addEventListener("scroll", onScroll, { passive: true });

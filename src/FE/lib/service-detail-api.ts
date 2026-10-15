@@ -1,9 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { MOCK_SERVICES } from "@/FE/lib/service-catalog-api";
-import petVet from "@/FE/assets/pet-vet.jpg";
-import petSpa from "@/FE/assets/pet-spa.jpg";
-import slideExam from "@/FE/assets/slide-exam.jpg";
-import slideVaccine from "@/FE/assets/slide-vaccine.jpg";
 
 export type ServiceSummary = {
   id: string;
@@ -29,15 +25,17 @@ export type ServiceDetailResponse = {
 
 const apiBaseUrl = import.meta.env.VITE_SERVICE_DETAIL_API_URL as string | undefined;
 
+// Ảnh phụ trong thư viện ảnh chi tiết dịch vụ: ảnh chụp thật (Pexels), cảnh phòng khám chung.
+// TODO: thay bằng ảnh chụp tại PetCare cho từng dịch vụ khi có.
+const GALLERY_EXTRAS = [
+  "/petcare-images/webp/dv-13-phong-kham.webp",
+  "/petcare-images/webp/dv-14-kham-mat.webp",
+  "/petcare-images/webp/dv-15-bac-si-va-be.webp",
+];
+
 function mockGallery(service: ServiceSummary): string[] {
-  const primary = service.image_url ?? (service.category.includes("Phòng")
-    ? slideVaccine
-    : service.category.includes("đẹp")
-      ? petSpa
-      : service.category.includes("Xét")
-        ? slideExam
-        : petVet);
-  return [primary, petVet, petSpa, slideExam];
+  const primary = service.image_url ?? GALLERY_EXTRAS[0]!;
+  return [primary, ...GALLERY_EXTRAS.filter((image) => image !== primary)].slice(0, 4);
 }
 
 export async function fetchServiceDetail(serviceId: string): Promise<ServiceDetailResponse> {
@@ -49,7 +47,7 @@ export async function fetchServiceDetail(serviceId: string): Promise<ServiceDeta
 
   const { data: service, error } = await supabase
     .from("services")
-    .select("id,name,category,description,price,duration_minutes")
+    .select("id,name,category,description,price,duration_minutes,image_url")
     .eq("id", serviceId)
     .single();
   if (error || !service) {
@@ -64,13 +62,17 @@ export async function fetchServiceDetail(serviceId: string): Promise<ServiceDeta
       prep: "Mang theo sổ tiêm nếu có. Nếu bé đang dùng thuốc, hãy báo cho bác sĩ khi đến.",
       reviews: [],
       doctors: [],
-      related: MOCK_SERVICES.filter((item) => item.category === mockService.category && item.id !== serviceId).slice(0, 3),
+      // Ưu tiên dịch vụ cùng nhóm, thiếu thì bổ sung dịch vụ nhóm khác cho đủ 3 gợi ý
+      related: [
+        ...MOCK_SERVICES.filter((item) => item.category === mockService.category && item.id !== serviceId),
+        ...MOCK_SERVICES.filter((item) => item.category !== mockService.category),
+      ].slice(0, 3),
     };
   }
 
   const { data: related, error: relatedError } = await supabase
     .from("services")
-    .select("id,name,category,description,price,duration_minutes")
+    .select("id,name,category,description,price,duration_minutes,image_url")
     .eq("is_active", true)
     .eq("category", service.category)
     .neq("id", serviceId)
