@@ -1,0 +1,58 @@
+import { query, queryOne } from '../config/db.js';
+
+// rating_avg, rating_count: điểm đánh giá trung bình và số lượt (chỉ tính đánh giá đang hiện).
+const SELECT = `SELECT s.id, s.category_id, c.name AS category_name, s.name, s.description, s.price,
+  s.duration_minutes, s.image_url, s.is_featured, s.status,
+  (SELECT ROUND(AVG(r.rating), 1) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_avg,
+  (SELECT COUNT(*) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_count
+  FROM services s JOIN service_categories c ON c.id = s.category_id`;
+
+export const ServiceModel = {
+  // Lọc theo tên, danh mục, khoảng giá. includeInactive chỉ dùng cho Admin.
+  search({ keyword, categoryId, minPrice, maxPrice, featured, includeInactive = false }) {
+    const where = [];
+    const params = [];
+    if (!includeInactive) where.push("s.status = 'ACTIVE'");
+    if (keyword) {
+      where.push('s.name LIKE ?');
+      params.push(`%${keyword}%`);
+    }
+    if (categoryId) {
+      where.push('s.category_id = ?');
+      params.push(categoryId);
+    }
+    if (minPrice !== undefined && minPrice !== '') {
+      where.push('s.price >= ?');
+      params.push(Number(minPrice));
+    }
+    if (maxPrice !== undefined && maxPrice !== '') {
+      where.push('s.price <= ?');
+      params.push(Number(maxPrice));
+    }
+    if (featured) where.push('s.is_featured = 1');
+    return query(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY s.category_id, s.price`, params);
+  },
+
+  findById: (id) => queryOne(`${SELECT} WHERE s.id = ?`, [id]),
+
+  findActiveByIds: (ids) => (ids.length ? query(`${SELECT} WHERE s.id IN (?) AND s.status = 'ACTIVE'`, [ids]) : []),
+
+  async create(d) {
+    const r = await query(
+      `INSERT INTO services (category_id, name, description, price, duration_minutes, image_url, is_featured, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [d.categoryId, d.name, d.description || null, d.price, d.durationMinutes, d.imageUrl || null, d.isFeatured ? 1 : 0, d.status],
+    );
+    return ServiceModel.findById(r.insertId);
+  },
+
+  update: (id, d) =>
+    query(
+      `UPDATE services SET category_id = ?, name = ?, description = ?, price = ?, duration_minutes = ?, image_url = ?,
+       is_featured = ?, status = ? WHERE id = ?`,
+      [d.categoryId, d.name, d.description || null, d.price, d.durationMinutes, d.imageUrl || null, d.isFeatured ? 1 : 0, d.status, id],
+    ),
+
+  listCategories: () => query('SELECT id, name FROM service_categories ORDER BY id'),
+  createCategory: (name) => query('INSERT INTO service_categories (name) VALUES (?)', [name]),
+};

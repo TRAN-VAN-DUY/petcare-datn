@@ -1,49 +1,75 @@
-# Trung tâm chăm sóc thú cưng
+# Thú Cưng
 
-Hãy tạo cho tôi 1 hệ thống từ đầu đến cuối
+Hệ thống quản lý dịch vụ chăm sóc và đặt lịch khám thú cưng, tích hợp trợ lý ảo (đồ án tốt nghiệp).
 
-This project was built with [Lovable](https://lovable.dev).
+Bản đang chạy: https://thu-cung-4amj.onrender.com
 
-**Live app**: https://petcare-datn.lovable.app
+| Thư mục | Nội dung |
+| --- | --- |
+| [backend/](backend/) | API NodeJS (Express, MVC), MySQL, Socket.IO |
+| [frontend/](frontend/) | Giao diện ReactJS (Vite), Material UI, Tailwind |
+| [tai_lieu/](tai_lieu/) | Tài liệu phân tích thiết kế, tóm tắt tính năng, hướng dẫn kỹ thuật |
+| [trang_cong_khai/](trang_cong_khai/) | Trang giới thiệu và chính sách bảo mật tĩnh (dùng khi xin Google duyệt ứng dụng) |
 
-## Build with Lovable
+## Dịch vụ bên ngoài
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/46b9f581-0be2-4ffa-9d27-3f5577f04d2d).
+Tất cả đều dùng gói miễn phí.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Việc | Dịch vụ | Ghi chú |
+| --- | --- | --- |
+| Đăng nhập | Google Identity Services | Đăng nhập bằng tài khoản Google, không có mật khẩu riêng |
+| Chatbot | Gemini (`gemini-3.8-flash`) | Bot chậm quá 20 giây hoặc bị lỗi thì chuyển sang y tá |
+| Thanh toán QR | SePay + tài khoản MB | Tiền vào là SePay báo về qua webhook, hệ thống tự đánh dấu đã thanh toán. Vẫn giữ payOS để dùng khi cần |
+| Gửi email | Gmail SMTP (chạy trên máy), Brevo (trên Render) | Render bản miễn phí chặn cổng SMTP |
+| Lưu ảnh | Cloudinary (trên Render), thư mục `backend/uploads` (trên máy) | Ảnh thú cưng, ảnh đại diện, ảnh dịch vụ, ảnh bìa bài viết |
+| Chạy web | Render (Web Service) | Backend phục vụ luôn frontend đã build |
+| Database | Aiven MySQL | Database `thu_cung_db` |
+| Giữ server thức | UptimeRobot | Gọi `/health/db` mỗi 5 phút |
 
-## Development
+## Tính năng chính
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- Khách: đặt lịch theo bác sĩ còn rảnh, thanh toán QR tự xác nhận, theo dõi hồ sơ khám, đánh giá dịch vụ sau khi khám, chuông thông báo, đọc tin tức.
+- Bác sĩ, y tá: lịch làm việc, lịch hẹn, hồ sơ bệnh án, thu tiền tại quầy, tư vấn chat.
+- Admin: quản lý tài khoản, dịch vụ, lịch bác sĩ, lịch hẹn, bài viết, đánh giá.
+- Chatbot Gemini trả lời theo dữ liệu dịch vụ và thông báo của phòng khám; chuyển sang y tá khi cần.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+Chi tiết theo vai trò: [tai_lieu/phan_tich/tom_tat_he_thong.md](tai_lieu/phan_tich/tom_tat_he_thong.md).
 
-## Cấu trúc FE/BE theo MVC
+## Tài liệu
 
-Mã nguồn được chia thành hai khu vực chính:
+- Chạy thử trên máy: [HUONG_DAN_CHAY_LOCAL.md](HUONG_DAN_CHAY_LOCAL.md)
+- Deploy lên Render + Aiven: [DEPLOY_RENDER.md](DEPLOY_RENDER.md)
+- Danh sách tính năng theo vai trò: [tai_lieu/phan_tich/tom_tat_he_thong.md](tai_lieu/phan_tich/tom_tat_he_thong.md)
+- Gmail, Brevo, Gemini, thanh toán QR (SePay/payOS), Cloudinary: [tai_lieu/phan_tich/huong_dan_ky_thuat.md](tai_lieu/phan_tich/huong_dan_ky_thuat.md)
 
-```text
-src/
-├── FE/
-│   ├── assets/       # Hình ảnh và tài nguyên giao diện
-│   ├── components/   # Component UI dùng lại
-│   ├── hooks/        # React hooks và trạng thái phía trình duyệt
-│   ├── pages/        # Toàn bộ giao diện của từng trang
-│   └── lib/          # Utility và logic trình bày
-├── BE/
-│   ├── lib/          # Server functions và tiện ích server
-│   ├── server.ts     # Server implementation
-│   └── start.ts      # Middleware và khởi tạo server
-├── routes/           # Route adapter của TanStack Start, bắt buộc đặt ở đây
-├── server.ts         # Adapter trỏ vào BE/server.ts
-└── start.ts          # Adapter trỏ vào BE/start.ts
-```
+## Tài liệu API (Swagger)
 
-`FE/pages/` là lớp View của MVC. `routes/` chỉ là route adapter để TanStack Start nhận diện URL và chuyển tiếp đến View tương ứng. Phần xử lý dữ liệu phía server đặt trong `BE/`; các module Supabase dùng chung vẫn ở `src/integrations/` để cả FE và BE có thể dùng đúng client tương ứng.
+- Swagger UI: https://thu-cung-4amj.onrender.com/api-docs (chạy trên máy: http://localhost:4000/api-docs)
+- File OpenAPI (import vào Postman, sinh code client): `/api-docs.json`
+
+Đầu trang Swagger có hướng dẫn đăng nhập, Socket.IO và cách thử API bằng nút **Authorize**.
+
+### Làm frontend khác dùng chung backend này
+
+1. **Cho phép địa chỉ frontend mới:** thêm vào biến `CORS_ORIGINS` của backend, nhiều địa chỉ thì cách nhau bằng dấu phẩy. Ví dụ `http://localhost:3000,https://fe-moi.vercel.app`. Trên Render: **Environment → Edit**, rồi deploy lại.
+2. **Cho phép đăng nhập Google:** thêm cùng địa chỉ đó vào **Authorized JavaScript origins** của OAuth Client trên Google Cloud. Gmail dùng để thử phải có trong **Test users**.
+3. **Đăng nhập:** frontend dùng cùng Google Client ID, gửi Google ID token lên `POST /api/auth/google`. Lưu `data.token` và gửi header `Authorization: Bearer <token>` ở mọi lần gọi. Nếu frontend khác tên miền với backend thì không dùng cookie được, vì trình duyệt hay chặn cookie bên thứ ba.
+4. **Socket.IO** (chuông, chat): `io('<địa chỉ backend>', { auth: { token } })`.
+5. **Khách vãng lai chat:** lưu `data.guestKey` từ `POST /api/chat/conversations` và gửi header `X-Guest-Key` ở các lần sau.
+
+Frontend trong repo này vẫn đăng nhập bằng cookie như cũ.
+
+Token trả về trong `data.token` thì JavaScript đọc được, nên frontend mới phải chống XSS cẩn thận: không chèn HTML từ dữ liệu người dùng, không nạp script lạ.
+
+## Lệnh backend
+
+Chạy trong thư mục `backend/`:
+
+| Lệnh | Việc |
+| --- | --- |
+| `npm run dev` | Chạy backend ở cổng 4000, tự khởi động lại khi sửa code |
+| `npm run db:init` | Tạo database, các bảng và dịch vụ mẫu |
+| `npm run db:seed-demo` | Xóa dữ liệu cũ, tạo dữ liệu demo |
+| `npm run test:e2e` | Kiểm thử toàn bộ API (backend phải đang chạy) |
+| `npm run mail:test -- <email>` | Gửi thử một email |
+| `npm run chatbot:test -- "<câu hỏi>"` | Hỏi thử chatbot Gemini |
