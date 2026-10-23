@@ -156,14 +156,17 @@ function RootComponent() {
     );
   }
 
+  // Cổng bác sĩ có thanh điều hướng riêng
+  const isDoctorPortal = pathname.startsWith("/bac-si");
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ScrollProgress />
         <CursorGlow />
         <div className="relative z-10 flex min-h-screen flex-col">
-          <AnnouncementBar />
-          <SiteHeader />
+          {!isDoctorPortal && <AnnouncementBar />}
+          {!isDoctorPortal && <SiteHeader />}
           <AnimatedMain />
           <SiteFooter />
         </div>
