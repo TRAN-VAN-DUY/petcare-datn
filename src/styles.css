@@ -1529,3 +1529,95 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* =====================================================================
+   Khu quản trị /admin — luôn dùng bộ màu nền sáng của CLAUDE.md.
+   Gắn class admin-theme lên <html> (cả khi site đang bật .dark) để popup, menu chọn
+   render qua portal ngoài khung admin vẫn nhận đúng màu.
+   ===================================================================== */
+html.admin-theme,
+html.admin-theme.dark {
+  color-scheme: light;
+  --background: #f4f7f5;
+  --foreground: #0d1a17;
+  --card: #ffffff;
+  --card-foreground: #0d1a17;
+  --popover: #ffffff;
+  --popover-foreground: #0d1a17;
+  --primary: #0c8e6c;
+  --primary-foreground: #ffffff;
+  --secondary: #edf3f0;
+  --secondary-foreground: #0d1a17;
+  --muted: #edf3f0;
+  --muted-foreground: #5c6f69;
+  --accent: #dff2eb;
+  --accent-foreground: #0d1a17;
+  --destructive: #d83f55;
+  --destructive-foreground: #ffffff;
+  --success: #0c8e6c;
+  --success-foreground: #ffffff;
+  --warning: #9a6316;
+  --warning-foreground: #ffffff;
+  --border: #dce6e1;
+  --input: #dce6e1;
+  --ring: #0c8e6c;
+  --surface: #ffffff;
+  --surface-2: #edf3f0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0d1a17;
+  --sidebar-primary: #0c8e6c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dff2eb;
+  --sidebar-accent-foreground: #0d1a17;
+  --sidebar-border: #dce6e1;
+  --sidebar-ring: #0c8e6c;
+}
+
+/* Nhãn in hoa: 11.5px, giãn chữ 0.12em, đậm 600 */
+.admin-label {
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* Đổi trang trong admin: hiện dần + trồi 8px (token "base" 300ms) */
+@keyframes admin-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.admin-enter {
+  animation: admin-enter 300ms cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+
+/* Menu bên trên mobile: trượt vào (token "quick" 200ms) */
+@keyframes admin-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes admin-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.admin-drawer-in {
+  animation: admin-drawer-in 200ms cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+
+.admin-fade-in {
+  animation: admin-fade-in 200ms cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-enter,
+  .admin-drawer-in,
+  .admin-fade-in {
+    animation: none;
+  }
+}

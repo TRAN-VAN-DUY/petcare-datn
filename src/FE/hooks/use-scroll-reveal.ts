@@ -13,9 +13,11 @@ const AUTO_SELECTOR = "main section, main > div > * > *, body footer";
  * - Hai chiều: khối ra khỏi màn hình thì ẩn lại; cuộn xuống khối trồi lên từ dưới,
  *   cuộn ngược lên khối trượt xuống từ trên (data-reveal-from="top").
  * - Quét lại khi DOM đổi (chuyển trang, dữ liệu tải xong).
+ * - enabled = false (khu quản trị /admin): không gắn hiệu ứng, bảng dữ liệu luôn hiện đầy đủ.
  */
-export function useScrollReveal() {
+export function useScrollReveal(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const html = document.documentElement;
 
@@ -125,5 +127,5 @@ export function useScrollReveal() {
       observer.disconnect();
       html.classList.remove("reveal-ready");
     };
-  }, []);
+  }, [enabled]);
 }

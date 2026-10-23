@@ -1,11 +1,18 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { AUTH_EXPIRED_EVENT, api, tokenStore } from "@/FE/lib/api";
+import type { AuthUser, Role } from "@/FE/lib/api-types";
 
 export type AppRole = "admin" | "doctor" | "nurse" | "user";
 
+const ROLE_MAP: Record<Role, AppRole> = {
+  ADMIN: "admin",
+  DOCTOR: "doctor",
+  NURSE: "nurse",
+  CUSTOMER: "user",
+};
+
 export type Profile = {
-  id: string;
+  id: number;
   email: string;
   full_name: string;
   phone: string | null;
@@ -14,71 +21,87 @@ export type Profile = {
 };
 
 type AuthState = {
-  session: Session | null;
-  user: User | null;
+  /** Tài khoản đang đăng nhập (dạng AuthUser của API), null nếu chưa đăng nhập */
+  user: AuthUser | null;
   profile: Profile | null;
   roles: AppRole[];
   loading: boolean;
   isStaff: boolean;
   hasRole: (role: AppRole) => boolean;
+  /** Đổi Google ID token lấy phiên đăng nhập của backend */
+  loginWithGoogle: (credential: string) => Promise<AuthUser>;
+  /** Cập nhật lại tài khoản sau khi sửa thông tin cá nhân */
+  setUser: (user: AuthUser) => void;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+function toProfile(u: AuthUser): Profile {
+  return {
+    id: u.id,
+    email: u.email,
+    full_name: u.fullName,
+    phone: u.phone,
+    address: u.address,
+    avatar_url: u.avatarUrl,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [roles, setRoles] = useState<AppRole[]>([]);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadUserData = async (userId: string) => {
-    const [{ data: p }, { data: r }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", userId),
-    ]);
-    setProfile((p as Profile) ?? null);
-    setRoles(((r ?? []) as { role: AppRole }[]).map((row) => row.role));
-  };
-
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession?.user) {
-        setTimeout(() => {
-          void loadUserData(nextSession.user.id);
-        }, 0);
-      } else {
-        setProfile(null);
-        setRoles([]);
-      }
-    });
-
-    void supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      if (data.session?.user) await loadUserData(data.session.user.id);
-      setLoading(false);
-    });
-
-    return () => sub.subscription.unsubscribe();
+  const refreshProfile = useCallback(async () => {
+    if (!tokenStore.get()) {
+      setUser(null);
+      return;
+    }
+    try {
+      const data = await api.get<{ user: AuthUser }>("/auth/check-login");
+      setUser(data.user);
+    } catch {
+      setUser(null);
+    }
   }, []);
 
+  useEffect(() => {
+    void refreshProfile().finally(() => setLoading(false));
+    // Token hết hiệu lực (đăng nhập nơi khác, bị khoá) thì về trạng thái chưa đăng nhập
+    const onExpired = () => setUser(null);
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [refreshProfile]);
+
+  const role = user ? ROLE_MAP[user.role] : null;
+  const roles: AppRole[] = role ? [role] : [];
+
   const value: AuthState = {
-    session,
-    user: session?.user ?? null,
-    profile,
+    user,
+    profile: user ? toProfile(user) : null,
     roles,
     loading,
-    isStaff: roles.some((r) => r === "admin" || r === "doctor" || r === "nurse"),
-    hasRole: (role) => roles.includes(role),
-    refreshProfile: async () => {
-      if (session?.user) await loadUserData(session.user.id);
+    isStaff: role === "admin" || role === "doctor" || role === "nurse",
+    hasRole: (r) => roles.includes(r),
+    loginWithGoogle: async (credential) => {
+      const data = await api.post<{ user: AuthUser; token: string }>("/auth/google", {
+        token: credential,
+      });
+      tokenStore.set(data.token);
+      setUser(data.user);
+      return data.user;
     },
+    setUser,
+    refreshProfile,
     signOut: async () => {
-      await supabase.auth.signOut();
-      setProfile(null);
-      setRoles([]);
+      try {
+        await api.post("/auth/logout");
+      } catch {
+        // phiên đã hết hạn thì bỏ qua
+      }
+      tokenStore.clear();
+      setUser(null);
     },
   };
 

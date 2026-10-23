@@ -1,105 +1,92 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api, errorMessage } from "@/FE/lib/api";
+import type { Service } from "@/FE/lib/api-types";
 import { useAuth } from "@/FE/hooks/useAuth";
 
-// Dịch vụ thật trong CSDL có id dạng UUID và lưu vào bảng favorites của Supabase.
-// Dịch vụ mẫu (id "mock-...") chưa có trong bảng services nên bảng favorites từ chối (khoá ngoại);
-// những dịch vụ này được lưu tạm trong trình duyệt, tách riêng theo từng tài khoản.
-// TODO: khi bảng services có dữ liệu thật thì mọi lượt yêu thích sẽ đi thẳng vào Supabase.
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const localKey = (userId: string) => `petcare-favorites:${userId}`;
-// Mảng rỗng dùng chung: nếu mỗi lần render tạo [] mới, các effect phụ thuộc ids sẽ chạy lại liên tục
-const NO_FAVORITES: string[] = [];
+// Mảng rỗng dùng chung: nếu mỗi lần render tạo [] mới, các effect phụ thuộc danh sách sẽ chạy lại liên tục
+const NO_SERVICES: Service[] = [];
 
-function readLocal(userId: string): string[] {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(localKey(userId)) ?? "[]") as unknown;
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocal(userId: string, ids: string[]) {
-  try {
-    window.localStorage.setItem(localKey(userId), JSON.stringify(ids));
-  } catch {
-    // Trình duyệt chặn bộ nhớ: bỏ qua, trái tim vẫn đổi trong phiên này
-  }
-}
-
-/** Danh sách dịch vụ yêu thích của tài khoản đang đăng nhập, dùng chung cho mọi trang. */
+/**
+ * "Dịch vụ đã chọn" (đặc tả 3.1.5) của tài khoản khách đang đăng nhập, dùng chung cho mọi trang.
+ * API: GET/POST /me/favorites, DELETE /me/favorites/{serviceId}. Chỉ tài khoản Khách dùng được.
+ * Đặt lịch xong danh sách vẫn giữ nguyên để dùng lại cho bé cưng khác.
+ */
 export function useFavorites() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const isCustomer = user?.role === "CUSTOMER";
   const queryKey = ["favorites", user?.id];
 
-  const { data: ids = NO_FAVORITES, isLoading } = useQuery({
+  const query = useQuery({
     queryKey,
-    enabled: !!user,
-    queryFn: async () => {
-      const local = readLocal(user!.id);
-      const { data, error } = await supabase.from("favorites").select("service_id");
-      const remote = error ? [] : data.map((row) => row.service_id);
-      return Array.from(new Set([...remote, ...local]));
-    },
+    enabled: isCustomer,
+    queryFn: () => api.get<Service[]>("/me/favorites"),
   });
+  const services = query.data ?? NO_SERVICES;
+  const ids = services.map((s) => s.id);
 
-  const isFavorite = (serviceId: string) => ids.includes(serviceId);
+  const isFavorite = (serviceId: number) => ids.includes(serviceId);
 
-  const toggle = async (serviceId: string) => {
+  const requireCustomer = () => {
     if (!user) {
-      toast.error("Bạn cần đăng nhập để lưu dịch vụ yêu thích.");
+      toast.error("Bạn đăng nhập để lưu dịch vụ đã chọn nhé.");
       void navigate({ to: "/dang-nhap", search: { returnTo: window.location.pathname } });
-      return;
+      return false;
     }
-
-    const was = ids.includes(serviceId);
-    // Đổi màu trái tim ngay, lưu xong mới báo; lỗi thì trả lại như cũ
-    qc.setQueryData(queryKey, was ? ids.filter((id) => id !== serviceId) : [...ids, serviceId]);
-
-    let failed = false;
-    if (UUID.test(serviceId)) {
-      const result = was
-        ? await supabase.from("favorites").delete().eq("service_id", serviceId).eq("user_id", user.id)
-        : await supabase.from("favorites").insert({ service_id: serviceId, user_id: user.id });
-      failed = !!result.error;
-    } else {
-      const local = readLocal(user.id);
-      writeLocal(user.id, was ? local.filter((id) => id !== serviceId) : Array.from(new Set([...local, serviceId])));
+    if (!isCustomer) {
+      toast.error("Danh sách dịch vụ đã chọn chỉ dành cho tài khoản khách.");
+      return false;
     }
+    return true;
+  };
 
-    if (failed) {
-      qc.setQueryData(queryKey, ids);
-      toast.error("Không lưu được, vui lòng thử lại.");
-      return;
+  /** Thêm hoặc bỏ một dịch vụ; truyền kèm dữ liệu dịch vụ để danh sách đổi ngay */
+  const toggle = async (service: Service) => {
+    if (!requireCustomer()) return;
+    const was = ids.includes(service.id);
+    qc.setQueryData<Service[]>(
+      queryKey,
+      was ? services.filter((s) => s.id !== service.id) : [...services, service],
+    );
+    try {
+      if (was) await api.del(`/me/favorites/${service.id}`);
+      else await api.post("/me/favorites", { serviceId: service.id });
+      toast.success(was ? "Đã bỏ khỏi dịch vụ đã chọn" : "Đã thêm vào dịch vụ đã chọn");
+    } catch (error) {
+      qc.setQueryData(queryKey, services);
+      toast.error(errorMessage(error));
     }
-    toast.success(was ? "Đã bỏ khỏi dịch vụ yêu thích" : "Đã thêm vào dịch vụ yêu thích");
     void qc.invalidateQueries({ queryKey: ["favorites"] });
   };
 
-  // Bỏ nhiều dịch vụ khỏi yêu thích cùng lúc (nút "Xóa" trên thanh tổng ở trang Yêu thích)
-  const removeMany = async (serviceIds: string[]) => {
-    if (!user || serviceIds.length === 0) return;
-    qc.setQueryData(queryKey, ids.filter((id) => !serviceIds.includes(id)));
-
-    const remoteIds = serviceIds.filter((id) => UUID.test(id));
-    const result = remoteIds.length
-      ? await supabase.from("favorites").delete().in("service_id", remoteIds).eq("user_id", user.id)
-      : { error: null };
-
-    if (result.error) {
-      qc.setQueryData(queryKey, ids);
-      toast.error("Không xoá được, vui lòng thử lại.");
-      return;
-    }
-    writeLocal(user.id, readLocal(user.id).filter((id) => !serviceIds.includes(id)));
-    toast.success(`Đã bỏ ${serviceIds.length} dịch vụ khỏi yêu thích`);
+  /** Bỏ nhiều dịch vụ cùng lúc (nút "Xoá" trên thanh tổng ở trang Dịch vụ đã chọn) */
+  const removeMany = async (serviceIds: number[]) => {
+    if (!isCustomer || serviceIds.length === 0) return;
+    qc.setQueryData<Service[]>(
+      queryKey,
+      services.filter((s) => !serviceIds.includes(s.id)),
+    );
+    const results = await Promise.allSettled(
+      serviceIds.map((id) => api.del(`/me/favorites/${id}`)),
+    );
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed) toast.error(`Chưa bỏ được ${failed} dịch vụ, bạn thử lại nhé.`);
+    else toast.success(`Đã bỏ ${serviceIds.length} dịch vụ khỏi danh sách`);
     void qc.invalidateQueries({ queryKey: ["favorites"] });
   };
 
-  return { ids, isLoading, isFavorite, toggle, removeMany };
+  return {
+    services,
+    ids,
+    isLoading: isCustomer && query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+    isCustomer,
+    isFavorite,
+    toggle,
+    removeMany,
+  };
 }

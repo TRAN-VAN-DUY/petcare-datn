@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as DatLichRouteImport } from './routes/dat-lich'
 import { Route as DichVuRouteImport } from './routes/dich-vu'
@@ -21,11 +22,29 @@ import { Route as QuanTriRouteImport } from './routes/quan-tri'
 import { Route as TaiKhoanRouteImport } from './routes/tai-khoan'
 import { Route as ThuCungRouteImport } from './routes/thu-cung'
 import { Route as YeuThichRouteImport } from './routes/yeu-thich'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminDanhGiaRouteImport } from './routes/admin.danh-gia'
+import { Route as AdminDichVuRouteImport } from './routes/admin.dich-vu'
+import { Route as AdminKhachHangRouteImport } from './routes/admin.khach-hang'
+import { Route as AdminLichBacSiRouteImport } from './routes/admin.lich-bac-si'
+import { Route as AdminLichHenRouteImport } from './routes/admin.lich-hen'
+import { Route as AdminLichNghiRouteImport } from './routes/admin.lich-nghi'
+import { Route as AdminNhanVienRouteImport } from './routes/admin.nhan-vien'
+import { Route as AdminNoiDungRouteImport } from './routes/admin.noi-dung'
+import { Route as AdminThanhToanRouteImport } from './routes/admin.thanh-toan'
+import { Route as AdminThuCungRouteImport } from './routes/admin.thu-cung'
+import { Route as AdminTinTucRouteImport } from './routes/admin.tin-tuc'
 import { Route as DichVuServiceIdRouteImport } from './routes/dich-vu.$serviceId'
+import { Route as GocChamSocPostIdRouteImport } from './routes/goc-cham-soc_.$postId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DangNhapRoute = DangNhapRouteImport.update({
@@ -83,14 +102,80 @@ const YeuThichRoute = YeuThichRouteImport.update({
   path: '/yeu-thich',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDanhGiaRoute = AdminDanhGiaRouteImport.update({
+  id: '/danh-gia',
+  path: '/danh-gia',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDichVuRoute = AdminDichVuRouteImport.update({
+  id: '/dich-vu',
+  path: '/dich-vu',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminKhachHangRoute = AdminKhachHangRouteImport.update({
+  id: '/khach-hang',
+  path: '/khach-hang',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLichBacSiRoute = AdminLichBacSiRouteImport.update({
+  id: '/lich-bac-si',
+  path: '/lich-bac-si',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLichHenRoute = AdminLichHenRouteImport.update({
+  id: '/lich-hen',
+  path: '/lich-hen',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLichNghiRoute = AdminLichNghiRouteImport.update({
+  id: '/lich-nghi',
+  path: '/lich-nghi',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNhanVienRoute = AdminNhanVienRouteImport.update({
+  id: '/nhan-vien',
+  path: '/nhan-vien',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNoiDungRoute = AdminNoiDungRouteImport.update({
+  id: '/noi-dung',
+  path: '/noi-dung',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminThanhToanRoute = AdminThanhToanRouteImport.update({
+  id: '/thanh-toan',
+  path: '/thanh-toan',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminThuCungRoute = AdminThuCungRouteImport.update({
+  id: '/thu-cung',
+  path: '/thu-cung',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTinTucRoute = AdminTinTucRouteImport.update({
+  id: '/tin-tuc',
+  path: '/tin-tuc',
+  getParentRoute: () => AdminRoute,
+} as any)
 const DichVuServiceIdRoute = DichVuServiceIdRouteImport.update({
   id: '/$serviceId',
   path: '/$serviceId',
   getParentRoute: () => DichVuRoute,
 } as any)
+const GocChamSocPostIdRoute = GocChamSocPostIdRouteImport.update({
+  id: '/goc-cham-soc_/$postId',
+  path: '/goc-cham-soc/$postId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
   '/dich-vu': typeof DichVuRouteWithChildren
@@ -102,7 +187,20 @@ export interface FileRoutesByFullPath {
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/admin/danh-gia': typeof AdminDanhGiaRoute
+  '/admin/dich-vu': typeof AdminDichVuRoute
+  '/admin/khach-hang': typeof AdminKhachHangRoute
+  '/admin/lich-bac-si': typeof AdminLichBacSiRoute
+  '/admin/lich-hen': typeof AdminLichHenRoute
+  '/admin/lich-nghi': typeof AdminLichNghiRoute
+  '/admin/nhan-vien': typeof AdminNhanVienRoute
+  '/admin/noi-dung': typeof AdminNoiDungRoute
+  '/admin/thanh-toan': typeof AdminThanhToanRoute
+  '/admin/thu-cung': typeof AdminThuCungRoute
+  '/admin/tin-tuc': typeof AdminTinTucRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
+  '/goc-cham-soc/$postId': typeof GocChamSocPostIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,11 +215,25 @@ export interface FileRoutesByTo {
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/admin/danh-gia': typeof AdminDanhGiaRoute
+  '/admin/dich-vu': typeof AdminDichVuRoute
+  '/admin/khach-hang': typeof AdminKhachHangRoute
+  '/admin/lich-bac-si': typeof AdminLichBacSiRoute
+  '/admin/lich-hen': typeof AdminLichHenRoute
+  '/admin/lich-nghi': typeof AdminLichNghiRoute
+  '/admin/nhan-vien': typeof AdminNhanVienRoute
+  '/admin/noi-dung': typeof AdminNoiDungRoute
+  '/admin/thanh-toan': typeof AdminThanhToanRoute
+  '/admin/thu-cung': typeof AdminThuCungRoute
+  '/admin/tin-tuc': typeof AdminTinTucRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
+  '/goc-cham-soc/$postId': typeof GocChamSocPostIdRoute
+  '/admin': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
   '/dat-lich': typeof DatLichRoute
   '/dich-vu': typeof DichVuRouteWithChildren
@@ -133,12 +245,26 @@ export interface FileRoutesById {
   '/tai-khoan': typeof TaiKhoanRoute
   '/thu-cung': typeof ThuCungRoute
   '/yeu-thich': typeof YeuThichRoute
+  '/admin/danh-gia': typeof AdminDanhGiaRoute
+  '/admin/dich-vu': typeof AdminDichVuRoute
+  '/admin/khach-hang': typeof AdminKhachHangRoute
+  '/admin/lich-bac-si': typeof AdminLichBacSiRoute
+  '/admin/lich-hen': typeof AdminLichHenRoute
+  '/admin/lich-nghi': typeof AdminLichNghiRoute
+  '/admin/nhan-vien': typeof AdminNhanVienRoute
+  '/admin/noi-dung': typeof AdminNoiDungRoute
+  '/admin/thanh-toan': typeof AdminThanhToanRoute
+  '/admin/thu-cung': typeof AdminThuCungRoute
+  '/admin/tin-tuc': typeof AdminTinTucRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
+  '/goc-cham-soc_/$postId': typeof GocChamSocPostIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/dang-nhap'
     | '/dat-lich'
     | '/dich-vu'
@@ -150,7 +276,20 @@ export interface FileRouteTypes {
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/admin/danh-gia'
+    | '/admin/dich-vu'
+    | '/admin/khach-hang'
+    | '/admin/lich-bac-si'
+    | '/admin/lich-hen'
+    | '/admin/lich-nghi'
+    | '/admin/nhan-vien'
+    | '/admin/noi-dung'
+    | '/admin/thanh-toan'
+    | '/admin/thu-cung'
+    | '/admin/tin-tuc'
     | '/dich-vu/$serviceId'
+    | '/goc-cham-soc/$postId'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -165,10 +304,24 @@ export interface FileRouteTypes {
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/admin/danh-gia'
+    | '/admin/dich-vu'
+    | '/admin/khach-hang'
+    | '/admin/lich-bac-si'
+    | '/admin/lich-hen'
+    | '/admin/lich-nghi'
+    | '/admin/nhan-vien'
+    | '/admin/noi-dung'
+    | '/admin/thanh-toan'
+    | '/admin/thu-cung'
+    | '/admin/tin-tuc'
     | '/dich-vu/$serviceId'
+    | '/goc-cham-soc/$postId'
+    | '/admin'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/dang-nhap'
     | '/dat-lich'
     | '/dich-vu'
@@ -180,11 +333,25 @@ export interface FileRouteTypes {
     | '/tai-khoan'
     | '/thu-cung'
     | '/yeu-thich'
+    | '/admin/danh-gia'
+    | '/admin/dich-vu'
+    | '/admin/khach-hang'
+    | '/admin/lich-bac-si'
+    | '/admin/lich-hen'
+    | '/admin/lich-nghi'
+    | '/admin/nhan-vien'
+    | '/admin/noi-dung'
+    | '/admin/thanh-toan'
+    | '/admin/thu-cung'
+    | '/admin/tin-tuc'
     | '/dich-vu/$serviceId'
+    | '/goc-cham-soc_/$postId'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   DangNhapRoute: typeof DangNhapRoute
   DatLichRoute: typeof DatLichRoute
   DichVuRoute: typeof DichVuRouteWithChildren
@@ -196,6 +363,7 @@ export interface RootRouteChildren {
   TaiKhoanRoute: typeof TaiKhoanRoute
   ThuCungRoute: typeof ThuCungRoute
   YeuThichRoute: typeof YeuThichRoute
+  GocChamSocPostIdRoute: typeof GocChamSocPostIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -205,6 +373,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dang-nhap': {
@@ -284,6 +459,90 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YeuThichRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/danh-gia': {
+      id: '/admin/danh-gia'
+      path: '/danh-gia'
+      fullPath: '/admin/danh-gia'
+      preLoaderRoute: typeof AdminDanhGiaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dich-vu': {
+      id: '/admin/dich-vu'
+      path: '/dich-vu'
+      fullPath: '/admin/dich-vu'
+      preLoaderRoute: typeof AdminDichVuRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/khach-hang': {
+      id: '/admin/khach-hang'
+      path: '/khach-hang'
+      fullPath: '/admin/khach-hang'
+      preLoaderRoute: typeof AdminKhachHangRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/lich-bac-si': {
+      id: '/admin/lich-bac-si'
+      path: '/lich-bac-si'
+      fullPath: '/admin/lich-bac-si'
+      preLoaderRoute: typeof AdminLichBacSiRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/lich-hen': {
+      id: '/admin/lich-hen'
+      path: '/lich-hen'
+      fullPath: '/admin/lich-hen'
+      preLoaderRoute: typeof AdminLichHenRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/lich-nghi': {
+      id: '/admin/lich-nghi'
+      path: '/lich-nghi'
+      fullPath: '/admin/lich-nghi'
+      preLoaderRoute: typeof AdminLichNghiRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/nhan-vien': {
+      id: '/admin/nhan-vien'
+      path: '/nhan-vien'
+      fullPath: '/admin/nhan-vien'
+      preLoaderRoute: typeof AdminNhanVienRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/noi-dung': {
+      id: '/admin/noi-dung'
+      path: '/noi-dung'
+      fullPath: '/admin/noi-dung'
+      preLoaderRoute: typeof AdminNoiDungRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/thanh-toan': {
+      id: '/admin/thanh-toan'
+      path: '/thanh-toan'
+      fullPath: '/admin/thanh-toan'
+      preLoaderRoute: typeof AdminThanhToanRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/thu-cung': {
+      id: '/admin/thu-cung'
+      path: '/thu-cung'
+      fullPath: '/admin/thu-cung'
+      preLoaderRoute: typeof AdminThuCungRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tin-tuc': {
+      id: '/admin/tin-tuc'
+      path: '/tin-tuc'
+      fullPath: '/admin/tin-tuc'
+      preLoaderRoute: typeof AdminTinTucRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/dich-vu/$serviceId': {
       id: '/dich-vu/$serviceId'
       path: '/$serviceId'
@@ -291,8 +550,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DichVuServiceIdRouteImport
       parentRoute: typeof DichVuRoute
     }
+    '/goc-cham-soc_/$postId': {
+      id: '/goc-cham-soc_/$postId'
+      path: '/goc-cham-soc/$postId'
+      fullPath: '/goc-cham-soc/$postId'
+      preLoaderRoute: typeof GocChamSocPostIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface AdminRouteChildren {
+  AdminDanhGiaRoute: typeof AdminDanhGiaRoute
+  AdminDichVuRoute: typeof AdminDichVuRoute
+  AdminKhachHangRoute: typeof AdminKhachHangRoute
+  AdminLichBacSiRoute: typeof AdminLichBacSiRoute
+  AdminLichHenRoute: typeof AdminLichHenRoute
+  AdminLichNghiRoute: typeof AdminLichNghiRoute
+  AdminNhanVienRoute: typeof AdminNhanVienRoute
+  AdminNoiDungRoute: typeof AdminNoiDungRoute
+  AdminThanhToanRoute: typeof AdminThanhToanRoute
+  AdminThuCungRoute: typeof AdminThuCungRoute
+  AdminTinTucRoute: typeof AdminTinTucRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminDanhGiaRoute: AdminDanhGiaRoute,
+  AdminDichVuRoute: AdminDichVuRoute,
+  AdminKhachHangRoute: AdminKhachHangRoute,
+  AdminLichBacSiRoute: AdminLichBacSiRoute,
+  AdminLichHenRoute: AdminLichHenRoute,
+  AdminLichNghiRoute: AdminLichNghiRoute,
+  AdminNhanVienRoute: AdminNhanVienRoute,
+  AdminNoiDungRoute: AdminNoiDungRoute,
+  AdminThanhToanRoute: AdminThanhToanRoute,
+  AdminThuCungRoute: AdminThuCungRoute,
+  AdminTinTucRoute: AdminTinTucRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface DichVuRouteChildren {
   DichVuServiceIdRoute: typeof DichVuServiceIdRoute
@@ -307,6 +605,7 @@ const DichVuRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   DangNhapRoute: DangNhapRoute,
   DatLichRoute: DatLichRoute,
   DichVuRoute: DichVuRouteWithChildren,
@@ -318,6 +617,7 @@ const rootRouteChildren: RootRouteChildren = {
   TaiKhoanRoute: TaiKhoanRoute,
   ThuCungRoute: ThuCungRoute,
   YeuThichRoute: YeuThichRoute,
+  GocChamSocPostIdRoute: GocChamSocPostIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

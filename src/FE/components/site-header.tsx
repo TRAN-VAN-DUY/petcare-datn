@@ -27,7 +27,7 @@ const navItems = [
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
 
 export function SiteHeader() {
-  const { user, profile, isStaff, signOut } = useAuth();
+  const { user, profile, isStaff, hasRole, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
@@ -96,7 +96,9 @@ export function SiteHeader() {
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110">
             <PawPrint className="size-5" />
           </span>
-          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight sm:text-xl">PetCare Clinic</span>
+          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight sm:text-xl">
+            PetCare Clinic
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
@@ -131,8 +133,24 @@ export function SiteHeader() {
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="icon" aria-label="Tài khoản">
-                  <UserRound className="size-5" />
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="size-11 overflow-hidden rounded-full p-0"
+                  aria-label={`Tài khoản của ${profile?.full_name || profile?.email || "bạn"}`}
+                >
+                  {profile?.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt=""
+                      width={44}
+                      height={44}
+                      referrerPolicy="no-referrer"
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <UserRound className="size-5" />
+                  )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -140,18 +158,33 @@ export function SiteHeader() {
                   {profile?.full_name || profile?.email || "Tài khoản"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/tai-khoan">Thông tin cá nhân</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/thu-cung">Thú cưng của tôi</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/ho-so-kham">Hồ sơ khám bệnh</Link>
-                </DropdownMenuItem>
-                {isStaff && (
+                {/* Các trang /me/* của API chỉ dành cho tài khoản khách */}
+                {!isStaff && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link to="/tai-khoan">Thông tin cá nhân</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/thu-cung">Thú cưng của tôi</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/ho-so-kham">Hồ sơ khám bệnh</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/tai-khoan" hash="cai-dat">
+                        Cài đặt
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {isStaff && !hasRole("admin") && (
                   <DropdownMenuItem asChild>
                     <Link to="/quan-tri">Khu vực nhân viên</Link>
+                  </DropdownMenuItem>
+                )}
+                {hasRole("admin") && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin">Trang quản trị</Link>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />

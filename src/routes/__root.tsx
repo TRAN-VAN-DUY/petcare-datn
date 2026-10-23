@@ -15,6 +15,7 @@ import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
 import { AuthProvider } from "@/FE/hooks/useAuth";
 import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
 import { SiteHeader } from "@/FE/components/site-header";
+import { AnnouncementBar } from "@/FE/components/announcement-bar";
 import { SiteFooter } from "@/FE/components/site-footer";
 import { ChatWidget } from "@/FE/components/chat-widget";
 import { Toaster } from "@/FE/components/ui/sonner";
@@ -139,7 +140,21 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useScrollReveal();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Khu quản trị có khung riêng (sidebar + thanh trên), không dùng header/footer của site khách
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  useScrollReveal(!isAdmin);
+
+  if (isAdmin) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Outlet />
+          <Toaster position="top-right" richColors />
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -147,6 +162,7 @@ function RootComponent() {
         <ScrollProgress />
         <CursorGlow />
         <div className="relative z-10 flex min-h-screen flex-col">
+          <AnnouncementBar />
           <SiteHeader />
           <AnimatedMain />
           <SiteFooter />

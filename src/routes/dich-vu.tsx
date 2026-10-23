@@ -1,8 +1,16 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import * as SliderPrimitive from "@radix-ui/react-slider";
-import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  List,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Checkbox } from "@/FE/components/ui/checkbox";
 import { Input } from "@/FE/components/ui/input";
@@ -16,8 +24,7 @@ import {
 } from "@/FE/components/ui/select";
 import { useFavorites } from "@/FE/hooks/use-favorites";
 import { cn } from "@/FE/lib/utils";
-import { serviceCatalogQuery } from "@/FE/lib/service-catalog-api";
-import type { ServiceSummary } from "@/FE/lib/service-detail-api";
+import { useCategories, useServices } from "@/FE/lib/public-api";
 import { ServiceCard } from "@/FE/components/service-card";
 
 export const Route = createFileRoute("/dich-vu")({
@@ -32,7 +39,8 @@ export const Route = createFileRoute("/dich-vu")({
       { property: "og:title", content: "Dịch vụ & bảng giá — PetCare Clinic" },
       {
         property: "og:description",
-        content: "Lọc dịch vụ theo nhóm và mức giá, lưu vào danh sách yêu thích để đặt lịch.",
+        content:
+          "Lọc dịch vụ theo loại và mức giá, thêm vào danh sách dịch vụ đã chọn để đặt lịch.",
       },
     ],
   }),
@@ -61,16 +69,24 @@ const sortOptions = [
 type SortId = (typeof sortOptions)[number]["id"];
 
 const PRICE_STEP = 50000;
-// Bỏ dấu tiếng Việt để gõ "kham" hay "khám" đều tìm ra
-const normalize = (text: string) =>
-  text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+
+/** Giữ giá trị cũ thêm một nhịp: gõ từ khoá hoặc kéo thanh giá xong 300ms mới gọi API */
+function useDebouncedValue<T>(value: T, delay = 300) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
 
 // Số dịch vụ mỗi trang: đủ 2 hàng khi lưới 4 cột trên màn rộng
 const PAGE_SIZE = 8;
 
 // Token "quick": 200ms cubic-bezier(.2,0,.2,1)
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
-const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 // useState lưu vào sessionStorage (mất khi đóng tab), dùng để giữ bộ lọc khi đi xem chi tiết rồi quay lại
 function useSessionState<T>(key: string, initial: T) {
@@ -97,7 +113,8 @@ function useSessionState<T>(key: string, initial: T) {
 function ServicesPage() {
   // Bộ lọc, cách xem và trang đang xem được giữ trong phiên: xem chi tiết rồi bấm "Quay lại" vẫn còn nguyên
   const [search, setSearch] = useSessionState("search", "");
-  const [categories, setCategories] = useSessionState<string[]>("categories", []);
+  // Lọc theo một loại dịch vụ (API nhận một categoryId)
+  const [categoryId, setCategoryId] = useSessionState<number | null>("categoryId", null);
   const [durations, setDurations] = useSessionState<string[]>("durations", []);
   // null = chưa chỉnh, dùng toàn bộ khoảng giá của dữ liệu
   const [priceRange, setPriceRange] = useSessionState<[number, number] | null>("price", null);
@@ -105,13 +122,10 @@ function ServicesPage() {
   const [view, setView] = useSessionState<"grid" | "list">("view", "grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const { data: services, isLoading } = useQuery({
-    ...serviceCatalogQuery,
-  });
-
-  const favorites = useFavorites();
-
-  const all = services ?? [];
+  // Toàn bộ dịch vụ: dùng để tính khoảng giá và số dịch vụ của từng loại
+  const allQuery = useServices();
+  const { data: categoryList } = useCategories();
+  const all = useMemo(() => allQuery.data ?? [], [allQuery.data]);
 
   // Khoảng giá lấy từ dữ liệu, làm tròn theo bước 50.000đ
   const bounds = useMemo<[number, number]>(() => {
@@ -123,37 +137,56 @@ function ServicesPage() {
     ];
   }, [all]);
   const [priceMin, priceMax] = priceRange ?? bounds;
+  const priceTouched =
+    priceRange !== null && (priceRange[0] !== bounds[0] || priceRange[1] !== bounds[1]);
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const s of all) counts.set(s.category, (counts.get(s.category) ?? 0) + 1);
-    return Array.from(counts, ([name, count]) => ({ name, count }));
-  }, [all]);
+  // Từ khoá, loại và khoảng giá lọc phía máy chủ: GET /services?keyword&categoryId&minPrice&maxPrice
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const debouncedPrice = useDebouncedValue(priceTouched ? priceRange : null);
+  const filteredQuery = useServices({
+    keyword: debouncedSearch || undefined,
+    categoryId: categoryId ?? undefined,
+    minPrice: debouncedPrice?.[0],
+    maxPrice: debouncedPrice?.[1],
+  });
 
+  const favorites = useFavorites();
+
+  const categoryCounts = useMemo(
+    () =>
+      (categoryList ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        count: all.filter((s) => s.category_id === c.id).length,
+      })),
+    [all, categoryList],
+  );
+
+  // Thời gian thực hiện và cách sắp xếp lọc ngay trên trình duyệt
   const filtered = useMemo(() => {
-    const keyword = normalize(search.trim());
-    const list = all.filter(
+    const list = (filteredQuery.data ?? []).filter(
       (s) =>
-        (categories.length === 0 || categories.includes(s.category)) &&
-        (durations.length === 0 ||
-          durationBuckets.some((b) => durations.includes(b.id) && b.test(s.duration_minutes))) &&
-        s.price >= priceMin &&
-        s.price <= priceMax &&
-        (keyword === "" || normalize(`${s.name} ${s.description}`).includes(keyword)),
+        durations.length === 0 ||
+        durationBuckets.some((b) => durations.includes(b.id) && b.test(s.duration_minutes)),
     );
     const sorted = [...list];
     if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
     if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
     if (sort === "duration-asc") sorted.sort((a, b) => a.duration_minutes - b.duration_minutes);
     if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    if (sort === "default")
+      sorted.sort((a, b) => a.category_name.localeCompare(b.category_name, "vi"));
     return sorted;
-  }, [all, categories, durations, priceMin, priceMax, search, sort]);
+  }, [filteredQuery.data, durations, sort]);
+
+  const isLoading = filteredQuery.isLoading;
+  const isError = filteredQuery.isError;
 
   // Phân trang: đổi bộ lọc hoặc cách sắp xếp thì quay về trang 1
   const [page, setPage] = useSessionState("page", 1);
   const resultsRef = useRef<HTMLDivElement>(null);
   // Chỉ về trang 1 khi bộ lọc thật sự đổi, không phải khi trang vừa mở lại với bộ lọc đã khôi phục
-  const filterKey = JSON.stringify([search, categories, durations, priceRange, sort]);
+  const filterKey = JSON.stringify([search, categoryId, durations, priceRange, sort]);
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
     if (lastFilterKey.current === filterKey) return;
@@ -174,12 +207,15 @@ function ServicesPage() {
   const toggleIn = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
-  const priceTouched = priceRange !== null && (priceRange[0] !== bounds[0] || priceRange[1] !== bounds[1]);
-  const activeCount = categories.length + durations.length + (priceTouched ? 1 : 0) + (search.trim() ? 1 : 0);
+  const activeCount =
+    (categoryId !== null ? 1 : 0) +
+    durations.length +
+    (priceTouched ? 1 : 0) +
+    (search.trim() ? 1 : 0);
 
   const clearFilters = () => {
     setSearch("");
-    setCategories([]);
+    setCategoryId(null);
     setDurations([]);
     setPriceRange(null);
   };
@@ -207,19 +243,18 @@ function ServicesPage() {
         </button>
       </div>
 
-
-      <FilterGroup title="Nhóm dịch vụ">
+      <FilterGroup title="Loại dịch vụ">
         {categoryCounts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có nhóm dịch vụ.</p>
+          <p className="text-sm text-muted-foreground">Chưa có loại dịch vụ.</p>
         ) : (
-          categoryCounts.map(({ name, count }) => (
+          categoryCounts.map(({ id, name, count }) => (
             <FilterCheck
-              key={name}
-              id={`cat-${name}`}
+              key={id}
+              id={`cat-${id}`}
               label={name}
               count={count}
-              checked={categories.includes(name)}
-              onChange={() => setCategories((list) => toggleIn(list, name))}
+              checked={categoryId === id}
+              onChange={() => setCategoryId((current) => (current === id ? null : id))}
             />
           ))
         )}
@@ -248,7 +283,9 @@ function ServicesPage() {
         </SliderPrimitive.Root>
         <div className="mt-4 flex items-center gap-2">
           <PriceInput label="Giá từ" value={priceMin} onChange={(v) => setPriceInput(0, v)} />
-          <span className="text-muted-foreground" aria-hidden="true">–</span>
+          <span className="text-muted-foreground" aria-hidden="true">
+            –
+          </span>
           <PriceInput label="Giá đến" value={priceMax} onChange={(v) => setPriceInput(1, v)} />
         </div>
       </FilterGroup>
@@ -270,15 +307,20 @@ function ServicesPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 md:py-12 lg:px-10">
-      <h1 className="font-display text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">Dịch vụ & bảng giá</h1>
+      <h1 className="font-display text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+        Dịch vụ & bảng giá
+      </h1>
 
       {/* Thanh tìm kiếm trải hết chiều ngang trang */}
       <form role="search" onSubmit={(e) => e.preventDefault()} className="relative mt-8">
-        <Search className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Search
+          className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
           type="search"
           aria-label="Tìm dịch vụ"
-          placeholder="Tìm theo tên hoặc mô tả dịch vụ, ví dụ: tiêm phòng, siêu âm, tắm…"
+          placeholder="Tìm theo tên dịch vụ, ví dụ: tiêm phòng, siêu âm, tắm…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-14 rounded-2xl border-border/70 bg-card pl-14 pr-14 text-base shadow-[0_16px_40px_-32px_rgb(0_0_0/0.45)] [&::-webkit-search-cancel-button]:hidden"
@@ -295,7 +337,10 @@ function ServicesPage() {
         )}
       </form>
 
-      <div ref={resultsRef} className="mt-6 grid scroll-mt-24 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
+      <div
+        ref={resultsRef}
+        className="mt-6 grid scroll-mt-24 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8"
+      >
         {/* Bộ lọc: cột trái cố định trên desktop; màn nhỏ dùng ngăn kéo ở cuối trang */}
         <aside
           aria-label="Bộ lọc dịch vụ"
@@ -321,7 +366,9 @@ function ServicesPage() {
               </Button>
               {/* Ẩn khỏi giao diện, chỉ để trình đọc màn hình báo số kết quả khi lọc */}
               <p className="sr-only" aria-live="polite">
-                {filtered.length === 0 ? "Không có dịch vụ phù hợp" : `Tìm thấy ${filtered.length} dịch vụ`}
+                {filtered.length === 0
+                  ? "Không có dịch vụ phù hợp"
+                  : `Tìm thấy ${filtered.length} dịch vụ`}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -338,7 +385,11 @@ function ServicesPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <div className="flex rounded-lg border border-border/60 p-0.5" role="group" aria-label="Kiểu hiển thị">
+              <div
+                className="flex rounded-lg border border-border/60 p-0.5"
+                role="group"
+                aria-label="Kiểu hiển thị"
+              >
                 {(
                   [
                     ["grid", LayoutGrid, "Dạng lưới"],
@@ -353,7 +404,9 @@ function ServicesPage() {
                     onClick={() => setView(id)}
                     className={cn(
                       `flex size-10 items-center justify-center rounded-md transition-colors ${quick} ${focusRing}`,
-                      view === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                      view === id
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <Icon className="size-4" />
@@ -366,8 +419,29 @@ function ServicesPage() {
           {isLoading ? (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 6 }, (_, i) => (
-                <div key={i} className="h-[400px] animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none" />
+                <div
+                  key={i}
+                  className="h-[400px] animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none"
+                />
               ))}
+            </div>
+          ) : isError ? (
+            <div
+              role="alert"
+              className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"
+            >
+              <p className="font-display text-lg font-bold">Chưa tải được danh sách dịch vụ</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Bạn kiểm tra kết nối mạng rồi thử lại nhé.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-6 h-11"
+                onClick={() => void filteredQuery.refetch()}
+              >
+                Thử lại
+              </Button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
@@ -380,36 +454,52 @@ function ServicesPage() {
                 className="w-48 rounded-xl"
               />
               <p className="mt-5 font-display text-lg font-bold">Không tìm thấy dịch vụ phù hợp</p>
-              <p className="mt-1 text-sm text-muted-foreground">Bạn thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Bạn thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm.
+              </p>
               <Button type="button" variant="outline" className="mt-5" onClick={clearFilters}>
                 Xóa tất cả bộ lọc
               </Button>
             </div>
           ) : (
-            <ul className={cn("mt-5 grid gap-5", view === "grid" ? "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid-cols-1")}>
+            <ul
+              className={cn(
+                "mt-5 grid gap-5",
+                view === "grid" ? "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid-cols-1",
+              )}
+            >
               {pageItems.map((s) => (
                 <li key={s.id}>
                   <ServiceCard
                     service={s}
                     view={view}
                     isFav={favorites.isFavorite(s.id)}
-                    onToggleFav={() => void favorites.toggle(s.id)}
+                    onToggleFav={() => void favorites.toggle(s)}
                   />
                 </li>
               ))}
             </ul>
           )}
 
-          {totalPages > 1 && <Pagination page={currentPage} total={totalPages} onChange={goToPage} />}
+          {totalPages > 1 && (
+            <Pagination page={currentPage} total={totalPages} onChange={goToPage} />
+          )}
         </div>
       </div>
 
       {/* Bộ lọc trên màn nhỏ: ngăn kéo trượt từ trái */}
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="left" className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto p-5">
+        <SheetContent
+          side="left"
+          className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto p-5"
+        >
           <SheetTitle className="sr-only">Bộ lọc dịch vụ</SheetTitle>
           <div className="flex-1">{filterPanel}</div>
-          <Button type="button" className="sticky bottom-0 mt-4 h-12 w-full rounded-xl" onClick={() => setFiltersOpen(false)}>
+          <Button
+            type="button"
+            className="sticky bottom-0 mt-4 h-12 w-full rounded-xl"
+            onClick={() => setFiltersOpen(false)}
+          >
             Xem {filtered.length} dịch vụ
           </Button>
         </SheetContent>
@@ -419,10 +509,21 @@ function ServicesPage() {
 }
 
 // Thanh phân trang: trang trước, số trang, trang sau (vùng bấm 44px)
-function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
+function Pagination({
+  page,
+  total,
+  onChange,
+}: {
+  page: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
   const item = `flex min-w-11 h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold transition-colors ${quick} ${focusRing}`;
   return (
-    <nav aria-label="Phân trang dịch vụ" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+    <nav
+      aria-label="Phân trang dịch vụ"
+      className="mt-8 flex flex-wrap items-center justify-center gap-1.5"
+    >
       <button
         type="button"
         onClick={() => onChange(page - 1)}
@@ -474,7 +575,12 @@ function FilterGroup({ title, children }: { title: string; children: ReactNode }
         className={`flex min-h-11 w-full items-center justify-between rounded-lg text-left text-sm font-semibold ${focusRing}`}
       >
         {title}
-        <ChevronDown className={cn(`size-4 text-muted-foreground transition-transform ${quick}`, open && "rotate-180")} />
+        <ChevronDown
+          className={cn(
+            `size-4 text-muted-foreground transition-transform ${quick}`,
+            open && "rotate-180",
+          )}
+        />
       </button>
       {open && <div className="pb-1 pt-1">{children}</div>}
     </div>
@@ -499,14 +605,27 @@ function FilterCheck({
       htmlFor={id}
       className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-1 text-sm text-foreground/85 hover:text-foreground"
     >
-      <Checkbox id={id} checked={checked} onCheckedChange={onChange} className="size-[18px] rounded-[5px]" />
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        className="size-[18px] rounded-[5px]"
+      />
       <span className="flex-1">{label}</span>
       <span className="text-xs tabular-nums text-muted-foreground">({count})</span>
     </label>
   );
 }
 
-function PriceInput({ label, value, onChange }: { label: string; value: number; onChange: (raw: string) => void }) {
+function PriceInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (raw: string) => void;
+}) {
   return (
     <label className="relative flex-1">
       <span className="sr-only">{label}</span>
@@ -516,11 +635,12 @@ function PriceInput({ label, value, onChange }: { label: string; value: number; 
         onChange={(e) => onChange(e.target.value)}
         className="h-10 pr-6 text-sm tabular-nums"
       />
-      <span className="pointer-events-none absolute right-2.5 top-2.5 text-sm text-muted-foreground" aria-hidden="true">
+      <span
+        className="pointer-events-none absolute right-2.5 top-2.5 text-sm text-muted-foreground"
+        aria-hidden="true"
+      >
         đ
       </span>
     </label>
   );
 }
-
-

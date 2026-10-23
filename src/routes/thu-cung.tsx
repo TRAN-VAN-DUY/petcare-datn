@@ -1,27 +1,35 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cake, Mars, NotebookPen, PawPrint, Pencil, Plus, Scale, Search, Trash2, Venus, X } from "lucide-react";
+import {
+  Cake,
+  Mars,
+  NotebookPen,
+  PawPrint,
+  Pencil,
+  Plus,
+  Scale,
+  Search,
+  Venus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/FE/components/ui/button";
 import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
 import { Textarea } from "@/FE/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/FE/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/FE/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/FE/components/ui/alert-dialog";
-import { supabase } from "@/integrations/supabase/client";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/FE/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/FE/components/ui/dialog";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { formatDate, SPECIES } from "@/FE/lib/format";
+import { ApiError, api, errorMessage, uploadImage } from "@/FE/lib/api";
+import type { Pet, PetInput } from "@/FE/lib/api-types";
+import { formatApiDate, todayVN } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import { PetPhotoPicker, shrinkPhoto } from "@/FE/components/pet-photo-picker";
 
@@ -37,36 +45,41 @@ export const Route = createFileRoute("/thu-cung")({
   component: PetsPage,
 });
 
-// Kho ảnh tạo bởi supabase/migrations/20261014130000_pet_photos.sql
-const PHOTO_BUCKET = "pet-photos";
-
 // Token "quick" 200ms và "base" 300ms
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
 const base = "duration-300 ease-[cubic-bezier(.3,0,.1,1)] motion-reduce:transition-none";
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-type Pet = {
-  id: string;
+// API lưu loài là chữ tự do (ví dụ "Chó"); gợi ý hai loài phòng khám nhận chính
+const SPECIES_SUGGESTIONS = ["Chó", "Mèo"];
+
+type PetForm = {
   name: string;
   species: string;
-  breed: string | null;
-  gender: string | null;
-  birth_date: string | null;
-  weight_kg: number | null;
-  notes: string | null;
-  photo_url: string | null;
+  breed: string;
+  gender: "MALE" | "FEMALE";
+  birth_date: string;
+  weight_kg: string;
+  identifying_marks: string;
+  is_neutered: boolean;
+  note: string;
 };
 
-const empty = {
+const empty: PetForm = {
   name: "",
-  species: "dog",
+  species: "Chó",
   breed: "",
-  gender: "male",
+  gender: "MALE",
   birth_date: "",
   weight_kg: "",
-  notes: "",
+  identifying_marks: "",
+  is_neutered: false,
+  note: "",
 };
+
+/** Ngày từ API có thể kèm giờ ("2023-05-01 00:00:00"); ô date chỉ nhận YYYY-MM-DD */
+const dateOnly = (value: string | null) => (value ? value.slice(0, 10) : "");
 
 // Bỏ dấu để tìm "husky", "Mũm" hay "mum" đều ra
 const normalize = (text: string) =>
@@ -74,7 +87,8 @@ const normalize = (text: string) =>
 
 // Tuổi tính từ ngày sinh: "2 tuổi 3 tháng", "5 tháng", "Dưới 1 tháng"
 function ageText(birth: string) {
-  const born = new Date(birth);
+  const [y = 1970, m = 1, d = 1] = dateOnly(birth).split("-").map(Number);
+  const born = new Date(y, m - 1, d);
   const now = new Date();
   let months = (now.getFullYear() - born.getFullYear()) * 12 + (now.getMonth() - born.getMonth());
   if (now.getDate() < born.getDate()) months -= 1;
@@ -85,20 +99,12 @@ function ageText(birth: string) {
   return rest ? `${years} tuổi ${rest} tháng` : `${years} tuổi`;
 }
 
-// Tên file ngẫu nhiên. Không dùng crypto.randomUUID vì hàm này chỉ có trên trang bảo mật (https, localhost);
-// mở web qua IP mạng nội bộ (http://192.168.x.x) thì không có, gây lỗi và kẹt nút "Đang tải ảnh lên…".
-const randomName = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-
 // Hết thời gian chờ thì báo lỗi thay vì treo mãi
 const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
-  Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
-
-// Đường dẫn trong kho từ URL công khai (chỉ với ảnh nằm trong kho pet-photos)
-const storagePath = (url: string | null) => {
-  const marker = `/${PHOTO_BUCKET}/`;
-  return url?.includes(marker) ? url.split(marker)[1]! : null;
-};
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+  ]);
 
 function PetsPage() {
   const { user, loading } = useAuth();
@@ -106,19 +112,17 @@ function PetsPage() {
   const [search, setSearch] = useState("");
   const [species, setSpecies] = useState("all");
   const [editing, setEditing] = useState<Pet | "new" | null>(null);
-  const [deleting, setDeleting] = useState<Pet | null>(null);
 
-  const { data: pets = [], isLoading } = useQuery({
+  const isCustomer = user?.role === "CUSTOMER";
+  const {
+    data: pets = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["my-pets", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("pets")
-        .select("id,name,species,breed,gender,birth_date,weight_kg,notes,photo_url")
-        .order("created_at");
-      if (error) throw error;
-      return data as Pet[];
-    },
+    enabled: isCustomer,
+    queryFn: () => api.get<Pet[]>("/me/pets"),
   });
 
   // Các loài đang có trong danh sách, kèm số lượng (chỉ hiện nút lọc cho loài có bé)
@@ -150,20 +154,16 @@ function PetsPage() {
     );
   }
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    const pet = deleting;
-    setDeleting(null);
-    const { error } = await supabase.from("pets").delete().eq("id", pet.id);
-    if (error) {
-      toast.error(`Không xóa được bé ${pet.name} vì bé đang có lịch hẹn.`);
-      return;
-    }
-    const path = storagePath(pet.photo_url);
-    if (path) void supabase.storage.from(PHOTO_BUCKET).remove([path]);
-    void qc.invalidateQueries({ queryKey: ["my-pets"] });
-    toast.success(`Đã xóa bé ${pet.name}`);
-  };
+  if (user && !isCustomer) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Mục này dành cho tài khoản khách</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Tài khoản nhân viên xem thông tin thú cưng trong khu làm việc.
+        </p>
+      </div>
+    );
+  }
 
   const filtering = search.trim() !== "" || species !== "all";
 
@@ -173,7 +173,10 @@ function PetsPage() {
       <section className="bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-5 px-4 pb-6 pt-12 sm:px-6 md:pt-16">
           <div>
-            <p data-reveal className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <p
+              data-reveal
+              className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary"
+            >
               <PawPrint className="size-3.5" aria-hidden="true" />
               Gia đình nhỏ của bạn
             </p>
@@ -206,9 +209,15 @@ function PetsPage() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Thanh tìm kiếm + lọc theo loài */}
         {pets.length > 0 && (
-          <div data-reveal className="flex flex-col gap-3 rounded-2xl bg-card p-3 ring-1 ring-border sm:flex-row sm:items-center">
+          <div
+            data-reveal
+            className="flex flex-col gap-3 rounded-2xl bg-card p-3 ring-1 ring-border sm:flex-row sm:items-center"
+          >
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -227,7 +236,11 @@ function PetsPage() {
                 </button>
               )}
             </div>
-            <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Lọc theo loài">
+            <div
+              className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]"
+              role="tablist"
+              aria-label="Lọc theo loài"
+            >
               {[{ id: "all", count: pets.length }, ...speciesCounts].map((item) => {
                 const active = species === item.id;
                 return (
@@ -239,11 +252,18 @@ function PetsPage() {
                     onClick={() => setSpecies(item.id)}
                     className={cn(
                       `inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition-colors ${quick} ${focusRing}`,
-                      active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      active
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
-                    {item.id === "all" ? "Tất cả" : (SPECIES[item.id] ?? item.id)}
-                    <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-primary-foreground/20" : "bg-secondary")}>
+                    {item.id === "all" ? "Tất cả" : item.id}
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 text-xs tabular-nums",
+                        active ? "bg-primary-foreground/20" : "bg-secondary",
+                      )}
+                    >
                       {item.count}
                     </span>
                   </button>
@@ -260,8 +280,26 @@ function PetsPage() {
               <div key={key} className="h-80 animate-pulse rounded-3xl bg-surface-2" />
             ))}
           </div>
+        ) : isError ? (
+          <div
+            role="alert"
+            className="mx-auto mt-4 flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"
+          >
+            <p className="font-semibold">Chưa tải được danh sách bé cưng</p>
+            <p className="mt-2 text-sm text-muted-foreground">Bạn kiểm tra mạng rồi thử lại nhé.</p>
+            <Button
+              variant="outline"
+              className="mt-4 h-11 rounded-xl"
+              onClick={() => void refetch()}
+            >
+              Thử lại
+            </Button>
+          </div>
         ) : pets.length === 0 ? (
-          <div data-reveal className="mx-auto mt-4 flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center">
+          <div
+            data-reveal
+            className="mx-auto mt-4 flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"
+          >
             <img
               src="/petcare-images/png/rong-01-chua-co-thu-cung.png"
               alt="Chưa có bé cưng nào trong danh sách"
@@ -270,7 +308,9 @@ function PetsPage() {
               loading="lazy"
               className="h-36 w-auto"
             />
-            <p className="mt-5 font-display text-xl font-bold tracking-[-0.01em]">Bạn chưa thêm bé cưng nào</p>
+            <p className="mt-5 font-display text-xl font-bold tracking-[-0.01em]">
+              Bạn chưa thêm bé cưng nào
+            </p>
             <p className="mt-2 max-w-[40ch] text-sm leading-[1.65] text-muted-foreground">
               Thêm bé để đặt lịch khám và theo dõi hồ sơ sức khỏe của bé.
             </p>
@@ -306,8 +346,12 @@ function PetsPage() {
         ) : (
           <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((pet, index) => (
-              <li key={pet.id} className="care-card-in" style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}>
-                <PetCard pet={pet} onEdit={() => setEditing(pet)} onDelete={() => setDeleting(pet)} />
+              <li
+                key={pet.id}
+                className="care-card-in"
+                style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
+              >
+                <PetCard pet={pet} onEdit={() => setEditing(pet)} />
               </li>
             ))}
           </ul>
@@ -318,10 +362,9 @@ function PetsPage() {
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto rounded-3xl">
           {editing !== null && user && (
-            <PetForm
+            <PetFormView
               key={editing === "new" ? "new" : editing.id}
               pet={editing === "new" ? null : editing}
-              userId={user.id}
               onDone={() => {
                 setEditing(null);
                 void qc.invalidateQueries({ queryKey: ["my-pets"] });
@@ -330,41 +373,21 @@ function PetsPage() {
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Xác nhận xóa */}
-      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent className="rounded-3xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa bé {deleting?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Thông tin và ảnh của bé sẽ bị xóa khỏi danh sách. Bé đang có lịch hẹn thì chưa xóa được.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-11 rounded-xl">Giữ lại</AlertDialogCancel>
-            <AlertDialogAction
-              className="h-11 rounded-xl bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => void confirmDelete()}
-            >
-              Xóa bé
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* TODO: API chưa có endpoint xoá thú cưng (chỉ GET/POST/PUT /me/pets) nên chưa có nút xoá. */}
     </div>
   );
 }
 
-function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDelete: () => void }) {
-  const male = pet.gender === "male";
+function PetCard({ pet, onEdit }: { pet: Pet; onEdit: () => void }) {
+  const male = pet.gender === "MALE";
   return (
     <article
       className={`group flex h-full flex-col overflow-hidden rounded-3xl bg-card shadow-[0_16px_40px_-32px_rgb(0_0_0/0.5)] ring-1 ring-border transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-[0_28px_56px_-32px_rgb(0_0_0/0.55)] motion-reduce:hover:translate-y-0 ${base}`}
     >
       <div className="relative overflow-hidden">
-        {pet.photo_url ? (
+        {pet.avatar_url ? (
           <img
-            src={pet.photo_url}
+            src={pet.avatar_url}
             alt={`Ảnh bé ${pet.name}`}
             width={800}
             height={600}
@@ -377,7 +400,8 @@ function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDe
           </div>
         )}
         <span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold text-primary shadow-sm backdrop-blur">
-          {SPECIES[pet.species] ?? pet.species}
+          {pet.species}
+          {pet.is_neutered ? " · đã triệt sản" : ""}
         </span>
       </div>
 
@@ -392,7 +416,11 @@ function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDe
               )}
               title={male ? "Đực" : "Cái"}
             >
-              {male ? <Mars className="size-3.5" aria-label="Đực" /> : <Venus className="size-3.5" aria-label="Cái" />}
+              {male ? (
+                <Mars className="size-3.5" aria-label="Đực" />
+              ) : (
+                <Venus className="size-3.5" aria-label="Cái" />
+              )}
             </span>
           )}
         </div>
@@ -404,7 +432,12 @@ function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDe
               <Cake className="size-3.5" aria-hidden="true" />
               Tuổi
             </dt>
-            <dd className="mt-0.5 font-semibold" title={pet.birth_date ? `Sinh ngày ${formatDate(pet.birth_date)}` : undefined}>
+            <dd
+              className="mt-0.5 font-semibold"
+              title={
+                pet.birth_date ? `Sinh ngày ${formatApiDate(dateOnly(pet.birth_date))}` : undefined
+              }
+            >
               {pet.birth_date ? ageText(pet.birth_date) : "Chưa rõ"}
             </dd>
           </div>
@@ -413,14 +446,20 @@ function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDe
               <Scale className="size-3.5" aria-hidden="true" />
               Cân nặng
             </dt>
-            <dd className="mt-0.5 font-semibold">{pet.weight_kg ? `${pet.weight_kg} kg` : "Chưa rõ"}</dd>
+            <dd className="mt-0.5 font-semibold">
+              {pet.weight_kg ? `${Number(pet.weight_kg)} kg` : "Chưa rõ"}
+            </dd>
           </div>
         </dl>
 
-        {pet.notes && (
+        {(pet.note || pet.identifying_marks) && (
           <p className="mt-3 flex gap-2 text-sm leading-[1.6] text-muted-foreground">
             <NotebookPen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span className="line-clamp-2">{pet.notes}</span>
+            <span className="line-clamp-2">
+              {[pet.identifying_marks && `Đặc điểm: ${pet.identifying_marks}`, pet.note]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </p>
         )}
 
@@ -429,60 +468,42 @@ function PetCard({ pet, onEdit, onDelete }: { pet: Pet; onEdit: () => void; onDe
             <Pencil className="size-4" />
             Sửa thông tin
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Xóa bé ${pet.name}`}
-            className="size-11 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            onClick={onDelete}
-          >
-            <Trash2 className="size-4" />
-          </Button>
         </div>
       </div>
     </article>
   );
 }
 
-function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onDone: () => void }) {
-  const [form, setForm] = useState(
+function PetFormView({ pet, onDone }: { pet: Pet | null; onDone: () => void }) {
+  const [form, setForm] = useState<PetForm>(
     pet
       ? {
           name: pet.name,
           species: pet.species,
           breed: pet.breed ?? "",
-          gender: pet.gender ?? "male",
-          birth_date: pet.birth_date ?? "",
-          weight_kg: pet.weight_kg ? String(pet.weight_kg) : "",
-          notes: pet.notes ?? "",
+          gender: pet.gender ?? "MALE",
+          birth_date: dateOnly(pet.birth_date),
+          weight_kg: pet.weight_kg ? String(Number(pet.weight_kg)) : "",
+          identifying_marks: pet.identifying_marks ?? "",
+          is_neutered: !!pet.is_neutered,
+          note: pet.note ?? "",
         }
       : empty,
   );
   const [photo, setPhoto] = useState<File | null>(null);
-  const [existingPhoto, setExistingPhoto] = useState<string | null>(pet?.photo_url ?? null);
+  const [existingPhoto, setExistingPhoto] = useState<string | null>(pet?.avatar_url ?? null);
   const [saving, setSaving] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayVN();
 
-  // Tải ảnh lên kho pet-photos/<id tài khoản>/<tên ngẫu nhiên>.
-  // Trả về đường dẫn công khai, hoặc câu báo lỗi để hiện cho người dùng.
+  // Thu nhỏ ảnh rồi tải lên qua POST /uploads/image?folder=pets, trả về URL ảnh
   const uploadPhoto = async (file: File): Promise<{ url: string } | { error: string }> => {
     try {
       const blob = await shrinkPhoto(file);
       const ext = blob.type === "image/webp" ? "webp" : "jpg";
-      const path = `${userId}/${randomName()}.${ext}`;
-      const { error } = await withTimeout(
-        supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: "31536000" }),
-        30_000,
-      );
-      if (error) {
-        return {
-          error: /bucket not found/i.test(error.message)
-            ? "Kho ảnh chưa được tạo trên máy chủ. Cần chạy file SQL pet_photos trên Lovable Cloud."
-            : "Không tải được ảnh lên, bạn thử lại hoặc bỏ ảnh nhé.",
-        };
-      }
-      return { url: supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl };
+      const shrunk = new File([blob], `be-cung.${ext}`, { type: blob.type });
+      return { url: await withTimeout(uploadImage(shrunk, "pets"), 30_000) };
     } catch (error) {
+      if (error instanceof ApiError) return { error: error.message };
       return {
         error:
           error instanceof Error && error.message === "timeout"
@@ -497,6 +518,10 @@ function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onD
       toast.error("Bạn nhập tên bé nhé.");
       return;
     }
+    if (!form.species.trim()) {
+      toast.error("Bạn nhập loài của bé nhé.");
+      return;
+    }
     setSaving(true);
     let photoUrl = existingPhoto;
     if (photo) {
@@ -509,31 +534,29 @@ function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onD
       photoUrl = result.url;
     }
 
-    const values = {
+    const body: PetInput = {
       name: form.name.trim(),
-      species: form.species,
-      breed: form.breed.trim() || null,
+      species: form.species.trim(),
       gender: form.gender,
-      birth_date: form.birth_date || null,
-      weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
-      notes: form.notes.trim() || null,
-      photo_url: photoUrl,
+      isNeutered: form.is_neutered,
     };
-    const { error } = pet
-      ? await supabase.from("pets").update(values).eq("id", pet.id)
-      : await supabase.from("pets").insert({ ...values, owner_id: userId });
-    setSaving(false);
+    if (form.breed.trim()) body.breed = form.breed.trim();
+    if (form.birth_date) body.birthDate = form.birth_date;
+    if (form.weight_kg) body.weightKg = Number(form.weight_kg);
+    if (form.identifying_marks.trim()) body.identifyingMarks = form.identifying_marks.trim();
+    if (form.note.trim()) body.note = form.note.trim();
+    if (photoUrl) body.avatarUrl = photoUrl;
 
-    if (error) {
-      toast.error(pet ? "Không lưu được thay đổi." : "Không thêm được thú cưng.");
-      return;
+    try {
+      if (pet) await api.put<Pet>(`/me/pets/${pet.id}`, body);
+      else await api.post<Pet>("/me/pets", body);
+      toast.success(pet ? `Đã cập nhật thông tin bé ${body.name}` : `Đã thêm bé ${body.name}`);
+      onDone();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
     }
-    // Đổi hoặc bỏ ảnh thì xóa ảnh cũ trong kho
-    const oldPath = storagePath(pet?.photo_url ?? null);
-    if (oldPath && pet?.photo_url !== photoUrl) void supabase.storage.from(PHOTO_BUCKET).remove([oldPath]);
-
-    toast.success(pet ? `Đã cập nhật thông tin bé ${values.name}` : `Đã thêm bé ${values.name}`);
-    onDone();
   };
 
   return (
@@ -545,8 +568,12 @@ function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onD
       }}
     >
       <div>
-        <DialogTitle className="font-display text-xl font-bold">{pet ? `Sửa thông tin bé ${pet.name}` : "Thêm thú cưng"}</DialogTitle>
-        <DialogDescription className="mt-1">Thông tin giúp bác sĩ chăm bé tốt hơn khi đến khám.</DialogDescription>
+        <DialogTitle className="font-display text-xl font-bold">
+          {pet ? `Sửa thông tin bé ${pet.name}` : "Thêm thú cưng"}
+        </DialogTitle>
+        <DialogDescription className="mt-2">
+          Thông tin giúp bác sĩ chăm bé tốt hơn khi đến khám.
+        </DialogDescription>
       </div>
 
       <PetPhotoPicker
@@ -558,42 +585,57 @@ function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onD
 
       <div className="space-y-2">
         <Label htmlFor="p-name">Tên bé</Label>
-        <Input id="p-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-11 rounded-xl" />
+        <Input
+          id="p-name"
+          required
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          className="h-11 rounded-xl"
+        />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="p-species">Loài</Label>
-          <Select value={form.species} onValueChange={(v) => setForm({ ...form, species: v })}>
-            <SelectTrigger id="p-species" className="h-11 rounded-xl">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(SPECIES).map(([k, v]) => (
-                <SelectItem key={k} value={k}>
-                  {v}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Input
+            id="p-species"
+            list="p-species-list"
+            required
+            value={form.species}
+            onChange={(e) => setForm({ ...form, species: e.target.value })}
+            className="h-11 rounded-xl"
+          />
+          <datalist id="p-species-list">
+            {SPECIES_SUGGESTIONS.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
         </div>
         <div className="space-y-2">
           <Label htmlFor="p-gender">Giới tính</Label>
-          <Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}>
+          <Select
+            value={form.gender}
+            onValueChange={(v) => setForm({ ...form, gender: v as PetForm["gender"] })}
+          >
             <SelectTrigger id="p-gender" className="h-11 rounded-xl">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="male">Đực</SelectItem>
-              <SelectItem value="female">Cái</SelectItem>
+              <SelectItem value="MALE">Đực</SelectItem>
+              <SelectItem value="FEMALE">Cái</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="p-breed">Giống</Label>
-        <Input id="p-breed" value={form.breed} onChange={(e) => setForm({ ...form, breed: e.target.value })} className="h-11 rounded-xl" />
+        <Input
+          id="p-breed"
+          value={form.breed}
+          onChange={(e) => setForm({ ...form, breed: e.target.value })}
+          className="h-11 rounded-xl"
+        />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="p-birth">Ngày sinh</Label>
           <Input
@@ -619,18 +661,45 @@ function PetForm({ pet, userId, onDone }: { pet: Pet | null; userId: string; onD
         </div>
       </div>
       <div className="space-y-2">
+        <Label htmlFor="p-marks">Đặc điểm nhận dạng</Label>
+        <Input
+          id="p-marks"
+          value={form.identifying_marks}
+          placeholder="Màu lông, vết bớt, vòng cổ…"
+          onChange={(e) => setForm({ ...form, identifying_marks: e.target.value })}
+          className="h-11 rounded-xl"
+        />
+      </div>
+      <label
+        className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 transition-colors hover:bg-secondary/60 ${quick}`}
+      >
+        <input
+          type="checkbox"
+          className={`size-5 accent-[var(--primary)] ${focusRing}`}
+          checked={form.is_neutered}
+          onChange={(e) => setForm({ ...form, is_neutered: e.target.checked })}
+        />
+        <span className="text-sm font-semibold">Bé đã triệt sản</span>
+      </label>
+      <div className="space-y-2">
         <Label htmlFor="p-notes">Ghi chú</Label>
         <Textarea
           id="p-notes"
-          value={form.notes}
+          value={form.note}
           placeholder="Tính cách, dị ứng, bệnh nền…"
-          onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          onChange={(e) => setForm({ ...form, note: e.target.value })}
           className="rounded-xl"
         />
       </div>
 
       <Button type="submit" className="h-12 w-full rounded-xl" disabled={saving} aria-busy={saving}>
-        {saving ? (photo ? "Đang tải ảnh lên…" : "Đang lưu…") : pet ? "Lưu thay đổi" : "Thêm thú cưng"}
+        {saving
+          ? photo
+            ? "Đang tải ảnh lên…"
+            : "Đang lưu…"
+          : pet
+            ? "Lưu thay đổi"
+            : "Thêm thú cưng"}
       </Button>
     </form>
   );
