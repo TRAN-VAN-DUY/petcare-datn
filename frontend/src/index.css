@@ -1,0 +1,8 @@
+/* Thứ tự layer (theme, base, mui, components, utilities) được khai báo bằng GlobalStyles trong main.jsx. */
+@import 'tailwindcss';
+
+body {
+  margin: 0;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  background: #f6f8f8;
+}
