@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS services (
   category_id      INT NOT NULL,
   name             VARCHAR(200) NOT NULL,
   description      TEXT NULL,
+  process_steps    TEXT NULL,        -- quy trình thực hiện, mỗi bước một dòng
+  preparation_notes TEXT NULL,       -- lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng
   price            INT NOT NULL,
   duration_minutes INT NOT NULL,
   image_url        VARCHAR(500) NULL,
@@ -94,15 +96,17 @@ CREATE TABLE IF NOT EXISTS doctor_schedules (
   FOREIGN KEY (doctor_id) REFERENCES users(id)
 );
 
--- Đăng ký nghỉ: tối đa một buổi mỗi tuần, cần Admin duyệt.
+-- Đăng ký nghỉ, cần Admin duyệt. Quy định một buổi mỗi tuần: đăng ký thêm thì bác sĩ phải xác nhận và Admin thấy cảnh báo.
 CREATE TABLE IF NOT EXISTS doctor_leaves (
   id            INT AUTO_INCREMENT PRIMARY KEY,
   doctor_id     INT NOT NULL,
   leave_date    DATE NOT NULL,
   session       ENUM('MORNING','AFTERNOON') NOT NULL,
   reason        VARCHAR(500) NOT NULL,
+  note          VARCHAR(500) NULL,  -- ghi chú thêm của bác sĩ (người trực thay, cách liên hệ...)
   status        ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
   reject_reason VARCHAR(500) NULL,
+  admin_note    VARCHAR(500) NULL,  -- ghi chú của Admin khi duyệt hoặc từ chối
   reviewed_by   INT NULL,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   reviewed_at   DATETIME NULL,

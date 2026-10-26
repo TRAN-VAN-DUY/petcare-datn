@@ -164,6 +164,7 @@ const paths = {
       params: [
         { ...q('date', 'Ngày khám (YYYY-MM-DD)', { type: 'string', format: 'date' }), required: true },
         { ...q('serviceIds', 'Mã các dịch vụ, cách nhau bằng dấu phẩy', { type: 'string', example: '1,3' }), required: true },
+        q('petId', 'Thú cưng: bỏ các giờ bé đã có lịch hẹn khác (một bé không khám hai nơi cùng lúc)', { type: 'integer' }),
       ],
       data: { type: 'object', properties: { totalDuration: { type: 'integer' }, totalAmount: { type: 'integer' }, slots: arr({ type: 'object', properties: { time: { type: 'string', example: '08:30' } } }) } },
     }),
@@ -231,9 +232,10 @@ const paths = {
     post: op('Khách', 'Thêm thú cưng', { auth: 'CUSTOMER', requestBody: PET_BODY, data: ref('Pet') }),
   },
   '/me/pets/{id}': {
-    get: op('Khách', 'Chi tiết thú cưng, lịch hẹn và hồ sơ khám', {
+    get: op('Khách', 'Hồ sơ thú cưng và hồ sơ khám bệnh', {
       auth: 'CUSTOMER', params: [idPath()],
-      data: { type: 'object', properties: { pet: ref('Pet'), appointments: arr(ref('Appointment')), records: arr(ref('MedicalRecord')) } },
+      description: '`history`: mỗi lịch hẹn (mới nhất trước) kèm `services` và `record` (ghi chú của bác sĩ, null nếu chưa khám).',
+      data: { type: 'object', properties: { pet: ref('Pet'), history: arr(ref('PetVisit')), appointments: arr(ref('Appointment')), records: arr(ref('MedicalRecord')) } },
     }),
     put: op('Khách', 'Sửa thú cưng', { auth: 'CUSTOMER', params: [idPath()], requestBody: PET_BODY, data: ref('Pet') }),
   },
@@ -246,7 +248,7 @@ const paths = {
     get: op('Khách', 'Lịch hẹn của tôi', { auth: 'CUSTOMER', params: [q('petId', 'Thú cưng', { type: 'integer' }), ...APPOINTMENT_FILTERS], data: arr(ref('Appointment')) }),
     post: op('Khách', 'Đặt lịch', {
       auth: 'CUSTOMER',
-      description: 'Lần đầu đặt lịch phải gửi số điện thoại và địa chỉ (được lưu vào tài khoản). Trùng giờ của bác sĩ trả 409.',
+      description: 'Lần đầu đặt lịch phải gửi số điện thoại và địa chỉ (được lưu vào tài khoản). Trả 409 khi bác sĩ đã có lịch khác, hoặc thú cưng đã có lịch hẹn khác chồng giờ (kể cả với bác sĩ khác).',
       requestBody: body(
         {
           petId: { type: 'integer' }, serviceIds: arr({ type: 'integer' }), date: { type: 'string', format: 'date' },
@@ -257,7 +259,7 @@ const paths = {
         { petId: 3, serviceIds: [1, 3], date: '2026-10-20', startTime: '08:30', doctorId: 2, paymentMethod: 'ONLINE', phone: '0912345678', address: 'Hà Nội' },
       ),
       data: ref('AppointmentDetail'),
-      responses: { 409: err('Bác sĩ vừa có lịch khác trong giờ này') },
+      responses: { 409: err('Bác sĩ vừa có lịch khác trong giờ này, hoặc thú cưng đã có lịch hẹn chồng giờ') },
     }),
   },
   '/me/appointments/{id}': {
@@ -308,9 +310,17 @@ const paths = {
     }),
   },
   '/doctor/leaves': {
-    post: op('Bác sĩ', 'Đăng ký nghỉ (tuần sau trở đi, tối đa 1 buổi/tuần)', {
+    post: op('Bác sĩ', 'Đăng ký nghỉ (tuần sau trở đi, quy định 1 buổi/tuần)', {
       auth: 'DOCTOR',
-      requestBody: body({ leaveDate: { type: 'string', format: 'date' }, session: { type: 'string', enum: ['MORNING', 'AFTERNOON'] }, reason: { type: 'string' } }, ['leaveDate', 'session', 'reason']),
+      description: 'Tuần đó đã có buổi nghỉ thì trả 409, `code: EXTRA_LEAVE_NEEDS_CONFIRM`. Bác sĩ xác nhận thì gửi lại với `confirmExtra: true`; Admin sẽ thấy cảnh báo `overWeeklyLimit`.',
+      requestBody: body(
+        {
+          leaveDate: { type: 'string', format: 'date' }, session: { type: 'string', enum: ['MORNING', 'AFTERNOON'] }, reason: { type: 'string', maxLength: 500 },
+          note: { type: 'string', maxLength: 500, description: 'Ghi chú thêm: người trực thay, cách liên hệ' }, confirmExtra: { type: 'boolean' },
+        },
+        ['leaveDate', 'session', 'reason'],
+      ),
+      responses: { 409: err('Vượt quy định 1 buổi/tuần, cần xác nhận (code EXTRA_LEAVE_NEEDS_CONFIRM)') },
     }),
   },
   '/doctor/appointments': { get: op('Bác sĩ', 'Lịch hẹn được giao', { auth: 'DOCTOR', params: APPOINTMENT_FILTERS, data: arr(ref('Appointment')) }) },
@@ -372,7 +382,7 @@ const paths = {
   '/admin/customers': {
     get: op('Admin', 'Tài khoản khách', { auth: 'ADMIN', params: [q('keyword', 'Tên, email, số điện thoại'), q('status', 'Trạng thái', { type: 'string', enum: ['ACTIVE', 'LOCKED'] })], data: arr(ref('User')) }),
   },
-  '/admin/customers/{id}': { get: op('Admin', 'Chi tiết khách (thú cưng, lịch hẹn)', { auth: 'ADMIN', params: [idPath()] }) },
+  '/admin/customers/{id}': { get: op('Admin', 'Chi tiết khách: thông tin, số liệu, thú cưng, 20 lịch hẹn gần nhất', { auth: 'ADMIN', params: [idPath()] }) },
   '/admin/customers/{id}/status': {
     put: op('Admin', 'Khóa hoặc mở khóa tài khoản khách (khóa thì hủy phiên)', {
       auth: 'ADMIN', params: [idPath()], requestBody: body({ status: { type: 'string', enum: ['ACTIVE', 'LOCKED'] } }, ['status']), data: ref('User'),
@@ -416,6 +426,8 @@ const paths = {
   '/admin/doctors/{id}/schedule': {
     put: op('Admin', 'Đặt lịch làm việc của bác sĩ', {
       auth: 'ADMIN', params: [idPath()],
+      description: 'Trả 409 kèm danh sách nếu lịch hẹn sắp tới của khách nằm ngoài lịch làm mới (bỏ ngày làm hoặc rút ngắn giờ).',
+      responses: { 409: err('Còn lịch hẹn của khách nằm ngoài lịch làm mới') },
       requestBody: body(
         { days: arr({ type: 'object', properties: { weekday: { type: 'integer', minimum: 1, maximum: 7, description: '1 = thứ Hai' }, startTime: { type: 'string', example: '08:00' }, endTime: { type: 'string', example: '16:00' } } }) },
         ['days'],
@@ -423,13 +435,14 @@ const paths = {
     }),
   },
   '/admin/leaves': {
-    get: op('Admin', 'Yêu cầu nghỉ (kèm cảnh báo nếu ngày nghỉ đã có lịch hẹn)', {
+    get: op('Admin', 'Yêu cầu nghỉ (cảnh báo: ngày nghỉ đã có lịch hẹn `hasAppointments`, vượt 1 buổi/tuần `overWeeklyLimit`, `week_count`)', {
       auth: 'ADMIN', params: [q('status', 'Trạng thái', { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] }), q('doctorId', 'Bác sĩ', { type: 'integer' })],
     }),
   },
   '/admin/leaves/{id}': {
     put: op('Admin', 'Duyệt hoặc từ chối yêu cầu nghỉ', {
-      auth: 'ADMIN', params: [idPath()], requestBody: body({ status: { type: 'string', enum: ['APPROVED', 'REJECTED'] }, rejectReason: { type: 'string' } }, ['status']),
+      auth: 'ADMIN', params: [idPath()],
+      requestBody: body({ status: { type: 'string', enum: ['APPROVED', 'REJECTED'] }, rejectReason: { type: 'string', description: 'Bắt buộc khi từ chối' }, adminNote: { type: 'string', maxLength: 500 } }, ['status']),
     }),
   },
   '/admin/appointments': {
@@ -445,7 +458,12 @@ const paths = {
     }),
   },
   '/admin/pets': { get: op('Admin', 'Tra cứu thú cưng', { auth: 'ADMIN', params: [q('keyword', 'Tên thú cưng, tên chủ')], data: arr(ref('Pet')) }) },
-  '/admin/pets/{id}': { get: op('Admin', 'Chi tiết thú cưng, chủ và lịch sử dùng dịch vụ', { auth: 'ADMIN', params: [idPath()] }) },
+  '/admin/pets/{id}': {
+    get: op('Admin', 'Hồ sơ thú cưng, chủ và hồ sơ khám bệnh', {
+      auth: 'ADMIN', params: [idPath()],
+      data: { type: 'object', properties: { pet: ref('Pet'), history: arr(ref('PetVisit')), appointments: arr(ref('Appointment')) } },
+    }),
+  },
   '/admin/contents/{key}': {
     put: op('Admin', 'Sửa nội dung trang chủ', {
       auth: 'ADMIN', params: [{ name: 'key', in: 'path', required: true, schema: { type: 'string', enum: ['intro', 'hotline'] } }],
@@ -485,7 +503,13 @@ const paths = {
 const datetime = { type: 'string', example: '2026-10-13 10:30:00' };
 const schemas = {
   Envelope: { type: 'object', properties: { status: { type: 'boolean', example: true }, message: { type: 'string', example: 'OK' }, data: {} } },
-  Error: { type: 'object', properties: { status: { type: 'boolean', example: false }, message: { type: 'string', example: 'Vui lòng đăng nhập' } } },
+  Error: {
+    type: 'object',
+    properties: {
+      status: { type: 'boolean', example: false }, message: { type: 'string', example: 'Vui lòng đăng nhập' },
+      code: { type: 'string', description: 'Mã lỗi riêng, chỉ có ở một số lỗi (ví dụ EXTRA_LEAVE_NEEDS_CONFIRM)' },
+    },
+  },
   Role: { type: 'string', enum: ['CUSTOMER', 'DOCTOR', 'NURSE', 'ADMIN'] },
   AppointmentStatus: { type: 'string', enum: ['BOOKED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] },
   AuthUser: {
@@ -500,7 +524,10 @@ const schemas = {
     properties: {
       id: { type: 'integer' }, email: { type: 'string' }, full_name: { type: 'string' }, avatar_url: { type: 'string' }, phone: { type: 'string' },
       address: { type: 'string' }, role: ref('Role'), status: { type: 'string' }, google_id: { type: 'string', nullable: true, description: 'Có giá trị khi đã đăng nhập Google ít nhất một lần' },
-      experience_years: { type: 'integer', nullable: true }, achievements: { type: 'string', nullable: true },
+      experience_years: { type: 'integer', nullable: true }, achievements: { type: 'string', nullable: true }, created_at: datetime,
+      pet_count: { type: 'integer' }, appointment_count: { type: 'integer' }, last_visit: { ...datetime, nullable: true },
+      total_paid: { type: 'string', example: '2800000', description: 'Tổng tiền đã thanh toán (khách)' }, review_count: { type: 'integer' },
+      doctor_completed_count: { type: 'integer' }, doctor_upcoming_count: { type: 'integer' }, doctor_rating: { type: 'string', nullable: true },
     },
   },
   Doctor: { type: 'object', properties: { id: { type: 'integer' }, full_name: { type: 'string' }, avatar_url: { type: 'string' }, experience_years: { type: 'integer' }, achievements: { type: 'string' } } },
@@ -509,6 +536,8 @@ const schemas = {
     type: 'object',
     properties: {
       id: { type: 'integer' }, category_id: { type: 'integer' }, category_name: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
+      process_steps: { type: 'string', nullable: true, description: 'Quy trình thực hiện, mỗi bước một dòng' },
+      preparation_notes: { type: 'string', nullable: true, description: 'Lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng' },
       price: { type: 'integer', example: 150000 }, duration_minutes: { type: 'integer', example: 30 }, image_url: { type: 'string' },
       is_featured: { type: 'integer', enum: [0, 1] }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
       rating_avg: { type: 'string', nullable: true, example: '4.4', description: 'Điểm trung bình (chuỗi số thập phân)' }, rating_count: { type: 'integer', example: 20 },
@@ -542,6 +571,18 @@ const schemas = {
           services: arr({ type: 'object', properties: { id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' }, price: { type: 'integer' }, duration_minutes: { type: 'integer' }, is_done: { type: 'integer' }, done_at: { type: 'string', nullable: true } } }),
           record: { allOf: [ref('MedicalRecord')], nullable: true },
           reviews: { ...arr(ref('Review')), description: 'Chỉ có ở API của khách' },
+        },
+      },
+    ],
+  },
+  PetVisit: {
+    allOf: [
+      ref('Appointment'),
+      {
+        type: 'object',
+        properties: {
+          services: arr({ type: 'object', properties: { id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' }, price: { type: 'integer' }, is_done: { type: 'integer' } } }),
+          record: { allOf: [ref('MedicalRecord')], nullable: true, description: 'Ghi chú của bác sĩ; null nếu chưa khám' },
         },
       },
     ],
@@ -617,7 +658,9 @@ export function buildOpenApi() {
       requestBodies: {
         ServiceBody: body(
           {
-            name: { type: 'string' }, categoryId: { type: 'integer' }, description: { type: 'string' }, price: { type: 'integer' }, durationMinutes: { type: 'integer', maximum: 480 },
+            name: { type: 'string' }, categoryId: { type: 'integer' }, description: { type: 'string' },
+            processSteps: { type: 'string', description: 'Mỗi bước một dòng' }, preparationNotes: { type: 'string', description: 'Mỗi ý một dòng' },
+            price: { type: 'integer' }, durationMinutes: { type: 'integer', maximum: 480 },
             imageUrl: { type: 'string' }, isFeatured: { type: 'boolean' }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
           },
           ['name', 'categoryId', 'price', 'durationMinutes'],

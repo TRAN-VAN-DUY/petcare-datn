@@ -68,7 +68,8 @@ export const PublicController = {
     const { date } = req.query;
     if (!isValidDateStr(date)) throw badRequest('Ngày không hợp lệ');
     const { totalDuration, totalAmount } = await loadServices(parseIds(req.query.serviceIds));
-    ok(res, { totalDuration, totalAmount, slots: await AvailabilityService.availableSlots(date, totalDuration) });
+    const petId = Number(req.query.petId) || null;
+    ok(res, { totalDuration, totalAmount, slots: await AvailabilityService.availableSlots(date, totalDuration, { petId }) });
   },
 
   // GET /api/booking/doctors?date=&startTime=&serviceIds=1,2  → bác sĩ nhận được toàn bộ khoảng thời gian

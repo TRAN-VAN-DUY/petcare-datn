@@ -9,7 +9,7 @@ export function notFoundHandler(req, res) {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ status: false, message: err.message });
+    return res.status(err.status).json({ status: false, message: err.message, ...(err.code ? { code: err.code } : {}) });
   }
   // Không kết nối được MySQL (máy chủ database tắt, mạng lỗi…)
   if (DB_DOWN_CODES.includes(err?.code)) {

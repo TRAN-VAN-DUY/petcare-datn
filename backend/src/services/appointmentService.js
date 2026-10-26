@@ -36,6 +36,20 @@ export async function getAppointmentDetail(id) {
   return { ...a, services, record };
 }
 
+// Hồ sơ khám bệnh của thú cưng: mỗi lịch hẹn (mới nhất trước) kèm dịch vụ và ghi chú của bác sĩ nếu đã khám.
+export async function getPetHistory(petId) {
+  const appointments = await AppointmentModel.list({ petId });
+  const [services, records] = await Promise.all([
+    AppointmentModel.servicesOf(appointments.map((a) => a.id)),
+    MedicalRecordModel.listByPet(petId),
+  ]);
+  return appointments.map((a) => ({
+    ...a,
+    services: services.filter((s) => s.appointment_id === a.id),
+    record: records.find((r) => r.appointment_id === a.id) || null,
+  }));
+}
+
 export const AppointmentService = {
   // Khách đặt lịch: kiểm tra dữ liệu, khóa lịch bác sĩ trong ngày, kiểm tra lại giờ rảnh rồi mới lưu.
   async book(user, body) {
@@ -61,6 +75,12 @@ export const AppointmentService = {
       const free = await AvailabilityService.freeDoctors(date, startTime, totalDuration, conn);
       if (!free.some((d) => d.id === Number(doctorId))) {
         throw conflict('Bác sĩ không còn trống khung giờ này, vui lòng chọn khung giờ hoặc bác sĩ khác');
+      }
+      // Trùng lịch của bệnh nhân: cùng một thú cưng không có hai lịch hẹn chồng giờ (kể cả với bác sĩ khác).
+      const clash = await AppointmentModel.activeByPetOverlapping(pet.id, `${date} ${startTime}:00`, `${date} ${endTime}:00`, conn);
+      if (clash.length) {
+        const c = clash[0];
+        throw conflict(`Bé ${pet.name} đã có lịch hẹn #${c.id} lúc ${c.start_at.slice(11, 16)}–${c.end_at.slice(11, 16)} ngày này, vui lòng chọn giờ khác`);
       }
       if (contact.phone !== user.phone || contact.address !== user.address) {
         await UserModel.updateContact(conn, user.id, contact);
