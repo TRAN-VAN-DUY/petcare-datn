@@ -13,6 +13,16 @@ const SELECT = `SELECT a.id, a.user_id, a.pet_id, a.doctor_id, a.start_at, a.end
 export const AppointmentModel = {
   findById: (id) => queryOne(`${SELECT} WHERE a.id = ?`, [id]),
 
+  // Dịch vụ của nhiều lịch hẹn một lần (hồ sơ khám bệnh của thú cưng).
+  servicesOf: (appointmentIds) =>
+    appointmentIds.length
+      ? query(
+          `SELECT id, appointment_id, service_id, service_name, price, duration_minutes, is_done, done_at FROM appointment_services
+           WHERE appointment_id IN (?) ORDER BY id`,
+          [appointmentIds],
+        )
+      : [],
+
   services: (appointmentId) =>
     query(
       `SELECT id, service_id, service_name, price, duration_minutes, is_done, done_at FROM appointment_services
@@ -41,6 +51,23 @@ export const AppointmentModel = {
 
   // Lịch hẹn còn hiệu lực của các bác sĩ trong một ngày (để tính giờ rảnh).
   // Truyền conn khi đang trong transaction đặt lịch để khóa các dòng này (FOR UPDATE).
+  // Lịch hẹn chưa hủy của một thú cưng chồng lên khoảng [startAt, endAt) (kiểm tra trùng lịch của bệnh nhân).
+  async activeByPetOverlapping(petId, startAt, endAt, conn) {
+    const sql = `SELECT id, start_at, end_at FROM appointments WHERE pet_id = ? AND status <> 'CANCELLED' AND start_at < ? AND end_at > ?`;
+    if (!conn) return query(sql, [petId, endAt, startAt]);
+    const [rows] = await conn.query(sql, [petId, endAt, startAt]);
+    return rows;
+  },
+
+  // Lịch hẹn sắp tới chưa hủy, chưa xong của một bác sĩ (kiểm tra khi Admin sửa lịch làm việc).
+  upcomingByDoctor: (doctorId, fromDateTime) =>
+    query(
+      `SELECT a.id, a.start_at, a.end_at, p.name AS pet_name, c.full_name AS customer_name FROM appointments a
+       JOIN pets p ON p.id = a.pet_id JOIN users c ON c.id = a.user_id
+       WHERE a.doctor_id = ? AND a.status IN ('BOOKED','CHECKED_IN','IN_PROGRESS') AND a.start_at >= ? ORDER BY a.start_at`,
+      [doctorId, fromDateTime],
+    ),
+
   async activeByDoctorsOnDate(doctorIds, date, conn) {
     if (!doctorIds.length) return [];
     const sql = `SELECT id, doctor_id, start_at, end_at FROM appointments

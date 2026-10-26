@@ -7,7 +7,7 @@ import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { ReviewModel } from '../models/reviewModel.js';
 import { NotificationModel } from '../models/notificationModel.js';
 import { REVIEW_REQUEST } from '../services/notificationService.js';
-import { AppointmentService, PHONE_REGEX, getAppointmentDetail } from '../services/appointmentService.js';
+import { AppointmentService, PHONE_REGEX, getAppointmentDetail, getPetHistory } from '../services/appointmentService.js';
 import { PaymentService } from '../services/paymentService.js';
 import { AuthService } from '../services/authService.js';
 import { toAuthUser } from './authController.js';
@@ -68,11 +68,9 @@ export const CustomerController = {
   // Chi tiết thú cưng: thông tin, lịch sử đặt lịch, hồ sơ bệnh án
   async petDetail(req, res) {
     const pet = await ownPet(req.user, req.params.id);
-    const [appointments, records] = await Promise.all([
-      AppointmentModel.list({ petId: pet.id }),
-      MedicalRecordModel.listByPet(pet.id),
-    ]);
-    ok(res, { pet, appointments, records });
+    // history: hồ sơ khám bệnh (lịch hẹn + dịch vụ + ghi chú bác sĩ). appointments, records giữ cho client cũ.
+    const [history, records] = await Promise.all([getPetHistory(pet.id), MedicalRecordModel.listByPet(pet.id)]);
+    ok(res, { pet, history, appointments: history.map(({ services, record, ...a }) => a), records });
   },
 
   // ---- Dịch vụ đã chọn ----

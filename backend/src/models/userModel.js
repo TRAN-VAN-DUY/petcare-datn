@@ -3,6 +3,20 @@ import { query, queryOne } from '../config/db.js';
 const PUBLIC_FIELDS = `id, email, google_id, full_name, avatar_url, phone, address, role, status,
   experience_years, achievements, created_at`;
 
+const U_FIELDS = PUBLIC_FIELDS.split(',').map((f) => `u.${f.trim()}`).join(', ');
+
+// Số liệu cho trang quản lý tài khoản: khách (thú cưng, lịch hẹn, chi tiêu, đánh giá), bác sĩ (lịch hẹn, điểm đánh giá).
+const STATS = `
+  (SELECT COUNT(*) FROM pets p WHERE p.owner_id = u.id) AS pet_count,
+  (SELECT COUNT(*) FROM appointments a WHERE a.user_id = u.id) AS appointment_count,
+  (SELECT MAX(a.start_at) FROM appointments a WHERE a.user_id = u.id AND a.status = 'COMPLETED') AS last_visit,
+  (SELECT COALESCE(SUM(a.total_amount), 0) FROM appointments a WHERE a.user_id = u.id AND a.payment_status = 'PAID') AS total_paid,
+  (SELECT COUNT(*) FROM service_reviews r WHERE r.user_id = u.id) AS review_count,
+  (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = u.id AND a.status = 'COMPLETED') AS doctor_completed_count,
+  (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = u.id AND a.status IN ('BOOKED','CHECKED_IN','IN_PROGRESS')) AS doctor_upcoming_count,
+  (SELECT ROUND(AVG(r.rating), 1) FROM service_reviews r JOIN appointments a ON a.id = r.appointment_id
+     WHERE a.doctor_id = u.id AND r.status = 'VISIBLE') AS doctor_rating`;
+
 export const UserModel = {
   findById: (id) => queryOne(`SELECT ${PUBLIC_FIELDS} FROM users WHERE id = ?`, [id]),
 
@@ -52,19 +66,20 @@ export const UserModel = {
 
   setStatus: (id, status) => query('UPDATE users SET status = ? WHERE id = ?', [status, id]),
 
-  list({ roles, keyword, status, limit = 50, offset = 0 }) {
-    const where = ['role IN (?)'];
+  // Danh sách tài khoản cho trang quản trị, kèm số liệu tổng hợp (STATS).
+  list({ roles, keyword, status, limit = 200, offset = 0 }) {
+    const where = ['u.role IN (?)'];
     const params = [roles];
     if (keyword) {
-      where.push('(full_name LIKE ? OR email LIKE ? OR phone LIKE ?)');
+      where.push('(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)');
       params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
     }
     if (status) {
-      where.push('status = ?');
+      where.push('u.status = ?');
       params.push(status);
     }
     params.push(Number(limit), Number(offset));
-    return query(`SELECT ${PUBLIC_FIELDS} FROM users WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT ? OFFSET ?`, params);
+    return query(`SELECT ${U_FIELDS}, ${STATS} FROM users u WHERE ${where.join(' AND ')} ORDER BY u.id DESC LIMIT ? OFFSET ?`, params);
   },
 
   async createStaff({ email, fullName, phone, role, experienceYears, achievements, avatarUrl }) {

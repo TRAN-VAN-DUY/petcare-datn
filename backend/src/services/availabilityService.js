@@ -62,11 +62,18 @@ export const AvailabilityService = {
   },
 
   // Các giờ bắt đầu (bước 30 phút) có ít nhất một bác sĩ rảnh.
-  async availableSlots(date, duration) {
+  // petId: bỏ các giờ thú cưng này đã có lịch hẹn khác (một bé không thể khám hai nơi cùng lúc).
+  async availableSlots(date, duration, { petId } = {}) {
     const day = await loadDay(date);
+    const petBusy = petId
+      ? (await AppointmentModel.activeByPetOverlapping(petId, `${date} 00:00:00`, `${date} 23:59:59`)).map((a) => [
+        minutesOfDateTime(a.start_at), minutesOfDateTime(a.end_at),
+      ])
+      : [];
     const slots = [];
     for (let m = timeToMinutes('08:00'); m + duration <= timeToMinutes('16:00'); m += SLOT_STEP_MINUTES) {
       if (isPast(date, m)) continue;
+      if (petBusy.some(([s, e]) => overlaps(m, m + duration, s, e))) continue;
       const count = day.doctors.filter((d) => isFree(day, d.id, date, m, duration)).length;
       if (count > 0) slots.push({ time: minutesToTime(m), doctorCount: count });
     }

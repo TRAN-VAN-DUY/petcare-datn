@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
+import { addMissingColumns } from '../database/migrations.js';
 
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST || 'localhost',
@@ -17,8 +18,9 @@ const load = async (file) => (await fs.readFile(new URL(`../database/${file}`, i
 
 try {
   await conn.query(await load('schema.sql'));
+  const added = await addMissingColumns(conn, dbName);
   await conn.query(await load('seed.sql'));
-  console.log(`Đã tạo cơ sở dữ liệu ${dbName} và dữ liệu mẫu`);
+  console.log(`Đã tạo cơ sở dữ liệu ${dbName} và dữ liệu mẫu${added.length ? `. Đã thêm cột: ${added.join(', ')}` : ''}`);
 } finally {
   await conn.end();
 }

@@ -8,11 +8,11 @@ import { SiteContentModel } from '../models/siteContentModel.js';
 import { ReviewModel } from '../models/reviewModel.js';
 import { PostModel } from '../models/postModel.js';
 import { LeaveService } from '../services/leaveService.js';
-import { AppointmentService } from '../services/appointmentService.js';
+import { AppointmentService, getPetHistory } from '../services/appointmentService.js';
 import { AuthService } from '../services/authService.js';
 import { PHONE_REGEX } from '../services/appointmentService.js';
-import { isValidTimeStr, timeToMinutes, todayStr, toDateTimeStr } from '../utils/time.js';
-import { badRequest, forbidden, notFound } from '../utils/httpError.js';
+import { isValidTimeStr, timeToMinutes, todayStr, toDateTimeStr, weekdayOf } from '../utils/time.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 import { query } from '../config/db.js';
 import { ok, created } from '../utils/response.js';
 
@@ -50,9 +50,16 @@ function validateService(b) {
   if (!(Number.isInteger(Number(b.durationMinutes)) && Number(b.durationMinutes) > 0 && Number(b.durationMinutes) <= 480)) {
     throw badRequest('Thời lượng không hợp lệ');
   }
+  const text = (v) => String(v || '').trim();
+  if (text(b.description).length > 5000 || text(b.processSteps).length > 5000 || text(b.preparationNotes).length > 5000) {
+    throw badRequest('Mô tả, quy trình, lưu ý tối đa 5.000 ký tự mỗi mục');
+  }
   return {
     ...b,
     name: b.name.trim(),
+    description: text(b.description),
+    processSteps: text(b.processSteps),
+    preparationNotes: text(b.preparationNotes),
     price: Number(b.price),
     durationMinutes: Number(b.durationMinutes),
     status: b.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
@@ -95,7 +102,12 @@ export const AdminController = {
   async customerDetail(req, res) {
     const u = await UserModel.findById(req.params.id);
     if (!u || u.role !== 'CUSTOMER') throw notFound('Không tìm thấy tài khoản');
-    ok(res, { ...u, pets: await PetModel.listByOwner(u.id) });
+    const [[stats], pets, appointments] = await Promise.all([
+      UserModel.list({ roles: ['CUSTOMER'], keyword: u.email, limit: 1 }),
+      PetModel.listByOwner(u.id),
+      AppointmentModel.list({ userId: u.id, limit: 20 }),
+    ]);
+    ok(res, { ...stats, ...u, pets, appointments });
   },
 
   // Khóa thì hủy luôn phiên đăng nhập đang có.
@@ -179,6 +191,19 @@ export const AdminController = {
       }
       if (timeToMinutes(d.startTime) >= timeToMinutes(d.endTime)) throw badRequest('Giờ bắt đầu phải trước giờ kết thúc');
     }
+    // Không để lịch hẹn đã đặt của khách rơi ra ngoài giờ làm mới (bỏ ngày làm, rút ngắn giờ).
+    const WD = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+    const outside = (await AppointmentModel.upcomingByDoctor(doctor.id, toDateTimeStr(new Date()))).filter((a) => {
+      const work = days.find((d) => Number(d.weekday) === weekdayOf(a.start_at.slice(0, 10)));
+      return !work || timeToMinutes(a.start_at.slice(11, 16)) < timeToMinutes(work.startTime) || timeToMinutes(a.end_at.slice(11, 16)) > timeToMinutes(work.endTime);
+    });
+    if (outside.length) {
+      const list = outside.slice(0, 5).map((a) => {
+        const d = a.start_at.slice(0, 10);
+        return `#${a.id} ${WD[weekdayOf(d)]} ${d.slice(8, 10)}/${d.slice(5, 7)} ${a.start_at.slice(11, 16)}–${a.end_at.slice(11, 16)} (bé ${a.pet_name}, ${a.customer_name})`;
+      });
+      throw conflict(`Không lưu được: còn ${outside.length} lịch hẹn của khách nằm ngoài lịch làm mới: ${list.join('; ')}${outside.length > 5 ? '…' : ''}. Hãy hủy hoặc chuyển các lịch hẹn đó trước.`);
+    }
     await withTransaction((conn) => ScheduleModel.replace(doctor.id, days, conn));
     ok(res, (await ScheduleModel.getForDoctors([doctor.id])).get(doctor.id), 'Đã lưu lịch làm việc');
   },
@@ -201,7 +226,8 @@ export const AdminController = {
   async petDetail(req, res) {
     const pet = await PetModel.findById(req.params.id);
     if (!pet) throw notFound('Không tìm thấy thú cưng');
-    ok(res, { pet, appointments: await AppointmentModel.list({ petId: pet.id }) });
+    const history = await getPetHistory(pet.id);
+    ok(res, { pet, history, appointments: history.map(({ services, record, ...a }) => a) });
   },
 
   // ---- Nội dung trang chủ ----

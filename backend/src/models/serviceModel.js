@@ -1,7 +1,7 @@
 import { query, queryOne } from '../config/db.js';
 
 // rating_avg, rating_count: điểm đánh giá trung bình và số lượt (chỉ tính đánh giá đang hiện).
-const SELECT = `SELECT s.id, s.category_id, c.name AS category_name, s.name, s.description, s.price,
+const SELECT = `SELECT s.id, s.category_id, c.name AS category_name, s.name, s.description, s.process_steps, s.preparation_notes, s.price,
   s.duration_minutes, s.image_url, s.is_featured, s.status,
   (SELECT ROUND(AVG(r.rating), 1) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_avg,
   (SELECT COUNT(*) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_count
@@ -39,18 +39,20 @@ export const ServiceModel = {
 
   async create(d) {
     const r = await query(
-      `INSERT INTO services (category_id, name, description, price, duration_minutes, image_url, is_featured, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [d.categoryId, d.name, d.description || null, d.price, d.durationMinutes, d.imageUrl || null, d.isFeatured ? 1 : 0, d.status],
+      `INSERT INTO services (category_id, name, description, process_steps, preparation_notes, price, duration_minutes, image_url, is_featured, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.price, d.durationMinutes,
+        d.imageUrl || null, d.isFeatured ? 1 : 0, d.status],
     );
     return ServiceModel.findById(r.insertId);
   },
 
   update: (id, d) =>
     query(
-      `UPDATE services SET category_id = ?, name = ?, description = ?, price = ?, duration_minutes = ?, image_url = ?,
-       is_featured = ?, status = ? WHERE id = ?`,
-      [d.categoryId, d.name, d.description || null, d.price, d.durationMinutes, d.imageUrl || null, d.isFeatured ? 1 : 0, d.status, id],
+      `UPDATE services SET category_id = ?, name = ?, description = ?, process_steps = ?, preparation_notes = ?, price = ?,
+       duration_minutes = ?, image_url = ?, is_featured = ?, status = ? WHERE id = ?`,
+      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.price, d.durationMinutes,
+        d.imageUrl || null, d.isFeatured ? 1 : 0, d.status, id],
     ),
 
   listCategories: () => query('SELECT id, name FROM service_categories ORDER BY id'),

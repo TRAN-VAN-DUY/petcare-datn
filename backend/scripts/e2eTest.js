@@ -98,6 +98,22 @@ try {
   const apptId = r.data?.id;
   r = await call(cust, 'POST', '/me/appointments', { ...book, startTime: '08:30', phone: '0912345678', address: 'Hà Nội' });
   check('đặt trùng giờ bị từ chối', r.status === 409, r.message);
+  // Trùng lịch của bệnh nhân: cùng thú cưng, giờ chồng nhau, với bác sĩ khác
+  const otherDoctor = (await call(null, 'GET', `/booking/doctors?date=${date}&startTime=08:30&serviceIds=${s15.id}`)).data.find((d) => d.id !== doctor.id);
+  if (otherDoctor) {
+    r = await call(cust, 'POST', '/me/appointments', { ...book, serviceIds: [s15.id], startTime: '08:30', doctorId: otherDoctor.id, phone: '0912345678', address: 'Hà Nội' });
+    check('cùng thú cưng trùng giờ với bác sĩ khác bị từ chối', r.status === 409 && r.message.includes('đã có lịch hẹn'), r.message);
+  }
+  r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${s15.id}&petId=${petId}`);
+  check('giờ thú cưng đã có lịch hẹn không hiện khi đặt', !r.data.slots.some((x) => ['08:00', '08:30'].includes(x.time)) && r.data.slots.some((x) => x.time === '09:00'));
+  // Admin sửa lịch làm việc làm lịch hẹn đã đặt rơi ra ngoài giờ làm thì bị chặn
+  const allDays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startTime: '08:00', endTime: '16:00' }));
+  r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.filter((d) => d.weekday !== weekdayOf(date)) });
+  check('sửa lịch bỏ ngày đã có lịch hẹn bị chặn', r.status === 409 && r.message.includes(`#${apptId}`), r.message);
+  r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.map((d) => ({ ...d, startTime: '09:00' })) });
+  check('sửa lịch làm lịch hẹn ra ngoài giờ bị chặn', r.status === 409);
+  r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays });
+  check('sửa lịch không ảnh hưởng lịch hẹn thì lưu được', r.status === 200, r.message);
   r = await call(null, 'GET', `/booking/doctors?date=${date}&startTime=08:00&serviceIds=${ids}`);
   check('bác sĩ không còn rảnh 08:00', !r.data.some((d) => d.id === doctor.id));
   r = await call(cust, 'GET', '/auth/check-login');
@@ -105,11 +121,13 @@ try {
 
   // Đổi giá dịch vụ không ảnh hưởng lịch đã đặt
   const svc = (await call(admin, 'GET', '/admin/services')).data.find((s) => s.id === s30.id);
-  r = await call(admin, 'PUT', `/admin/services/${svc.id}`, { name: svc.name, categoryId: svc.category_id, description: svc.description, price: 999000, durationMinutes: svc.duration_minutes, status: 'ACTIVE', isFeatured: Boolean(svc.is_featured), imageUrl: svc.image_url });
-  check('admin sửa giá', r.status === 200);
+  r = await call(admin, 'PUT', `/admin/services/${svc.id}`, { name: svc.name, categoryId: svc.category_id, description: svc.description, processSteps: svc.process_steps, preparationNotes: svc.preparation_notes, price: 999000, durationMinutes: svc.duration_minutes, status: 'ACTIVE', isFeatured: Boolean(svc.is_featured), imageUrl: svc.image_url });
+  check('admin sửa giá', r.status === 200 && r.data.process_steps === svc.process_steps);
+  r = await call(null, 'GET', `/services/${svc.id}`);
+  check('dịch vụ có quy trình và lưu ý trước khi đến', 'process_steps' in r.data && 'preparation_notes' in r.data);
   r = await call(cust, 'GET', `/me/appointments/${apptId}`);
   check('lịch đã đặt giữ giá cũ', r.data.total_amount === s30.price + s15.price && r.data.services.find((x) => x.service_id === s30.id).price === s30.price);
-  await call(admin, 'PUT', `/admin/services/${svc.id}`, { name: svc.name, categoryId: svc.category_id, description: svc.description, price: svc.price, durationMinutes: svc.duration_minutes, status: 'ACTIVE', isFeatured: Boolean(svc.is_featured), imageUrl: svc.image_url });
+  await call(admin, 'PUT', `/admin/services/${svc.id}`, { name: svc.name, categoryId: svc.category_id, description: svc.description, processSteps: svc.process_steps, preparationNotes: svc.preparation_notes, price: svc.price, durationMinutes: svc.duration_minutes, status: 'ACTIVE', isFeatured: Boolean(svc.is_featured), imageUrl: svc.image_url });
 
   // Y tá
   r = await call(nurse, 'GET', `/staff/appointments?date=${date}&doctorId=${doctor.id}`);
@@ -131,6 +149,11 @@ try {
   check('hoàn thành lịch hẹn', r.status === 200 && r.data.status === 'COMPLETED' && r.data.record?.notes === 'Khỏe mạnh', r.message);
   r = await call(cust, 'GET', `/me/pets/${petId}`);
   check('khách xem hồ sơ bệnh án', r.data.records.length === 1 && r.data.appointments.length === 1);
+  check('hồ sơ khám bệnh gồm lịch hẹn, dịch vụ và ghi chú bác sĩ', r.data.history[0]?.services.length === 2 && r.data.history[0]?.record?.notes === 'Khỏe mạnh');
+  r = await call(admin, 'GET', `/admin/pets/${petId}`);
+  check('admin xem hồ sơ khám bệnh của thú cưng', r.data.history[0]?.record?.notes === 'Khỏe mạnh' && r.data.pet.owner_email === EMAILS[3]);
+  r = await call(admin, 'GET', `/admin/customers/${cust.id}`);
+  check('admin xem đủ thông tin khách', r.data.pets.length === 1 && r.data.appointments.length === 1 && Number(r.data.total_paid) > 0);
   r = await call(admin, 'PUT', `/admin/appointments/${apptId}/status`, { status: 'CANCELLED', cancelReason: 'x' });
   check('không hủy được lịch đã hoàn thành', r.status === 400);
 
@@ -170,13 +193,20 @@ try {
   const nextMon = addDays(mondayOf(todayStr()), 7);
   r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: todayStr(), session: 'MORNING', reason: 'x' });
   check('không nghỉ tuần hiện tại', r.status === 400, r.message);
-  r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: nextMon, session: 'MORNING', reason: 'Việc gia đình' });
-  check('đăng ký nghỉ tuần sau', r.status === 201, r.message);
+  r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: nextMon, session: 'MORNING', reason: 'Việc gia đình', note: 'BS khác trực thay' });
+  check('đăng ký nghỉ tuần sau kèm ghi chú', r.status === 201 && r.data.note === 'BS khác trực thay', r.message);
   const leaveId = r.data?.id;
+  r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: nextMon, session: 'MORNING', reason: 'x' });
+  check('không đăng ký trùng buổi', r.status === 400, r.message);
   r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: addDays(nextMon, 1), session: 'AFTERNOON', reason: 'x' });
-  check('tối đa 1 buổi/tuần', r.status === 400, r.message);
-  r = await call(admin, 'PUT', `/admin/leaves/${leaveId}`, { status: 'APPROVED' });
-  check('admin duyệt nghỉ', r.status === 200 && r.data.status === 'APPROVED');
+  check('buổi thứ 2 trong tuần cần bác sĩ xác nhận', r.status === 409 && r.code === 'EXTRA_LEAVE_NEEDS_CONFIRM', r.message);
+  r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: addDays(nextMon, 1), session: 'AFTERNOON', reason: 'x', confirmExtra: true });
+  check('xác nhận thì gửi được buổi thứ 2', r.status === 201, r.message);
+  r = await call(admin, 'GET', `/admin/leaves?doctorId=${doctor.id}`);
+  check('admin thấy cảnh báo 2 buổi trong tuần', r.data.length === 2 && r.data.every((l) => l.overWeeklyLimit && Number(l.week_count) === 2));
+  await call(admin, 'PUT', `/admin/leaves/${r.data.find((l) => l.id !== leaveId).id}`, { status: 'REJECTED', rejectReason: 'Quá 1 buổi/tuần' });
+  r = await call(admin, 'PUT', `/admin/leaves/${leaveId}`, { status: 'APPROVED', adminNote: 'Đã báo y tá' });
+  check('admin duyệt nghỉ kèm ghi chú', r.status === 200 && r.data.status === 'APPROVED' && r.data.admin_note === 'Đã báo y tá');
   r = await call(null, 'GET', `/booking/doctors?date=${nextMon}&startTime=09:00&serviceIds=1`);
   check('nghỉ sáng thì không nhận lịch 09:00', !r.data.some((d) => d.id === doctor.id));
   r = await call(null, 'GET', `/booking/doctors?date=${nextMon}&startTime=13:00&serviceIds=1`);

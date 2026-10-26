@@ -13,8 +13,8 @@ export const PetModel = {
 
   findById: (id) =>
     queryOne(
-      `SELECT ${FIELDS}, u.full_name AS owner_name, u.email AS owner_email, u.phone AS owner_phone
-       FROM pets p JOIN users u ON u.id = p.owner_id WHERE p.id = ?`,
+      `SELECT ${FIELDS}, u.full_name AS owner_name, u.email AS owner_email, u.phone AS owner_phone, u.address AS owner_address,
+       u.avatar_url AS owner_avatar FROM pets p JOIN users u ON u.id = p.owner_id WHERE p.id = ?`,
       [id],
     ),
 
@@ -37,7 +37,10 @@ export const PetModel = {
   // Admin: tìm theo tên thú cưng hoặc tên chủ
   search: (keyword) =>
     query(
-      `SELECT ${FIELDS}, u.full_name AS owner_name, u.email AS owner_email FROM pets p JOIN users u ON u.id = p.owner_id
+      `SELECT ${FIELDS}, u.full_name AS owner_name, u.email AS owner_email, u.phone AS owner_phone, u.avatar_url AS owner_avatar,
+       (SELECT COUNT(*) FROM appointments a WHERE a.pet_id = p.id AND a.status = 'COMPLETED') AS visit_count,
+       (SELECT MAX(a.start_at) FROM appointments a WHERE a.pet_id = p.id AND a.status = 'COMPLETED') AS last_visit
+       FROM pets p JOIN users u ON u.id = p.owner_id
        ${keyword ? 'WHERE p.name LIKE ? OR u.full_name LIKE ?' : ''} ORDER BY p.id DESC LIMIT 200`,
       keyword ? [`%${keyword}%`, `%${keyword}%`] : [],
     ),
