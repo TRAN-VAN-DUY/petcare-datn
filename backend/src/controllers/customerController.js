@@ -15,7 +15,8 @@ import { badRequest, forbidden, notFound } from '../utils/httpError.js';
 import { isValidDateStr } from '../utils/time.js';
 import { ok, created } from '../utils/response.js';
 
-function validatePet(b) {
+// Dùng chung cho Admin (adminController).
+export function validatePet(b) {
   if (!b.name?.trim() || !b.species?.trim() || !['MALE', 'FEMALE'].includes(b.gender)) {
     throw badRequest('Vui lòng nhập tên, loài và giới tính');
   }

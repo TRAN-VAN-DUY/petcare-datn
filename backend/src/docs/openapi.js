@@ -382,7 +382,14 @@ const paths = {
   '/admin/customers': {
     get: op('Admin', 'Tài khoản khách', { auth: 'ADMIN', params: [q('keyword', 'Tên, email, số điện thoại'), q('status', 'Trạng thái', { type: 'string', enum: ['ACTIVE', 'LOCKED'] })], data: arr(ref('User')) }),
   },
-  '/admin/customers/{id}': { get: op('Admin', 'Chi tiết khách: thông tin, số liệu, thú cưng, 20 lịch hẹn gần nhất', { auth: 'ADMIN', params: [idPath()] }) },
+  '/admin/customers/{id}': {
+    get: op('Admin', 'Chi tiết khách: thông tin, số liệu, thú cưng, 20 lịch hẹn gần nhất', { auth: 'ADMIN', params: [idPath()] }),
+    put: op('Admin', 'Sửa thông tin khách (email là tài khoản Google, không đổi)', {
+      auth: 'ADMIN', params: [idPath()],
+      requestBody: body({ fullName: { type: 'string' }, phone: { type: 'string' }, address: { type: 'string' }, avatarUrl: { type: 'string' } }, ['fullName']),
+      data: ref('User'),
+    }),
+  },
   '/admin/customers/{id}/status': {
     put: op('Admin', 'Khóa hoặc mở khóa tài khoản khách (khóa thì hủy phiên)', {
       auth: 'ADMIN', params: [idPath()], requestBody: body({ status: { type: 'string', enum: ['ACTIVE', 'LOCKED'] } }, ['status']), data: ref('User'),
@@ -423,6 +430,9 @@ const paths = {
     put: op('Admin', 'Sửa dịch vụ (lịch hẹn đã đặt giữ giá cũ)', { auth: 'ADMIN', params: [idPath()], requestBody: { $ref: '#/components/requestBodies/ServiceBody' }, data: ref('Service') }),
   },
   '/admin/categories': { post: op('Admin', 'Thêm loại dịch vụ', { auth: 'ADMIN', requestBody: body({ name: { type: 'string' } }, ['name']) }) },
+  '/admin/categories/{id}': {
+    put: op('Admin', 'Đổi tên loại dịch vụ', { auth: 'ADMIN', params: [idPath()], requestBody: body({ name: { type: 'string' } }, ['name']), data: arr(ref('Category')) }),
+  },
   '/admin/doctors/{id}/schedule': {
     put: op('Admin', 'Đặt lịch làm việc của bác sĩ', {
       auth: 'ADMIN', params: [idPath()],
@@ -457,12 +467,42 @@ const paths = {
       data: ref('AppointmentDetail'),
     }),
   },
-  '/admin/pets': { get: op('Admin', 'Tra cứu thú cưng', { auth: 'ADMIN', params: [q('keyword', 'Tên thú cưng, tên chủ')], data: arr(ref('Pet')) }) },
+  '/admin/appointments/{id}/schedule': {
+    put: op('Admin', 'Đổi ngày giờ, bác sĩ của lịch hẹn chưa bắt đầu khám', {
+      auth: 'ADMIN',
+      description: 'Kiểm tra lại giờ làm, lịch nghỉ, lịch của bác sĩ và lịch khác của thú cưng. Khách nhận thông báo `APPOINTMENT_CHANGED` ở chuông.',
+      params: [idPath()],
+      requestBody: body({ date: { type: 'string', format: 'date' }, startTime: { type: 'string', example: '13:30' }, doctorId: { type: 'integer' } }, ['date', 'startTime', 'doctorId']),
+      data: ref('AppointmentDetail'),
+      responses: { 409: err('Bác sĩ không rảnh hoặc thú cưng đã có lịch khác') },
+    }),
+  },
+  '/admin/appointments/{id}/record': {
+    put: op('Admin', 'Sửa hồ sơ khám (ghi chú, cân nặng, tình trạng)', {
+      auth: 'ADMIN', params: [idPath()],
+      requestBody: body({ notes: { type: 'string' }, healthStatus: { type: 'string' }, weightKg: { type: 'number' } }, ['notes']),
+      data: ref('AppointmentDetail'),
+    }),
+  },
+  '/admin/pets': {
+    get: op('Admin', 'Tra cứu thú cưng', { auth: 'ADMIN', params: [q('keyword', 'Tên thú cưng, tên chủ')], data: arr(ref('Pet')) }),
+    post: op('Admin', 'Thêm thú cưng cho một khách', {
+      auth: 'ADMIN',
+      requestBody: { required: true, content: { 'application/json': { schema: { allOf: [PET_BODY.content['application/json'].schema, { type: 'object', required: ['ownerId'], properties: { ownerId: { type: 'integer', description: 'Mã tài khoản khách' } } }] } } } },
+      data: ref('Pet'),
+    }),
+  },
   '/admin/pets/{id}': {
     get: op('Admin', 'Hồ sơ thú cưng, chủ và hồ sơ khám bệnh', {
       auth: 'ADMIN', params: [idPath()],
       data: { type: 'object', properties: { pet: ref('Pet'), history: arr(ref('PetVisit')), appointments: arr(ref('Appointment')) } },
     }),
+    put: op('Admin', 'Sửa thú cưng (gửi ownerId để đổi chủ)', {
+      auth: 'ADMIN', params: [idPath()],
+      requestBody: { required: true, content: { 'application/json': { schema: { allOf: [PET_BODY.content['application/json'].schema, { type: 'object', properties: { ownerId: { type: 'integer' } } }] } } } },
+      data: ref('Pet'),
+    }),
+    delete: op('Admin', 'Xóa thú cưng (chỉ khi chưa có lịch hẹn, để giữ hồ sơ khám)', { auth: 'ADMIN', params: [idPath()], responses: { 400: err('Thú cưng đã có lịch hẹn') } }),
   },
   '/admin/contents/{key}': {
     put: op('Admin', 'Sửa nội dung trang chủ', {

@@ -57,4 +57,5 @@ export const ServiceModel = {
 
   listCategories: () => query('SELECT id, name FROM service_categories ORDER BY id'),
   createCategory: (name) => query('INSERT INTO service_categories (name) VALUES (?)', [name]),
+  renameCategory: (id, name) => query('UPDATE service_categories SET name = ? WHERE id = ?', [name, id]),
 };
