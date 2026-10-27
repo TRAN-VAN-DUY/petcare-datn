@@ -139,7 +139,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isDoctorPortal = pathname.startsWith("/bac-si");
+  const isStaffPortal = pathname.startsWith("/bac-si") || pathname.startsWith("/y-ta");
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -147,9 +147,9 @@ function RootComponent() {
         <ScrollProgress />
         <CursorGlow />
         <div className="relative z-10 flex min-h-screen flex-col">
-          {!isDoctorPortal && <SiteHeader />}
+          {!isStaffPortal && <SiteHeader />}
           <AnimatedMain />
-          <SiteFooter />
+          {!isStaffPortal && <SiteFooter />}
         </div>
         <ChatWidget />
         <Toaster position="top-right" richColors />
