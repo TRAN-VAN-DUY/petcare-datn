@@ -7,6 +7,7 @@ import { PetModel } from '../models/petModel.js';
 import { SiteContentModel } from '../models/siteContentModel.js';
 import { ReviewModel } from '../models/reviewModel.js';
 import { PostModel } from '../models/postModel.js';
+import { validatePet } from './customerController.js';
 import { LeaveService } from '../services/leaveService.js';
 import { AppointmentService, getPetHistory } from '../services/appointmentService.js';
 import { AuthService } from '../services/authService.js';
@@ -173,6 +174,13 @@ export const AdminController = {
     await ServiceModel.update(req.params.id, validateService(req.body));
     ok(res, await ServiceModel.findById(req.params.id), 'Đã lưu dịch vụ');
   },
+  async renameCategory(req, res) {
+    const name = String(req.body.name || '').trim();
+    if (!name) throw badRequest('Vui lòng nhập tên loại dịch vụ');
+    await ServiceModel.renameCategory(req.params.id, name);
+    ok(res, await ServiceModel.listCategories(), 'Đã đổi tên loại dịch vụ');
+  },
+
   async createCategory(req, res) {
     if (!req.body.name?.trim()) throw badRequest('Vui lòng nhập tên loại dịch vụ');
     await ServiceModel.createCategory(req.body.name.trim());
@@ -221,8 +229,57 @@ export const AdminController = {
   updateAppointmentStatus: async (req, res) =>
     ok(res, await AppointmentService.adminUpdateStatus(Number(req.params.id), req.body), 'Đã cập nhật lịch hẹn'),
 
+  // PUT /api/admin/appointments/:id/schedule  body: { date, startTime, doctorId }
+  rescheduleAppointment: async (req, res) =>
+    ok(res, await AppointmentService.adminReschedule(Number(req.params.id), req.body), 'Đã đổi lịch hẹn, khách nhận được thông báo'),
+
+  // PUT /api/admin/appointments/:id/record  body: { notes, healthStatus, weightKg }
+  updateRecord: async (req, res) => ok(res, await AppointmentService.adminUpdateRecord(Number(req.params.id), req.body), 'Đã lưu hồ sơ khám'),
+
+  // ---- Sửa thông tin khách ----
+  async updateCustomer(req, res) {
+    const u = await UserModel.findById(req.params.id);
+    if (!u || u.role !== 'CUSTOMER') throw notFound('Không tìm thấy tài khoản');
+    const fullName = String(req.body.fullName || '').trim();
+    const phone = String(req.body.phone || '').trim();
+    if (!fullName) throw badRequest('Vui lòng nhập họ tên');
+    if (phone && !PHONE_REGEX.test(phone)) throw badRequest('Số điện thoại không đúng định dạng');
+    await UserModel.updateProfile(u.id, { fullName, phone: phone || null, address: String(req.body.address || '').trim() || null, avatarUrl: req.body.avatarUrl || null });
+    AuthService.refreshCachedUser(u.id);
+    ok(res, await UserModel.findById(u.id), 'Đã lưu thông tin khách hàng');
+  },
+
   // ---- Thú cưng ----
   pets: async (req, res) => ok(res, await PetModel.search(req.query.keyword)),
+  // Thêm thú cưng cho một khách (ownerId), sửa (có thể đổi chủ), xóa khi chưa có lịch hẹn.
+  async createPet(req, res) {
+    const owner = await UserModel.findById(req.body.ownerId);
+    if (!owner || owner.role !== 'CUSTOMER') throw badRequest('Vui lòng chọn chủ thú cưng');
+    created(res, await PetModel.create(owner.id, validatePet(req.body)), 'Đã thêm thú cưng');
+  },
+
+  async updatePet(req, res) {
+    const pet = await PetModel.findById(req.params.id);
+    if (!pet) throw notFound('Không tìm thấy thú cưng');
+    const data = validatePet(req.body);
+    if (req.body.ownerId && Number(req.body.ownerId) !== pet.owner_id) {
+      const owner = await UserModel.findById(req.body.ownerId);
+      if (!owner || owner.role !== 'CUSTOMER') throw badRequest('Chủ mới phải là tài khoản khách hàng');
+      await PetModel.setOwner(pet.id, owner.id);
+    }
+    await PetModel.update(pet.id, data);
+    ok(res, await PetModel.findById(pet.id), 'Đã lưu thú cưng');
+  },
+
+  async deletePet(req, res) {
+    const pet = await PetModel.findById(req.params.id);
+    if (!pet) throw notFound('Không tìm thấy thú cưng');
+    const n = await PetModel.appointmentCount(pet.id);
+    if (n) throw badRequest(`Bé ${pet.name} đã có ${n} lịch hẹn, không xóa được để giữ hồ sơ khám. Có thể sửa thông tin thay vì xóa.`);
+    await PetModel.remove(pet.id);
+    ok(res, null, 'Đã xóa thú cưng');
+  },
+
   async petDetail(req, res) {
     const pet = await PetModel.findById(req.params.id);
     if (!pet) throw notFound('Không tìm thấy thú cưng');

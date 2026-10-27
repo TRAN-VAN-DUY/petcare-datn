@@ -52,12 +52,19 @@ export const AppointmentModel = {
   // Lịch hẹn còn hiệu lực của các bác sĩ trong một ngày (để tính giờ rảnh).
   // Truyền conn khi đang trong transaction đặt lịch để khóa các dòng này (FOR UPDATE).
   // Lịch hẹn chưa hủy của một thú cưng chồng lên khoảng [startAt, endAt) (kiểm tra trùng lịch của bệnh nhân).
-  async activeByPetOverlapping(petId, startAt, endAt, conn) {
-    const sql = `SELECT id, start_at, end_at FROM appointments WHERE pet_id = ? AND status <> 'CANCELLED' AND start_at < ? AND end_at > ?`;
-    if (!conn) return query(sql, [petId, endAt, startAt]);
-    const [rows] = await conn.query(sql, [petId, endAt, startAt]);
+  // excludeId: bỏ qua chính lịch hẹn đang đổi giờ.
+  async activeByPetOverlapping(petId, startAt, endAt, conn, excludeId = 0) {
+    const sql = `SELECT id, start_at, end_at FROM appointments
+      WHERE pet_id = ? AND status <> 'CANCELLED' AND start_at < ? AND end_at > ? AND id <> ?`;
+    const params = [petId, endAt, startAt, excludeId];
+    if (!conn) return query(sql, params);
+    const [rows] = await conn.query(sql, params);
     return rows;
   },
+
+  // Admin đổi ngày giờ, bác sĩ của lịch hẹn.
+  reschedule: (conn, id, { doctorId, startAt, endAt }) =>
+    conn.query('UPDATE appointments SET doctor_id = ?, start_at = ?, end_at = ? WHERE id = ?', [doctorId, startAt, endAt, id]),
 
   // Lịch hẹn sắp tới chưa hủy, chưa xong của một bác sĩ (kiểm tra khi Admin sửa lịch làm việc).
   upcomingByDoctor: (doctorId, fromDateTime) =>

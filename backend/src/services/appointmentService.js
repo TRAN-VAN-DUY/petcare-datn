@@ -145,6 +145,45 @@ export const AppointmentService = {
     return getAppointmentDetail(appointmentId);
   },
 
+  // Admin đổi ngày giờ hoặc bác sĩ (lịch chưa bắt đầu khám). Kiểm tra lại giờ rảnh của bác sĩ và trùng lịch của thú cưng.
+  async adminReschedule(appointmentId, { date, startTime, doctorId }) {
+    if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và giờ');
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    if (!['BOOKED', 'CHECKED_IN'].includes(a.status)) throw badRequest('Chỉ đổi được lịch hẹn chưa bắt đầu khám');
+    const endTime = minutesToTime(timeToMinutes(startTime) + a.total_duration);
+    const startAt = `${date} ${startTime}:00`;
+    const endAt = `${date} ${endTime}:00`;
+    await withTransaction(async (conn) => {
+      await conn.query("SELECT id FROM users WHERE id = ? AND role = 'DOCTOR' FOR UPDATE", [Number(doctorId)]);
+      const free = await AvailabilityService.freeDoctors(date, startTime, a.total_duration, conn, a.id);
+      if (!free.some((d) => d.id === Number(doctorId))) {
+        throw conflict('Bác sĩ không làm việc hoặc đã có lịch khác trong khung giờ này (hoặc giờ đã qua)');
+      }
+      const clash = await AppointmentModel.activeByPetOverlapping(a.pet_id, startAt, endAt, conn, a.id);
+      if (clash.length) throw conflict(`Bé ${a.pet_name} đã có lịch hẹn #${clash[0].id} trùng khung giờ này`);
+      await AppointmentModel.reschedule(conn, a.id, { doctorId: Number(doctorId), startAt, endAt });
+    });
+    const detail = await getAppointmentDetail(appointmentId);
+    await NotificationService.appointmentChanged(detail);
+    return detail;
+  },
+
+  // Admin sửa hồ sơ khám (ghi chú bác sĩ ghi nhầm). Lịch hẹn phải đang khám hoặc đã xong.
+  async adminUpdateRecord(appointmentId, { notes, healthStatus, weightKg }) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    if (!['IN_PROGRESS', 'COMPLETED'].includes(a.status)) throw badRequest('Lịch hẹn chưa được khám');
+    if (!notes?.trim()) throw badRequest('Vui lòng nhập ghi chú khám');
+    if (weightKg !== undefined && weightKg !== null && weightKg !== '' && !(Number(weightKg) > 0 && Number(weightKg) < 200)) {
+      throw badRequest('Cân nặng không hợp lệ');
+    }
+    await MedicalRecordModel.upsert({
+      appointmentId, petId: a.pet_id, doctorId: a.doctor_id, notes: notes.trim(), healthStatus, weightKg: weightKg === '' ? null : weightKg,
+    });
+    return getAppointmentDetail(appointmentId);
+  },
+
   // Admin cập nhật trạng thái hoặc hủy (giải phóng giờ của bác sĩ vì lịch hủy không còn tính khi kiểm tra rảnh).
   async adminUpdateStatus(appointmentId, { status, cancelReason }) {
     const allowed = ['BOOKED', 'CHECKED_IN', 'IN_PROGRESS', 'CANCELLED'];

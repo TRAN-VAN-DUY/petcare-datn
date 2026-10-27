@@ -53,12 +53,12 @@ function isPast(date, startMin) {
 }
 
 export const AvailabilityService = {
-  // Danh sách bác sĩ nhận được toàn bộ khoảng thời gian.
-  async freeDoctors(date, startTime, duration, conn) {
+  // Danh sách bác sĩ nhận được toàn bộ khoảng thời gian. excludeAppointmentId: bỏ qua lịch hẹn đang đổi giờ.
+  async freeDoctors(date, startTime, duration, conn, excludeAppointmentId) {
     const startMin = timeToMinutes(startTime);
     if (isPast(date, startMin)) return [];
     const day = await loadDay(date, conn);
-    return day.doctors.filter((d) => isFree(day, d.id, date, startMin, duration));
+    return day.doctors.filter((d) => isFree(day, d.id, date, startMin, duration, excludeAppointmentId));
   },
 
   // Các giờ bắt đầu (bước 30 phút) có ít nhất một bác sĩ rảnh.

@@ -154,6 +154,44 @@ try {
   check('admin xem hồ sơ khám bệnh của thú cưng', r.data.history[0]?.record?.notes === 'Khỏe mạnh' && r.data.pet.owner_email === EMAILS[3]);
   r = await call(admin, 'GET', `/admin/customers/${cust.id}`);
   check('admin xem đủ thông tin khách', r.data.pets.length === 1 && r.data.appointments.length === 1 && Number(r.data.total_paid) > 0);
+
+  // Admin sửa được mọi bảng: thú cưng, khách, hồ sơ khám, lịch hẹn, loại dịch vụ
+  r = await call(admin, 'PUT', `/admin/pets/${petId}`, { name: 'Mướp', species: 'Mèo', gender: 'FEMALE', weightKg: 4.2, breed: 'Mèo ta', note: 'Admin sửa' });
+  check('admin sửa thú cưng', r.status === 200 && r.data.note === 'Admin sửa' && Number(r.data.weight_kg) === 4.2, r.message);
+  r = await call(admin, 'PUT', `/admin/pets/${petId}`, { name: 'Mướp', species: 'Mèo', gender: 'FEMALE', ownerId: doctor.id });
+  check('không đổi chủ sang tài khoản không phải khách', r.status === 400);
+  r = await call(admin, 'POST', '/admin/pets', { ownerId: cust.id, name: 'Bé mới', species: 'Chó', gender: 'MALE' });
+  check('admin thêm thú cưng cho khách', r.status === 201 && r.data.owner_id === cust.id, r.message);
+  const newPetId = r.data?.id;
+  r = await call(admin, 'DELETE', `/admin/pets/${petId}`);
+  check('không xóa thú cưng đã có lịch hẹn', r.status === 400, r.message);
+  r = await call(admin, 'DELETE', `/admin/pets/${newPetId}`);
+  check('xóa thú cưng chưa có lịch hẹn', r.status === 200);
+  r = await call(cust, 'PUT', `/admin/pets/${petId}`, { name: 'x', species: 'Mèo', gender: 'FEMALE' });
+  check('khách không dùng được API sửa của Admin', r.status === 403);
+  r = await call(admin, 'PUT', `/admin/customers/${cust.id}`, { fullName: 'E2E Khách', phone: '0912345678', address: 'Hải Phòng' });
+  check('admin sửa thông tin khách', r.status === 200 && r.data.address === 'Hải Phòng', r.message);
+  r = await call(admin, 'PUT', `/admin/customers/${cust.id}`, { fullName: 'E2E Khách', phone: '123' });
+  check('số điện thoại sai bị từ chối', r.status === 400);
+  r = await call(admin, 'PUT', `/admin/appointments/${apptId}/record`, { notes: 'Khỏe mạnh', healthStatus: 'Tốt', weightKg: 3.7 });
+  check('admin sửa hồ sơ khám', r.status === 200 && Number(r.data.record.weight_kg) === 3.7, r.message);
+  // Đổi lịch: tạo lịch mới lúc 10:00, thử đổi vào giờ bác sĩ bận rồi đổi sang giờ trống
+  r = await call(cust, 'POST', '/me/appointments', { ...book, serviceIds: [s15.id], startTime: '10:00', phone: '0912345678', address: 'Hải Phòng' });
+  const moveId = r.data?.id;
+  check('đặt lịch để thử đổi lịch', r.status === 201, r.message);
+  r = await call(admin, 'PUT', `/admin/appointments/${moveId}/schedule`, { date, startTime: '08:00', doctorId: doctor.id });
+  check('đổi lịch vào giờ bác sĩ đã có lịch bị từ chối', r.status === 409, r.message);
+  r = await call(admin, 'PUT', `/admin/appointments/${moveId}/schedule`, { date, startTime: '13:30', doctorId: doctor.id });
+  check('admin đổi ngày giờ lịch hẹn', r.status === 200 && r.data.start_at.endsWith('13:30:00') && r.data.end_at.endsWith('13:45:00'), r.message);
+  r = await call(admin, 'PUT', `/admin/appointments/${moveId}/schedule`, { date, startTime: '13:30', doctorId: doctor.id });
+  check('đổi lại đúng giờ cũ của chính lịch đó vẫn được', r.status === 200, r.message);
+  r = await call(cust, 'GET', '/me/notifications');
+  check('khách nhận thông báo đổi lịch', r.data.items.some((n) => n.type === 'APPOINTMENT_CHANGED' && n.appointment_id === moveId));
+  await call(admin, 'PUT', `/admin/appointments/${moveId}/status`, { status: 'CANCELLED', cancelReason: 'Kiểm thử' });
+  const cat = (await call(null, 'GET', '/categories')).data.find((c) => c.id === s30.category_id);
+  r = await call(admin, 'PUT', `/admin/categories/${cat.id}`, { name: `${cat.name} (E2E)` });
+  check('admin đổi tên loại dịch vụ', r.status === 200 && r.data.some((c) => c.name === `${cat.name} (E2E)`));
+  await call(admin, 'PUT', `/admin/categories/${cat.id}`, { name: cat.name });
   r = await call(admin, 'PUT', `/admin/appointments/${apptId}/status`, { status: 'CANCELLED', cancelReason: 'x' });
   check('không hủy được lịch đã hoàn thành', r.status === 400);
 

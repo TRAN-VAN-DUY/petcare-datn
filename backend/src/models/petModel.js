@@ -34,6 +34,14 @@ export const PetModel = {
       [...values(d), id],
     ),
 
+  // Admin: đổi chủ, xóa (chỉ khi chưa có lịch hẹn), đếm lịch hẹn.
+  setOwner: (id, ownerId) => query('UPDATE pets SET owner_id = ? WHERE id = ?', [ownerId, id]),
+  remove: (id) => query('DELETE FROM pets WHERE id = ?', [id]),
+  async appointmentCount(id) {
+    const r = await queryOne('SELECT COUNT(*) AS n FROM appointments WHERE pet_id = ?', [id]);
+    return Number(r.n);
+  },
+
   // Admin: tìm theo tên thú cưng hoặc tên chủ
   search: (keyword) =>
     query(
