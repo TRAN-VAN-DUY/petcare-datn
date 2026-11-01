@@ -53,7 +53,7 @@ export function DoctorHomeTab({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-2" data-reveal>
-        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
+        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
           <img
             src={heroPets}
             alt="Chó Golden Retriever và mèo tabby ngồi cạnh nhau trên nền tối"
@@ -65,7 +65,7 @@ export function DoctorHomeTab({
             Mỗi bé cưng đều được theo dõi và chăm sóc riêng tại PetCare Clinic.
           </figcaption>
         </figure>
-        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
+        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
           <img
             src={petVet}
             alt="Bác sĩ đang kiểm tra miệng một chú chó con Golden Retriever"
@@ -81,7 +81,7 @@ export function DoctorHomeTab({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-reveal>
-        <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Tổng ca khám</CardTitle>
           </CardHeader>
@@ -91,7 +91,7 @@ export function DoctorHomeTab({
             </p>
           </CardContent>
         </Card>
-        <Card className="rounded-[24px] border-amber-100 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-amber-100 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Đang chờ</CardTitle>
           </CardHeader>
@@ -101,7 +101,7 @@ export function DoctorHomeTab({
             </p>
           </CardContent>
         </Card>
-        <Card className="rounded-[24px] border-emerald-100 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-emerald-100 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Hoàn tất</CardTitle>
           </CardHeader>
@@ -111,7 +111,7 @@ export function DoctorHomeTab({
             </p>
           </CardContent>
         </Card>
-        <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Ngày có lịch khám</CardTitle>
           </CardHeader>
@@ -121,7 +121,7 @@ export function DoctorHomeTab({
             </p>
           </CardContent>
         </Card>
-        <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Lịch hẹn đã xếp</CardTitle>
           </CardHeader>
@@ -131,7 +131,7 @@ export function DoctorHomeTab({
             </p>
           </CardContent>
         </Card>
-        <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-slate-700">Yêu cầu nghỉ phép</CardTitle>
           </CardHeader>
@@ -144,7 +144,7 @@ export function DoctorHomeTab({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2" data-reveal>
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <FileText className="size-5 text-emerald-600" />
@@ -159,7 +159,7 @@ export function DoctorHomeTab({
             ].map((item) => (
               <div
                 key={item}
-                className="flex gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                className="flex gap-3 rounded-2xl border border-slate-200 bg-secondary p-3"
               >
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal-700" />
                 <p className="text-sm leading-6 text-slate-700">{item}</p>
@@ -168,7 +168,7 @@ export function DoctorHomeTab({
           </CardContent>
         </Card>
 
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <CalendarClock className="size-5 text-emerald-600" />
@@ -191,7 +191,7 @@ export function DoctorHomeTab({
             ].map(({ label, value, icon: Icon }) => (
               <div
                 key={label}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-secondary p-3"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
@@ -209,7 +209,7 @@ export function DoctorHomeTab({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2" data-reveal>
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <BriefcaseMedical className="size-5 text-teal-700" />
@@ -233,7 +233,7 @@ export function DoctorHomeTab({
             {queue.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-secondary p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-950">
@@ -258,7 +258,7 @@ export function DoctorHomeTab({
           </CardContent>
         </Card>
 
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <CalendarDays className="size-5 text-teal-700" />
@@ -270,7 +270,7 @@ export function DoctorHomeTab({
               upcomingWorkDays.map((dateKey) => (
                 <div
                   key={dateKey}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-secondary p-3"
                 >
                   <div>
                     <p className="text-xs text-slate-700">
@@ -281,7 +281,7 @@ export function DoctorHomeTab({
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="min-h-11 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+                    className="min-h-11 rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
                     onClick={() => onViewDay(dateKey)}
                   >
                     Xem lịch
@@ -298,7 +298,7 @@ export function DoctorHomeTab({
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3" data-reveal>
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <PlaneTakeoff className="size-5 text-teal-700" />
@@ -310,7 +310,7 @@ export function DoctorHomeTab({
               leaveRequests.map((request, index) => (
                 <div
                   key={`${request.date}-${index}`}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                  className="rounded-2xl border border-slate-200 bg-secondary p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-slate-950">{request.date}</p>
@@ -329,7 +329,7 @@ export function DoctorHomeTab({
             <Button
               type="button"
               onClick={onOpenLeave}
-              className="min-h-11 w-full rounded-xl bg-teal-800 text-white hover:bg-teal-900"
+              className="min-h-11 w-full rounded-xl bg-primary text-white hover:bg-primary/90"
             >
               <PlaneTakeoff className="mr-2 size-4" />
               Đăng kí lịch nghỉ
@@ -337,7 +337,7 @@ export function DoctorHomeTab({
           </CardContent>
         </Card>
 
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <Stethoscope className="size-5 text-teal-700" />
@@ -347,7 +347,7 @@ export function DoctorHomeTab({
           <CardContent className="grid gap-3">
             <Button
               variant="secondary"
-              className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+              className="min-h-11 justify-start rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
               onClick={() => onSelectTab("appointments")}
             >
               <BriefcaseMedical className="mr-2 size-4 text-teal-700" />
@@ -355,7 +355,7 @@ export function DoctorHomeTab({
             </Button>
             <Button
               variant="secondary"
-              className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+              className="min-h-11 justify-start rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
               onClick={() => onSelectTab("schedule")}
             >
               <CalendarDays className="mr-2 size-4 text-teal-700" />
@@ -363,7 +363,7 @@ export function DoctorHomeTab({
             </Button>
             <Button
               variant="secondary"
-              className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+              className="min-h-11 justify-start rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
               onClick={() => onSelectTab("pets")}
             >
               <PawPrint className="mr-2 size-4 text-teal-700" />
@@ -371,7 +371,7 @@ export function DoctorHomeTab({
             </Button>
             <Button
               variant="secondary"
-              className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+              className="min-h-11 justify-start rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
               onClick={onOpenProfile}
             >
               <UserRoundCheck className="mr-2 size-4 text-teal-700" />
@@ -380,7 +380,7 @@ export function DoctorHomeTab({
           </CardContent>
         </Card>
 
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <MapPin className="size-5 text-teal-700" />

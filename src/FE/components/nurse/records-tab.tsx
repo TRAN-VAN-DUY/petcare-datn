@@ -105,7 +105,7 @@ export function NurseRecordsTab({
       {records.map((record) => (
         <Card
           key={record.id}
-          className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]"
+          className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)]"
         >
           <CardContent className="space-y-3 p-5">
             <div className="flex flex-wrap items-center gap-2">

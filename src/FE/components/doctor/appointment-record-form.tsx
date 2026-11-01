@@ -72,7 +72,7 @@ export function AppointmentRecordForm({
         <Button
           asChild
           variant="secondary"
-          className="back-glow min-h-11 rounded-xl border-2 bg-white text-slate-900 hover:bg-teal-50"
+          className="back-glow min-h-11 rounded-xl border-2 bg-card text-slate-900 hover:bg-accent"
         >
           <Link to="/bac-si" search={{ tab: listTab }}>
             <ArrowLeft className="mr-2 size-4" />
@@ -83,10 +83,10 @@ export function AppointmentRecordForm({
 
       <AppointmentSummaryCards detail={detail} />
 
-      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+      <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-xl text-slate-950">Tiến độ khám</CardTitle>
-          <Badge variant="outline" className="border-teal-200 bg-teal-50 text-teal-900">
+          <Badge variant="outline" className="border-teal-200 bg-accent text-teal-900">
             {doneIds.length}/{detail.services.length} dịch vụ
           </Badge>
         </CardHeader>
@@ -104,7 +104,7 @@ export function AppointmentRecordForm({
               return (
                 <li
                   key={service.id}
-                  className={`rounded-2xl border p-4 transition-colors duration-200 ${checked ? "border-teal-200 bg-teal-50/60" : "border-slate-200 bg-slate-50"}`}
+                  className={`rounded-2xl border p-4 transition-colors duration-200 ${checked ? "border-teal-200 bg-accent/60" : "border-slate-200 bg-secondary"}`}
                 >
                   <div className="flex items-center gap-3">
                     <button
@@ -117,7 +117,7 @@ export function AppointmentRecordForm({
                       className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-default"
                     >
                       <span
-                        className={`flex size-6 items-center justify-center rounded-md border-2 transition-colors duration-200 ${checked ? "border-teal-700 bg-teal-700 text-white" : "border-slate-400 bg-white"}`}
+                        className={`flex size-6 items-center justify-center rounded-md border-2 transition-colors duration-200 ${checked ? "border-teal-700 bg-primary text-white" : "border-slate-400 bg-card"}`}
                       >
                         {checked && <Check className="size-4" />}
                       </span>
@@ -130,7 +130,7 @@ export function AppointmentRecordForm({
                           {formatVND(service.price)}
                         </p>
                       </div>
-                      <p className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1 text-sm font-semibold text-slate-800">
+                      <p className="shrink-0 rounded-xl border border-slate-200 bg-card px-3 py-1 text-sm font-semibold text-slate-800">
                         {service.duration_minutes} phút
                       </p>
                     </div>
@@ -154,7 +154,7 @@ export function AppointmentRecordForm({
                 disabled={!editable}
                 onChange={(event) => setHealthStatus(event.target.value)}
                 placeholder="Ví dụ: Ổn định, sốt nhẹ..."
-                className="border-slate-300 bg-white text-slate-900"
+                className="border-slate-300 bg-card text-slate-900"
               />
             </div>
             <div>
@@ -169,7 +169,7 @@ export function AppointmentRecordForm({
                 value={weightKg}
                 disabled={!editable}
                 onChange={(event) => setWeightKg(event.target.value)}
-                className="border-slate-300 bg-white text-slate-900"
+                className="border-slate-300 bg-card text-slate-900"
               />
             </div>
           </div>
@@ -184,7 +184,7 @@ export function AppointmentRecordForm({
               disabled={!editable}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Ghi chẩn đoán, cách điều trị và dặn dò cho chủ..."
-              className="min-h-[120px] border-slate-300 bg-white text-slate-900"
+              className="min-h-[120px] border-slate-300 bg-card text-slate-900"
             />
           </div>
 
@@ -203,7 +203,7 @@ export function AppointmentRecordForm({
                   variant="secondary"
                   disabled={!hasNotes || saveMutation.isPending}
                   onClick={() => save(false)}
-                  className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
+                  className="min-h-11 border-slate-200 bg-card text-slate-900 hover:bg-muted"
                 >
                   Lưu nháp
                 </Button>
@@ -211,7 +211,7 @@ export function AppointmentRecordForm({
                   type="button"
                   disabled={!hasNotes || !allChecked || saveMutation.isPending}
                   onClick={() => save(true)}
-                  className="min-h-11 min-w-[180px] bg-teal-800 text-white hover:bg-teal-900 disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-100"
+                  className="min-h-11 min-w-[180px] bg-primary text-white hover:bg-primary/90 disabled:bg-border disabled:text-slate-600 disabled:opacity-100"
                 >
                   {saveMutation.isPending ? "Đang lưu..." : "Hoàn thành"}
                 </Button>
@@ -221,7 +221,7 @@ export function AppointmentRecordForm({
               <Button
                 type="button"
                 disabled
-                className="min-h-11 min-w-[180px] bg-slate-300 text-slate-600 opacity-100"
+                className="min-h-11 min-w-[180px] bg-border text-slate-600 opacity-100"
               >
                 Đã hoàn thành
               </Button>

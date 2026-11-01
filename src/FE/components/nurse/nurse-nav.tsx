@@ -28,7 +28,7 @@ export function NurseNav({
   onChange: (tab: NurseTab) => void;
 }) {
   return (
-    <aside className="flex w-full shrink-0 flex-col rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_18px_45px_rgba(15,23,42,0.07)] sm:rounded-[28px] sm:p-4 lg:sticky lg:top-20 lg:w-[270px] lg:self-start">
+    <aside className="flex w-full shrink-0 flex-col rounded-[24px] border border-slate-200 bg-card p-3 shadow-[0_18px_45px_rgba(15,23,42,0.07)] sm:rounded-[28px] sm:p-4 lg:sticky lg:top-20 lg:w-[270px] lg:self-start">
       <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
         {navItems.map(({ key, label, icon: Icon }) => (
           <button
@@ -39,8 +39,8 @@ export function NurseNav({
             className={[
               "flex min-h-11 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-2xl border px-3 py-3 text-left text-sm font-medium cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 lg:w-full lg:shrink",
               active === key
-                ? "border-teal-200 bg-teal-50 text-teal-900 shadow-[0_8px_18px_rgba(13,148,136,0.10)]"
-                : "border-transparent bg-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-950",
+                ? "border-teal-200 bg-accent text-teal-900 shadow-[0_8px_18px_rgba(13,148,136,0.10)]"
+                : "border-transparent bg-transparent text-slate-700 hover:border-slate-200 hover:bg-secondary hover:text-slate-950",
             ].join(" ")}
           >
             <span className="flex items-center gap-3">

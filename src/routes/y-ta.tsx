@@ -79,41 +79,49 @@ function NursePortalPage() {
   });
 
   if (authLoading) {
-    return <div className="px-4 py-24 text-center text-slate-700">Đang tải workspace y tá…</div>;
+    return (
+      <div className="admin-scope min-h-screen bg-background px-4 py-24 text-center text-slate-700">
+        Đang tải workspace y tá…
+      </div>
+    );
   }
 
   if (!authUser) {
     return (
-      <StaffLoginCard
-        title="Khu vực y tá"
-        error={loginError}
-        onCredential={(token) => {
-          setLoginError(null);
-          loginWithGoogle(token).catch((error: Error) => setLoginError(error.message));
-        }}
-      />
+      <div className="admin-scope min-h-screen bg-background px-4 py-6">
+        <StaffLoginCard
+          title="Khu vực y tá"
+          error={loginError}
+          onCredential={(token) => {
+            setLoginError(null);
+            loginWithGoogle(token).catch((error: Error) => setLoginError(error.message));
+          }}
+        />
+      </div>
     );
   }
 
   if (!isStaff) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24 text-center">
-        <h1 className="text-3xl font-bold text-slate-950">Không có quyền truy cập</h1>
-        <p className="mt-3 text-sm text-slate-700">
-          Trang này dành riêng cho vai trò y tá hoặc quản trị viên.
-        </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Button asChild className="min-h-11 bg-teal-800 text-white hover:bg-teal-900">
-            <Link to="/">Về trang chủ</Link>
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
-            onClick={() => void signOut()}
-          >
-            Đăng xuất
-          </Button>
+      <div className="admin-scope min-h-screen bg-background px-4 py-24 text-center">
+        <div className="mx-auto max-w-lg">
+          <h1 className="text-3xl font-bold text-slate-950">Không có quyền truy cập</h1>
+          <p className="mt-3 text-sm text-slate-700">
+            Trang này dành riêng cho vai trò y tá hoặc quản trị viên.
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button asChild className="min-h-11 bg-primary text-white hover:bg-primary/90">
+              <Link to="/">Về trang chủ</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 border-slate-200 bg-card text-slate-900 hover:bg-muted"
+              onClick={() => void signOut()}
+            >
+              Đăng xuất
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -137,7 +145,7 @@ function NursePortalPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_12%_0%,_rgba(13,148,136,0.09),_transparent_24%),linear-gradient(to_bottom,_#f7faf9,_#f1f7f5_52%,_#f8faf9)] text-slate-900">
+    <div className="admin-scope min-h-screen bg-background text-slate-900">
       <NurseHeader user={authUser} onSignOut={() => void handleSignOut()} />
 
       <div className="flex w-full flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-6 lg:flex-row lg:gap-5 lg:px-8">
@@ -210,5 +218,3 @@ function NursePortalPage() {
     </div>
   );
 }
-
-export default NursePortalPage;

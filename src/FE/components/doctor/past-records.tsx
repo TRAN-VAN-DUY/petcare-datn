@@ -33,7 +33,7 @@ export function PastRecords({ history }: { history: MedicalRecordRow[] }) {
 
   return (
     <>
-      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+      <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardHeader>
           <CardTitle className="text-xl text-slate-950">Hồ sơ khám trước đây</CardTitle>
         </CardHeader>
@@ -42,13 +42,13 @@ export function PastRecords({ history }: { history: MedicalRecordRow[] }) {
             history.map((record) => (
               <div
                 key={record.id}
-                className="relative rounded-2xl border border-slate-200 bg-slate-50 p-4 pr-20"
+                className="relative rounded-2xl border border-slate-200 bg-secondary p-4 pr-20"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-slate-950">
                     {formatDateTimeVi(record.start_at)}
                   </p>
-                  <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
+                  <Badge variant="outline" className="border-slate-300 bg-card text-slate-800">
                     Hoàn tất
                   </Badge>
                   <button
@@ -56,7 +56,7 @@ export function PastRecords({ history }: { history: MedicalRecordRow[] }) {
                     aria-label="Xem hồ sơ khám chi tiết"
                     title="Xem chi tiết"
                     onClick={() => setSelectedRecord(record)}
-                    className="absolute right-4 top-1/2 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-teal-200 bg-teal-50 text-teal-900 transition-colors hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+                    className="absolute right-4 top-1/2 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-teal-200 bg-accent text-teal-900 transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
                   >
                     <Eye className="size-5" />
                   </button>
@@ -82,7 +82,7 @@ export function PastRecords({ history }: { history: MedicalRecordRow[] }) {
         open={selectedRecord !== null}
         onOpenChange={(open) => !open && setSelectedRecord(null)}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white text-slate-900 sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-card text-slate-900 sm:max-w-2xl">
           {selectedRecord && (
             <>
               <DialogHeader>

@@ -42,7 +42,7 @@ export function DoctorPetRecordsTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
+      <div className="rounded-[24px] border border-slate-200 bg-card p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
         <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ thú cưng</p>
         <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
           Hồ sơ bệnh án
@@ -102,7 +102,7 @@ export function DoctorPetRecordsTab({
       {filteredPetRecords.map((record) => (
         <Card
           key={record.id}
-          className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift"
+          className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift"
         >
           <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0 space-y-1">
@@ -110,7 +110,7 @@ export function DoctorPetRecordsTab({
                 <p className="text-lg font-semibold text-slate-950">
                   {record.pets?.name ?? "Chưa có tên"}
                 </p>
-                <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
+                <Badge variant="outline" className="border-slate-300 bg-card text-slate-800">
                   Hoàn tất
                 </Badge>
               </div>
@@ -126,7 +126,7 @@ export function DoctorPetRecordsTab({
             <Button
               variant="secondary"
               size="sm"
-              className="min-h-11 shrink-0 rounded-xl border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100"
+              className="min-h-11 shrink-0 rounded-xl border-teal-200 bg-accent text-teal-900 hover:bg-primary/15"
               onClick={() =>
                 navigate({
                   to: "/bac-si/$appointmentId",

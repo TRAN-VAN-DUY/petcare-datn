@@ -4,11 +4,11 @@ import type { AppointmentRow, AppointmentStatus } from "@/FE/types";
 // Màu nhãn và hàm ngày dùng chung trong cổng y tá.
 
 export const statusTone: Record<AppointmentStatus, string> = {
-  BOOKED: "border-teal-200 bg-teal-50 text-teal-900",
+  BOOKED: "border-teal-200 bg-accent text-teal-900",
   CHECKED_IN: "border-sky-200 bg-sky-50 text-sky-900",
   IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-900",
   COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  CANCELLED: "border-slate-300 bg-slate-100 text-slate-700",
+  CANCELLED: "border-slate-300 bg-muted text-slate-700",
 };
 
 export const paymentTone: Record<string, string> = {

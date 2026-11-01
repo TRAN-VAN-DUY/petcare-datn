@@ -34,7 +34,7 @@ export function AppointmentCard({
   const canPay = appointment.payment_status === "UNPAID" && appointment.status !== "CANCELLED";
 
   return (
-    <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
+    <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
       <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -63,7 +63,7 @@ export function AppointmentCard({
               variant="secondary"
               disabled={busy}
               onClick={() => onCheckIn(appointment)}
-              className="min-h-11 rounded-xl border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100"
+              className="min-h-11 rounded-xl border-teal-200 bg-accent text-teal-900 hover:bg-primary/15"
             >
               <LogIn className="mr-2 size-4" />
               {busy ? "Đang check-in..." : "Check-in"}
@@ -74,7 +74,7 @@ export function AppointmentCard({
               type="button"
               variant="secondary"
               onClick={() => onPayment(appointment)}
-              className="min-h-11 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+              className="min-h-11 rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
             >
               <Wallet className="mr-2 size-4" />
               Thanh toán

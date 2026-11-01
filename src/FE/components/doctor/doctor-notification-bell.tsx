@@ -44,7 +44,7 @@ export function DoctorNotificationBell() {
         <button
           type="button"
           aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
-          className="relative flex size-11 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+          className="relative flex size-11 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
         >
           <Bell className={`size-5 ${unread > 0 ? "dr-bell" : ""}`} />
           {unread > 0 && (
@@ -61,7 +61,7 @@ export function DoctorNotificationBell() {
             <button
               type="button"
               onClick={() => markAllRead.mutate()}
-              className="min-h-11 px-2 text-xs font-semibold text-teal-800 hover:underline"
+              className="min-h-11 rounded-lg px-2 text-xs font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
             >
               Đánh dấu đã đọc
             </button>

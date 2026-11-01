@@ -25,7 +25,7 @@ export function AppointmentPopup({
 
   return (
     <Dialog open={appointment !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white text-slate-900 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-card text-slate-900 sm:max-w-lg">
         {appointment && (
           <>
             <DialogHeader>
@@ -44,10 +44,11 @@ export function AppointmentPopup({
                   alt={`Ảnh của ${appointment.pet_name}`}
                   width={80}
                   height={80}
+                  loading="lazy"
                   className="size-20 shrink-0 rounded-2xl object-cover"
                 />
               ) : (
-                <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-muted text-slate-500">
                   <PawPrint className="size-8" />
                 </div>
               )}
@@ -99,7 +100,7 @@ export function AppointmentPopup({
               </div>
             </div>
 
-            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-secondary p-4 sm:grid-cols-2">
               <div>
                 <p className={fieldClass}>Thanh toán</p>
                 <div className="mt-1 flex items-center justify-between gap-3">

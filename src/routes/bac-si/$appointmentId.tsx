@@ -22,7 +22,7 @@ function AppointmentDetailPage() {
 
   if (isError || !detail) {
     return (
-      <Card className="rounded-[24px] border-slate-200 bg-white">
+      <Card className="rounded-[24px] border-slate-200 bg-card">
         <CardContent className="p-6 text-center text-sm text-slate-700">
           <p>
             {isError && error instanceof Error ? error.message : "Không tìm thấy lịch hẹn này."}
@@ -30,7 +30,7 @@ function AppointmentDetailPage() {
           <Button
             asChild
             variant="secondary"
-            className="mt-4 min-h-11 border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
+            className="mt-4 min-h-11 border-slate-200 bg-muted text-slate-900 hover:bg-border"
           >
             <Link to="/bac-si" search={{ tab: listTab }}>
               Quay lại danh sách

@@ -71,7 +71,7 @@ export function NurseHomeTab({
         {stats.map((stat) => (
           <Card
             key={stat.label}
-            className={`rounded-[24px] ${stat.card} bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)]`}
+            className={`rounded-[24px] ${stat.card} bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)]`}
           >
             <CardHeader className="pb-2">
               <CardTitle className="text-sm text-slate-700">{stat.label}</CardTitle>
@@ -99,7 +99,7 @@ export function NurseHomeTab({
           <AppointmentCardList items={todayAppointments} actions={actions} />
         </div>
 
-        <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
+        <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
               <CalendarDays className="size-5 text-teal-700" />
@@ -111,7 +111,7 @@ export function NurseHomeTab({
               <Button
                 key={tab}
                 variant="secondary"
-                className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+                className="min-h-11 justify-start rounded-xl border-slate-200 bg-card text-slate-800 hover:bg-muted"
                 onClick={() => onNavigate(tab)}
               >
                 <Icon className="mr-2 size-4 text-teal-700" />

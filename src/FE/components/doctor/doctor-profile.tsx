@@ -31,7 +31,7 @@ export function DoctorProfile({
           type="button"
           variant="ghost"
           onClick={onBack}
-          className="mb-3 -ml-3 text-slate-700 hover:bg-white hover:text-slate-950"
+          className="mb-3 -ml-3 text-slate-700 hover:bg-card hover:text-slate-950"
         >
           <ArrowLeft className="mr-2 size-4" />
           Quay lại
@@ -40,12 +40,15 @@ export function DoctorProfile({
         <p className="mt-2 text-sm text-slate-700">Hồ sơ bác sĩ tại PetCare Clinic</p>
       </div>
 
-      <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+      <Card className="rounded-[26px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
         <CardContent className="p-5 sm:p-8">
           <div className="flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
             <img
               src={doctorAvatar}
-              alt=""
+              alt={`Ảnh đại diện BS. ${doctorFullName}`}
+              width={80}
+              height={80}
+              loading="lazy"
               className="size-20 rounded-full object-cover ring-4 ring-teal-50"
             />
             <div>

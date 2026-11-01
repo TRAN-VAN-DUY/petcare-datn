@@ -114,7 +114,7 @@ export function CounterPaymentDialog({
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white text-slate-900 sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-card text-slate-900 sm:max-w-md">
         {target && (
           <CounterPaymentForm
             target={target}
@@ -152,7 +152,7 @@ function CounterPaymentForm({
       </DialogHeader>
 
       <div className="grid gap-4 py-2">
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800">
+        <div className="rounded-2xl border border-slate-200 bg-secondary p-4 text-sm text-slate-800">
           <p className="text-lg font-semibold text-slate-950">{target.pet_name}</p>
           <p className="mt-1">Chủ: {target.customer_name}</p>
           <p className="mt-1">Thời gian: {formatDateTimeVi(target.start_at)}</p>
@@ -179,7 +179,7 @@ function CounterPaymentForm({
           type="button"
           variant="secondary"
           onClick={onClose}
-          className="min-h-11 border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
+          className="min-h-11 border-slate-200 bg-muted text-slate-900 hover:bg-border"
         >
           Hủy
         </Button>
@@ -187,7 +187,7 @@ function CounterPaymentForm({
           type="button"
           disabled={!confirmed || pending}
           onClick={onConfirm}
-          className="min-h-11 bg-teal-800 text-white hover:bg-teal-900 disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-100"
+          className="min-h-11 bg-primary text-white hover:bg-primary/90 disabled:bg-border disabled:text-slate-600 disabled:opacity-100"
         >
           {pending ? "Đang lưu..." : "Xác nhận đã thanh toán"}
         </Button>

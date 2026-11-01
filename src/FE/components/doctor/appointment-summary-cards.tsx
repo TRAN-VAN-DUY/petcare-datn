@@ -14,7 +14,7 @@ import {
 export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentDetail }) {
   return (
     <>
-      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+      <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardContent className="p-5 sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Chủ sở hữu</p>
           <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
@@ -24,7 +24,7 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
         </CardContent>
       </Card>
 
-      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+      <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardContent className="grid gap-5 p-5 sm:grid-cols-[96px_1fr] sm:p-6">
           {detail.pet_avatar_url ? (
             <img
@@ -32,10 +32,11 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
               alt={`Ảnh của ${detail.pet_name}`}
               width={96}
               height={96}
+              loading="lazy"
               className="size-24 rounded-2xl object-cover"
             />
           ) : (
-            <div className="flex size-24 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+            <div className="flex size-24 items-center justify-center rounded-2xl bg-muted text-slate-500">
               <PawPrint className="size-9" />
             </div>
           )}
@@ -106,9 +107,9 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
         </CardContent>
       </Card>
 
-      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+      <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Thanh toán
             </p>
@@ -128,7 +129,7 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
               </span>
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Ngày giờ khám
             </p>
@@ -136,11 +137,11 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
               {formatDateTimeVi(detail.start_at)}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Trạng thái khám
             </p>
-            <Badge variant="outline" className="mt-3 border-teal-200 bg-teal-50 text-teal-900">
+            <Badge variant="outline" className="mt-3 border-teal-200 bg-accent text-teal-900">
               {APPOINTMENT_STATUS_LABEL[detail.status]}
             </Badge>
           </div>

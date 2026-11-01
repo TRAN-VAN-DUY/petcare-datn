@@ -62,7 +62,7 @@ export function LeaveDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white text-slate-900 sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-card text-slate-900 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Đăng kí lịch nghỉ</DialogTitle>
           <DialogDescription className="text-slate-700">
@@ -78,12 +78,18 @@ export function LeaveDialog({
                 ariaLabel="Ngày nghỉ"
                 value={leaveForm.date}
                 onChange={(value) => setLeaveForm((previous) => ({ ...previous, date: value }))}
-                className="border-slate-300 bg-white text-slate-900"
+                className="border-slate-300 bg-card text-slate-900"
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-800">Ca</label>
+              <label
+                htmlFor="leave-shift"
+                className="mb-2 block text-sm font-medium text-slate-800"
+              >
+                Ca
+              </label>
               <select
+                id="leave-shift"
                 value={leaveForm.shift}
                 onChange={(event) =>
                   setLeaveForm((previous) => ({
@@ -91,7 +97,7 @@ export function LeaveDialog({
                     shift: event.target.value as LeaveFormState["shift"],
                   }))
                 }
-                className="flex h-10 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-card px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <option value="sang">Sáng</option>
                 <option value="chieu">Chiều</option>
@@ -100,18 +106,21 @@ export function LeaveDialog({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-800">Lý do nghỉ</label>
+            <label htmlFor="leave-reason" className="mb-2 block text-sm font-medium text-slate-800">
+              Lý do nghỉ
+            </label>
             <Textarea
+              id="leave-reason"
               value={leaveForm.reason}
               onChange={(event) =>
                 setLeaveForm((previous) => ({ ...previous, reason: event.target.value }))
               }
               placeholder="Ví dụ: Được nghỉ để chăm sóc gia đình, đi khám sức khỏe cá nhân..."
-              className="min-h-[120px] border-slate-300 bg-white text-slate-900 placeholder:text-slate-500"
+              className="min-h-[120px] border-slate-300 bg-card text-slate-900 placeholder:text-slate-500"
             />
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <div className="rounded-2xl border border-slate-200 bg-secondary p-3 text-sm text-slate-700">
             {leaveRequests.length > 0 ? (
               <div className="space-y-2">
                 <p className="font-semibold text-slate-900">Yêu cầu nghỉ gần nhất</p>
@@ -137,7 +146,7 @@ export function LeaveDialog({
           <Button
             type="button"
             variant="secondary"
-            className="min-h-11 border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
+            className="min-h-11 border-slate-200 bg-muted text-slate-900 hover:bg-border"
             onClick={() => onOpenChange(false)}
           >
             Hủy
@@ -145,7 +154,7 @@ export function LeaveDialog({
           <Button
             type="button"
             disabled={leaveMutation.isPending}
-            className="min-h-11 bg-teal-800 text-white hover:bg-teal-900"
+            className="min-h-11 bg-primary text-white hover:bg-primary/90"
             onClick={handleLeaveSubmit}
           >
             {leaveMutation.isPending ? "Đang gửi..." : "Gửi đăng ký"}
