@@ -1,12 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   CalendarClock,
   CalendarOff,
   CalendarRange,
-  FileText,
   LayoutDashboard,
   Newspaper,
   PawPrint,
+  SearchX,
   Star,
   Stethoscope,
   UserCog,
@@ -16,6 +16,7 @@ import {
 import { usePendingLeaveCount } from "@/FE/hooks/queries/use-admin";
 import { PortalShell, type PortalNavGroup } from "@/FE/components/admin/portal-shell";
 import { AdminNotificationBell } from "@/FE/components/admin/admin-notification-bell";
+import { EmptyState } from "@/FE/components/admin/admin-ui";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -29,7 +30,26 @@ export const Route = createFileRoute("/admin")({
     ],
   }),
   component: AdminLayout,
+  notFoundComponent: AdminNotFound,
 });
+
+/** Đường dẫn không có trong khu quản trị (ví dụ trang đã bỏ): hiện trong khung admin, không văng ra trang trắng */
+function AdminNotFound() {
+  return (
+    <EmptyState
+      icon={SearchX}
+      title="Không tìm thấy trang này trong khu quản trị"
+      action={
+        <Link
+          to="/admin"
+          className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Về bảng điều khiển
+        </Link>
+      }
+    />
+  );
+}
 
 function AdminLayout() {
   const pendingLeaves = usePendingLeaveCount();
@@ -71,7 +91,6 @@ function AdminLayout() {
     {
       group: "Nội dung",
       items: [
-        { to: "/admin/noi-dung", label: "Trang chủ", icon: FileText },
         { to: "/admin/tin-tuc", label: "Tin tức", icon: Newspaper },
         { to: "/admin/danh-gia", label: "Đánh giá", icon: Star },
       ],

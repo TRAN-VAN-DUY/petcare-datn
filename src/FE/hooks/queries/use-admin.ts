@@ -3,7 +3,6 @@ import {
   adminService,
   type AccountFilter,
   type AppointmentFilter,
-  type ContentKey,
   type ReviewFilter,
   type ServiceFilter,
   type ServiceInput,
@@ -12,13 +11,7 @@ import {
   type StaffUpdateInput,
   type WorkHoursInput,
 } from "@/FE/services/admin.service";
-import type {
-  AccountStatus,
-  AppointmentStatus,
-  HomeContent,
-  LeaveStatus,
-  Review,
-} from "@/FE/types";
+import type { AccountStatus, AppointmentStatus, LeaveStatus, Review } from "@/FE/types";
 
 export type { AppointmentFilter, ReviewFilter };
 
@@ -311,15 +304,5 @@ export function useUpdateReviewStatusMutation() {
       adminService.updateReviewStatus(v.id, v.status),
     onSuccess: () =>
       invalidate(qc, "reviews", "public-service-reviews", "public-services", "public-home"),
-  });
-}
-
-/** Sửa khối nội dung trang chủ (giới thiệu, hotline) */
-export function useUpdateContentMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { key: ContentKey; content: Pick<HomeContent, "title" | "body"> }) =>
-      adminService.updateContent(v.key, v.content),
-    onSuccess: () => invalidate(qc, "public-home"),
   });
 }

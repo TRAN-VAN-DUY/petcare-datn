@@ -33,7 +33,6 @@ import { Route as AdminLichBacSiRouteImport } from './routes/admin.lich-bac-si'
 import { Route as AdminLichHenRouteImport } from './routes/admin.lich-hen'
 import { Route as AdminLichNghiRouteImport } from './routes/admin.lich-nghi'
 import { Route as AdminNhanVienRouteImport } from './routes/admin.nhan-vien'
-import { Route as AdminNoiDungRouteImport } from './routes/admin.noi-dung'
 import { Route as AdminThanhToanRouteImport } from './routes/admin.thanh-toan'
 import { Route as AdminThuCungRouteImport } from './routes/admin.thu-cung'
 import { Route as AdminTinTucRouteImport } from './routes/admin.tin-tuc'
@@ -162,11 +161,6 @@ const AdminNhanVienRoute = AdminNhanVienRouteImport.update({
   path: '/nhan-vien',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminNoiDungRoute = AdminNoiDungRouteImport.update({
-  id: '/noi-dung',
-  path: '/noi-dung',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminThanhToanRoute = AdminThanhToanRouteImport.update({
   id: '/thanh-toan',
   path: '/thanh-toan',
@@ -227,7 +221,6 @@ export interface FileRoutesByFullPath {
   '/admin/lich-hen': typeof AdminLichHenRoute
   '/admin/lich-nghi': typeof AdminLichNghiRoute
   '/admin/nhan-vien': typeof AdminNhanVienRoute
-  '/admin/noi-dung': typeof AdminNoiDungRoute
   '/admin/thanh-toan': typeof AdminThanhToanRoute
   '/admin/thu-cung': typeof AdminThuCungRoute
   '/admin/tin-tuc': typeof AdminTinTucRoute
@@ -260,7 +253,6 @@ export interface FileRoutesByTo {
   '/admin/lich-hen': typeof AdminLichHenRoute
   '/admin/lich-nghi': typeof AdminLichNghiRoute
   '/admin/nhan-vien': typeof AdminNhanVienRoute
-  '/admin/noi-dung': typeof AdminNoiDungRoute
   '/admin/thanh-toan': typeof AdminThanhToanRoute
   '/admin/thu-cung': typeof AdminThuCungRoute
   '/admin/tin-tuc': typeof AdminTinTucRoute
@@ -295,7 +287,6 @@ export interface FileRoutesById {
   '/admin/lich-hen': typeof AdminLichHenRoute
   '/admin/lich-nghi': typeof AdminLichNghiRoute
   '/admin/nhan-vien': typeof AdminNhanVienRoute
-  '/admin/noi-dung': typeof AdminNoiDungRoute
   '/admin/thanh-toan': typeof AdminThanhToanRoute
   '/admin/thu-cung': typeof AdminThuCungRoute
   '/admin/tin-tuc': typeof AdminTinTucRoute
@@ -331,7 +322,6 @@ export interface FileRouteTypes {
     | '/admin/lich-hen'
     | '/admin/lich-nghi'
     | '/admin/nhan-vien'
-    | '/admin/noi-dung'
     | '/admin/thanh-toan'
     | '/admin/thu-cung'
     | '/admin/tin-tuc'
@@ -364,7 +354,6 @@ export interface FileRouteTypes {
     | '/admin/lich-hen'
     | '/admin/lich-nghi'
     | '/admin/nhan-vien'
-    | '/admin/noi-dung'
     | '/admin/thanh-toan'
     | '/admin/thu-cung'
     | '/admin/tin-tuc'
@@ -398,7 +387,6 @@ export interface FileRouteTypes {
     | '/admin/lich-hen'
     | '/admin/lich-nghi'
     | '/admin/nhan-vien'
-    | '/admin/noi-dung'
     | '/admin/thanh-toan'
     | '/admin/thu-cung'
     | '/admin/tin-tuc'
@@ -600,13 +588,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNhanVienRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/noi-dung': {
-      id: '/admin/noi-dung'
-      path: '/noi-dung'
-      fullPath: '/admin/noi-dung'
-      preLoaderRoute: typeof AdminNoiDungRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/thanh-toan': {
       id: '/admin/thanh-toan'
       path: '/thanh-toan'
@@ -667,7 +648,6 @@ interface AdminRouteChildren {
   AdminLichHenRoute: typeof AdminLichHenRoute
   AdminLichNghiRoute: typeof AdminLichNghiRoute
   AdminNhanVienRoute: typeof AdminNhanVienRoute
-  AdminNoiDungRoute: typeof AdminNoiDungRoute
   AdminThanhToanRoute: typeof AdminThanhToanRoute
   AdminThuCungRoute: typeof AdminThuCungRoute
   AdminTinTucRoute: typeof AdminTinTucRoute
@@ -682,7 +662,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLichHenRoute: AdminLichHenRoute,
   AdminLichNghiRoute: AdminLichNghiRoute,
   AdminNhanVienRoute: AdminNhanVienRoute,
-  AdminNoiDungRoute: AdminNoiDungRoute,
   AdminThanhToanRoute: AdminThanhToanRoute,
   AdminThuCungRoute: AdminThuCungRoute,
   AdminTinTucRoute: AdminTinTucRoute,

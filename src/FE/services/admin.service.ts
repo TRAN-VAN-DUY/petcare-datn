@@ -6,7 +6,6 @@ import type {
   AppointmentStatus,
   Category,
   Doctor,
-  HomeContent,
   LeaveRequest,
   LeaveStatus,
   PaymentQr,
@@ -92,8 +91,6 @@ export type StaffUpdateInput = StaffExtra & {
 
 export type WorkHoursInput = { weekday: number; startTime: string; endTime: string }[];
 
-export type ContentKey = "intro" | "hotline";
-
 /* ---------- Các API của trang quản trị ---------- */
 
 export const adminService = {
@@ -157,8 +154,4 @@ export const adminService = {
   reviews: (filter: ReviewFilter) => http.get<Review[]>("/admin/reviews", filter),
   updateReviewStatus: (id: number, status: Review["status"]) =>
     http.put(`/admin/reviews/${id}/status`, { status }),
-
-  /* Nội dung trang chủ */
-  updateContent: (key: ContentKey, content: Pick<HomeContent, "title" | "body">) =>
-    http.put(`/admin/contents/${key}`, content),
 };
