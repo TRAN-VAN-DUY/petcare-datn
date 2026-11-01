@@ -4,6 +4,7 @@ import { AppointmentModel } from '../models/appointmentModel.js';
 import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { LeaveService } from '../services/leaveService.js';
 import { AppointmentService, getAppointmentDetail } from '../services/appointmentService.js';
+import { NotificationModel } from '../models/notificationModel.js';
 import { addDays, isValidDateStr, mondayOf, todayStr } from '../utils/time.js';
 import { forbidden } from '../utils/httpError.js';
 import { ok, created } from '../utils/response.js';
@@ -49,6 +50,24 @@ export const DoctorController = {
     // Kèm lịch sử khám trước đó của thú cưng
     const history = (await MedicalRecordModel.listByPet(a.pet_id)).filter((r) => r.appointment_id !== a.id);
     ok(res, { ...a, history });
+  },
+
+  async notifications(req, res) {
+    const [items, unread] = await Promise.all([
+      NotificationModel.listByUser(req.user.id),
+      NotificationModel.unreadCount(req.user.id),
+    ]);
+    ok(res, { items, unread });
+  },
+
+  async readNotification(req, res) {
+    await NotificationModel.markRead(req.params.id, req.user.id);
+    ok(res, { unread: await NotificationModel.unreadCount(req.user.id) });
+  },
+
+  async readAllNotifications(req, res) {
+    await NotificationModel.markAllRead(req.user.id);
+    ok(res, { unread: 0 });
   },
 
   async updateRecord(req, res) {

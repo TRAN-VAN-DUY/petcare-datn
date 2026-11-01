@@ -109,6 +109,7 @@ export const AppointmentService = {
     if (paymentMethod === 'COUNTER') {
       MailService.appointmentBooked(detail, detail.services);
       NotificationService.appointmentBooked(detail);
+      NotificationService.appointmentBookedForDoctor(detail);
     }
     return detail;
   },

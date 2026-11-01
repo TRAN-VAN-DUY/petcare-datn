@@ -72,6 +72,9 @@ doctor.post('/leaves', h(DoctorController.registerLeave));
 doctor.get('/appointments', h(DoctorController.appointments));
 doctor.get('/appointments/:id', h(DoctorController.appointmentDetail));
 doctor.put('/appointments/:id/record', h(DoctorController.updateRecord));
+doctor.get('/notifications', h(DoctorController.notifications));
+doctor.put('/notifications/read-all', h(DoctorController.readAllNotifications));
+doctor.put('/notifications/:id/read', h(DoctorController.readNotification));
 r.use('/doctor', doctor);
 
 // ---- Y tá (Admin cũng dùng được) ----

@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Eye } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
+import { ArrowLeft, Check, Eye, PawPrint } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
@@ -15,12 +15,16 @@ import {
 } from "@/FE/components/ui/dialog";
 import { Input } from "@/FE/components/ui/input";
 import { Textarea } from "@/FE/components/ui/textarea";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { AppointmentDetail, MedicalRecord } from "@/FE/lib/api-types";
-import { APPT_STATUS, PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
-
-/** Chi tiết lịch hẹn của bác sĩ, kèm các lần khám trước của bé (GET /doctor/appointments/{id}) */
-type DoctorAppointment = AppointmentDetail & { history?: MedicalRecord[] };
+import {
+  api,
+  APPOINTMENT_STATUS_LABEL,
+  type DoctorAppointmentDetail,
+  formatDateTimeVi,
+  type MedicalRecordRow,
+  PAYMENT_STATUS_LABEL,
+} from "@/FE/lib/backend-api";
+import { formatVND } from "@/FE/lib/format";
+import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 
 const RecordField = ({
   label,
@@ -41,190 +45,249 @@ export const Route = createFileRoute("/bac-si/$appointmentId")({
   component: AppointmentDetailPage,
 });
 
+// Tab đang mở ở danh sách bác sĩ, để nút quay lại trả về đúng tab đó.
+const doctorRoute = getRouteApi("/bac-si");
+
 function AppointmentDetailPage() {
   const { appointmentId } = Route.useParams();
-  const id = Number(appointmentId);
-  const queryClient = useQueryClient();
-  const queryKey = ["doctor", "appointment", id];
-  const [done, setDone] = useState<number[]>([]);
-  const [form, setForm] = useState({ notes: "", healthStatus: "", weightKg: "" });
-  const [saving, setSaving] = useState<"" | "save" | "complete">("");
-  const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
-
+  const listTab = doctorRoute.useSearch().tab ?? "home";
   const {
-    data: appointment,
+    data: detail,
     isLoading,
     isError,
-    refetch,
+    error,
   } = useQuery({
-    queryKey,
-    queryFn: () => api.get<DoctorAppointment>(`/doctor/appointments/${id}`),
-    enabled: Number.isInteger(id),
+    queryKey: ["doctor-appointment", appointmentId],
+    queryFn: () => api.get<DoctorAppointmentDetail>(`/doctor/appointments/${appointmentId}`),
   });
-
-  // Đổ dữ liệu đã lưu (dịch vụ đã xong, hồ sơ khám) vào form khi tải xong
-  useEffect(() => {
-    if (!appointment) return;
-    setDone(appointment.services.filter((s) => s.is_done).map((s) => s.id));
-    setForm({
-      notes: appointment.record?.notes ?? "",
-      healthStatus: appointment.record?.health_status ?? "",
-      weightKg: appointment.record?.weight_kg ?? "",
-    });
-  }, [appointment]);
-
-  const backLink = (
-    <Button
-      asChild
-      variant="ghost"
-      className="-ml-3 min-h-11 text-slate-700 hover:bg-white hover:text-slate-950"
-    >
-      <Link to="/bac-si">
-        <ArrowLeft className="mr-2 size-4" />
-        Quay lại danh sách
-      </Link>
-    </Button>
-  );
 
   if (isLoading) {
     return <p className="py-16 text-center text-sm text-slate-700">Đang tải hồ sơ khám…</p>;
   }
 
-  if (isError || !appointment) {
+  if (isError || !detail) {
     return (
-      <div className="space-y-6">
-        {backLink}
-        <Card className="rounded-[24px] border-slate-200 bg-white">
-          <CardContent className="p-6 text-center text-sm text-slate-700">
-            <p>Không tải được lịch hẹn này.</p>
-            <Button
-              variant="secondary"
-              onClick={() => void refetch()}
-              className="mt-4 min-h-11 border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
-            >
-              Thử lại
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <Card className="rounded-[24px] border-slate-200 bg-white">
+        <CardContent className="p-6 text-center text-sm text-slate-700">
+          <p>
+            {isError && error instanceof Error ? error.message : "Không tìm thấy lịch hẹn này."}
+          </p>
+          <Button
+            asChild
+            variant="secondary"
+            className="mt-4 min-h-11 border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
+          >
+            <Link to="/bac-si" search={{ tab: listTab }}>
+              Quay lại danh sách
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
-  const services = appointment.services;
-  const locked = appointment.status === "COMPLETED" || appointment.status === "CANCELLED";
-  const allChecked = services.length > 0 && done.length === services.length;
-  const remaining = services.length - done.length;
-  const history = appointment.history ?? [];
-  const weightLabel = appointment.record?.weight_kg
-    ? `${appointment.record.weight_kg} kg`
-    : "Chưa cập nhật";
+  // Khi dữ liệu đổi sau khi lưu, form được dựng lại từ dữ liệu mới nhất.
+  const formKey = JSON.stringify([
+    detail.status,
+    detail.record?.notes,
+    detail.services.map((service) => service.is_done),
+  ]);
+  return <AppointmentForm key={formKey} detail={detail} />;
+}
 
-  const toggle = (serviceRowId: number) =>
-    setDone((prev) =>
-      prev.includes(serviceRowId)
-        ? prev.filter((x) => x !== serviceRowId)
-        : [...prev, serviceRowId],
+function AppointmentForm({ detail }: { detail: DoctorAppointmentDetail }) {
+  const listTab = doctorRoute.useSearch().tab ?? "home";
+  const queryClient = useQueryClient();
+  const [selectedRecord, setSelectedRecord] = useState<MedicalRecordRow | null>(null);
+  const [notes, setNotes] = useState(detail.record?.notes ?? "");
+  const [healthStatus, setHealthStatus] = useState(detail.record?.health_status ?? "");
+  const [weightKg, setWeightKg] = useState(
+    detail.record?.weight_kg ? String(detail.record.weight_kg) : "",
+  );
+  const [doneIds, setDoneIds] = useState<number[]>(() =>
+    detail.services.filter((service) => Boolean(service.is_done)).map((service) => service.id),
+  );
+
+  const isDone = detail.status === "COMPLETED";
+  const editable =
+    detail.status === "BOOKED" || detail.status === "CHECKED_IN" || detail.status === "IN_PROGRESS";
+  const allChecked = detail.services.length > 0 && doneIds.length === detail.services.length;
+  const remainingStages = detail.services.length - doneIds.length;
+
+  const toggleService = (serviceId: number) => {
+    setDoneIds((previous) =>
+      previous.includes(serviceId)
+        ? previous.filter((id) => id !== serviceId)
+        : [...previous, serviceId],
     );
-
-  const save = async (complete: boolean) => {
-    if (!form.notes.trim()) {
-      toast.error("Bạn ghi chú kết quả khám trước khi lưu.");
-      return;
-    }
-    if (complete && !allChecked) {
-      toast.error("Bạn tích xong mọi dịch vụ rồi mới hoàn thành.");
-      return;
-    }
-    const weight = form.weightKg.trim() ? Number(form.weightKg) : undefined;
-    if (weight !== undefined && (!Number.isFinite(weight) || weight <= 0)) {
-      toast.error("Cân nặng phải là số lớn hơn 0.");
-      return;
-    }
-    setSaving(complete ? "complete" : "save");
-    try {
-      await api.put(`/doctor/appointments/${id}/record`, {
-        notes: form.notes.trim(),
-        ...(form.healthStatus.trim() ? { healthStatus: form.healthStatus.trim() } : {}),
-        ...(weight !== undefined ? { weightKg: weight } : {}),
-        doneServiceIds: done,
-        complete,
-      });
-      await queryClient.invalidateQueries({ queryKey });
-      await queryClient.invalidateQueries({ queryKey: ["doctor", "appointments"] });
-      toast.success(
-        complete ? "Đã hoàn thành lịch hẹn, khách sẽ nhận email." : "Đã lưu hồ sơ khám.",
-      );
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setSaving("");
-    }
   };
+
+  const saveMutation = useMutation({
+    mutationFn: (complete: boolean) =>
+      api.put(`/doctor/appointments/${detail.id}/record`, {
+        notes: notes.trim(),
+        healthStatus: healthStatus.trim() || undefined,
+        weightKg: weightKg ? Number(weightKg) : undefined,
+        doneServiceIds: doneIds,
+        complete,
+      }),
+    onSuccess: async (_data, complete) => {
+      await queryClient.invalidateQueries({ queryKey: ["doctor-appointment"] });
+      await queryClient.invalidateQueries({ queryKey: ["doctor-appointments"] });
+      toast.success(complete ? "Đã hoàn thành hồ sơ khám." : "Đã lưu hồ sơ bệnh án.");
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Lưu thất bại, vui lòng thử lại."),
+  });
+
+  const hasNotes = notes.trim().length > 0;
 
   return (
     <div className="space-y-6">
-      {backLink}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ khám bệnh</p>
+        <Button
+          asChild
+          variant="secondary"
+          className="back-glow min-h-11 rounded-xl border-2 bg-white text-slate-900 hover:bg-teal-50"
+        >
+          <Link to="/bac-si" search={{ tab: listTab }}>
+            <ArrowLeft className="mr-2 size-4" />
+            Quay lại danh sách
+          </Link>
+        </Button>
+      </div>
 
       <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
-          <div>
+        <CardContent className="p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Chủ sở hữu</p>
+          <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
+          <p className="mt-1 text-sm text-slate-700">
+            {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+        <CardContent className="grid gap-5 p-5 sm:grid-cols-[96px_1fr] sm:p-6">
+          {detail.pet_avatar_url ? (
+            <img
+              src={detail.pet_avatar_url}
+              alt={`Ảnh của ${detail.pet_name}`}
+              width={96}
+              height={96}
+              className="size-24 rounded-2xl object-cover"
+            />
+          ) : (
+            <div className="flex size-24 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+              <PawPrint className="size-9" />
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Tên bé</p>
+              <p className="mt-1 text-base font-semibold text-slate-950">{detail.pet_name}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Loài</p>
+              <p className="mt-1 text-base text-slate-950">
+                {detail.pet_species || "Chưa cập nhật"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Giới tính
+              </p>
+              <p className="mt-1 text-base text-slate-950">
+                {detail.pet_gender ? GENDER_LABEL[detail.pet_gender] : "Chưa cập nhật"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Giống</p>
+              <p className="mt-1 text-base text-slate-950">{detail.pet_breed || "Chưa cập nhật"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Ngày sinh
+              </p>
+              <p className="mt-1 text-base text-slate-950">
+                {formatDateDMY(detail.pet_birth_date)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Cân nặng
+              </p>
+              <p className="mt-1 text-base text-slate-950">
+                {petWeightLabel(detail.pet_weight_kg)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Đặc điểm nhận dạng
+              </p>
+              <p className="mt-1 text-base text-slate-950">
+                {detail.pet_identifying_marks || "Chưa cập nhật"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Triệt sản
+              </p>
+              <p className="mt-1 text-base text-slate-950">
+                {petNeuteredLabel(detail.pet_is_neutered)}
+              </p>
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Ghi chú
+              </p>
+              <p className="mt-1 whitespace-pre-line text-base text-slate-950">
+                {detail.pet_note || "Chưa cập nhật"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
+        <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Tên thú cưng
+              Thanh toán
             </p>
-            <p className="mt-1 text-lg font-semibold text-slate-950">
-              {appointment.pet_name}{" "}
-              <span className="text-sm font-normal text-slate-700">
-                · {appointment.pet_species}
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <Badge
+                variant="outline"
+                className={`px-3 py-1 text-sm ${
+                  detail.payment_status === "PAID"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                {PAYMENT_STATUS_LABEL[detail.payment_status]}
+              </Badge>
+              <span className="text-2xl font-bold tracking-tight text-slate-950">
+                {formatVND(detail.total_amount)}
               </span>
-            </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Chủ sở hữu
-            </p>
-            <p className="mt-1 text-lg font-semibold text-slate-950">
-              {appointment.customer_name ?? "Chưa cập nhật"}
-            </p>
-            {appointment.customer_phone && (
-              <p className="text-sm text-slate-700">{appointment.customer_phone}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Cân nặng</p>
-            <p className="mt-1 text-lg font-semibold text-slate-950">{weightLabel}</p>
-          </div>
-          <div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Ngày giờ khám
             </p>
-            <p className="mt-1 text-lg font-semibold text-slate-950">
-              {formatApiDateTime(appointment.start_at)}
+            <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+              {formatDateTimeVi(detail.start_at)}
             </p>
-            <p className="text-sm text-slate-700">{appointment.total_duration} phút</p>
           </div>
-          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-            <Badge variant="outline" className="border-teal-200 bg-teal-50 text-teal-900">
-              {APPT_STATUS[appointment.status] ?? appointment.status}
-            </Badge>
-            <Badge
-              variant="outline"
-              className={
-                appointment.payment_status === "PAID"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-amber-200 bg-amber-50 text-amber-900"
-              }
-            >
-              {PAY_STATUS[appointment.payment_status]} · {PAY_METHOD[appointment.payment_method]}
-            </Badge>
-            <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
-              {formatVND(appointment.total_amount)}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Trạng thái khám
+            </p>
+            <Badge variant="outline" className="mt-3 border-teal-200 bg-teal-50 text-teal-900">
+              {APPOINTMENT_STATUS_LABEL[detail.status]}
             </Badge>
           </div>
-          {appointment.note && (
-            <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 sm:col-span-2 lg:col-span-4">
-              <span className="font-medium">Ghi chú của khách:</span> {appointment.note}
-            </p>
-          )}
         </CardContent>
       </Card>
 
@@ -232,138 +295,144 @@ function AppointmentDetailPage() {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-xl text-slate-950">Tiến độ khám</CardTitle>
           <Badge variant="outline" className="border-teal-200 bg-teal-50 text-teal-900">
-            {done.length}/{services.length} dịch vụ
+            {doneIds.length}/{detail.services.length} dịch vụ
           </Badge>
         </CardHeader>
         <CardContent className="p-5 pt-0 sm:p-6 sm:pt-0">
-          {services.length === 0 ? (
+          {detail.services.length === 0 && (
             <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
               Lịch hẹn này chưa có dịch vụ nào.
             </p>
-          ) : (
-            <ol className="space-y-3">
-              {services.map((service, index) => {
-                const checked = done.includes(service.id);
-                return (
-                  <li
-                    key={service.id}
-                    className={`rounded-2xl border p-4 transition-colors duration-200 ${checked ? "border-teal-200 bg-teal-50/60" : "border-slate-200 bg-slate-50"}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={checked}
-                        aria-label={`Đánh dấu đã xong: ${service.service_name}`}
-                        disabled={locked}
-                        onClick={() => toggle(service.id)}
-                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-default"
-                      >
-                        <span
-                          className={`flex size-6 items-center justify-center rounded-md border-2 transition-colors duration-200 ${checked ? "border-teal-700 bg-teal-700 text-white" : "border-slate-400 bg-white"}`}
-                        >
-                          {checked && <Check className="size-4" />}
-                        </span>
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-950">
-                          {index + 1}. {service.service_name}
-                        </p>
-                        <p className="text-xs text-slate-700">
-                          {service.duration_minutes} phút ·{" "}
-                          {checked ? "Đã hoàn thành" : "Chưa thực hiện"}
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
           )}
 
-          {/* Ghi chú khám nằm dưới danh sách dịch vụ, trước nút hoàn thành (đặc tả mục 6) */}
-          <div className="mt-6 grid gap-4">
+          <ol className="space-y-3">
+            {detail.services.map((service) => {
+              const checked = doneIds.includes(service.id);
+
+              return (
+                <li
+                  key={service.id}
+                  className={`rounded-2xl border p-4 transition-colors duration-200 ${checked ? "border-teal-200 bg-teal-50/60" : "border-slate-200 bg-slate-50"}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      aria-label={`Đánh dấu hoàn thành: ${service.service_name}`}
+                      disabled={!editable}
+                      onClick={() => toggleService(service.id)}
+                      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-default"
+                    >
+                      <span
+                        className={`flex size-6 items-center justify-center rounded-md border-2 transition-colors duration-200 ${checked ? "border-teal-700 bg-teal-700 text-white" : "border-slate-400 bg-white"}`}
+                      >
+                        {checked && <Check className="size-4" />}
+                      </span>
+                    </button>
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-950">{service.service_name}</p>
+                        <p className="text-xs text-slate-700">
+                          {checked ? "Đã hoàn thành" : "Chưa thực hiện"} ·{" "}
+                          {formatVND(service.price)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1 text-sm font-semibold text-slate-800">
+                        {service.duration_minutes} phút
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-[1fr_180px]">
             <div>
-              <label htmlFor="exam-notes" className="mb-2 block text-sm font-medium text-slate-800">
-                Ghi chú khám chữa bệnh
+              <label
+                htmlFor="health-status"
+                className="mb-2 block text-sm font-medium text-slate-800"
+              >
+                Tình trạng sức khỏe
               </label>
-              <Textarea
-                id="exam-notes"
-                disabled={locked}
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder="Triệu chứng, chẩn đoán, thuốc kê, lịch tái khám…"
-                className="min-h-28 border-slate-300 bg-white text-slate-900"
+              <Input
+                id="health-status"
+                value={healthStatus}
+                disabled={!editable}
+                onChange={(event) => setHealthStatus(event.target.value)}
+                placeholder="Ví dụ: Ổn định, sốt nhẹ..."
+                className="border-slate-300 bg-white text-slate-900"
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="exam-health"
-                  className="mb-2 block text-sm font-medium text-slate-800"
-                >
-                  Tình trạng sức khoẻ
-                </label>
-                <Input
-                  id="exam-health"
-                  disabled={locked}
-                  value={form.healthStatus}
-                  onChange={(e) => setForm({ ...form, healthStatus: e.target.value })}
-                  className="h-11 border-slate-300 bg-white text-slate-900"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="exam-weight"
-                  className="mb-2 block text-sm font-medium text-slate-800"
-                >
-                  Cân nặng lần khám (kg)
-                </label>
-                <Input
-                  id="exam-weight"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.1"
-                  min={0}
-                  disabled={locked}
-                  value={form.weightKg}
-                  onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
-                  className="h-11 border-slate-300 bg-white text-slate-900"
-                />
-              </div>
+            <div>
+              <label htmlFor="weight-kg" className="mb-2 block text-sm font-medium text-slate-800">
+                Cân nặng (kg)
+              </label>
+              <Input
+                id="weight-kg"
+                type="number"
+                min="0"
+                step="0.1"
+                value={weightKg}
+                disabled={!editable}
+                onChange={(event) => setWeightKg(event.target.value)}
+                className="border-slate-300 bg-white text-slate-900"
+              />
             </div>
+          </div>
+
+          <div className="mt-4">
+            <label htmlFor="visit-notes" className="mb-2 block text-sm font-medium text-slate-800">
+              Ghi chú khám chữa bệnh <span className="text-red-700">*</span>
+            </label>
+            <Textarea
+              id="visit-notes"
+              value={notes}
+              disabled={!editable}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Ghi chẩn đoán, cách điều trị và dặn dò cho chủ..."
+              className="min-h-[120px] border-slate-300 bg-white text-slate-900"
+            />
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-700">
-              {locked
-                ? appointment.status === "COMPLETED"
-                  ? "Lịch hẹn đã hoàn thành."
-                  : "Lịch hẹn đã huỷ."
+              {isDone
+                ? "Lịch hẹn đã hoàn thành."
                 : allChecked
-                  ? "Đã tích đủ các dịch vụ."
-                  : `Còn ${remaining} dịch vụ chưa tích.`}
+                  ? "Đã hoàn thành tất cả dịch vụ."
+                  : `Còn ${remainingStages} dịch vụ chưa đánh dấu.`}
             </p>
-            {!locked && (
+            {editable && (
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!!saving}
-                  onClick={() => void save(false)}
+                  disabled={!hasNotes || saveMutation.isPending}
+                  onClick={() => saveMutation.mutate(false)}
                   className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
                 >
-                  {saving === "save" ? "Đang lưu..." : "Lưu hồ sơ"}
+                  Lưu nháp
                 </Button>
                 <Button
                   type="button"
-                  disabled={!allChecked || !!saving}
-                  onClick={() => void save(true)}
+                  disabled={!hasNotes || !allChecked || saveMutation.isPending}
+                  onClick={() => saveMutation.mutate(true)}
                   className="min-h-11 min-w-[180px] bg-teal-800 text-white hover:bg-teal-900 disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-100"
                 >
-                  {saving === "complete" ? "Đang lưu..." : "Hoàn thành"}
+                  {saveMutation.isPending ? "Đang lưu..." : "Hoàn thành"}
                 </Button>
               </div>
+            )}
+            {isDone && (
+              <Button
+                type="button"
+                disabled
+                className="min-h-11 min-w-[180px] bg-slate-300 text-slate-600 opacity-100"
+              >
+                Đã hoàn thành
+              </Button>
             )}
           </div>
         </CardContent>
@@ -374,23 +443,19 @@ function AppointmentDetailPage() {
           <CardTitle className="text-xl text-slate-950">Hồ sơ khám trước đây</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-slate-800">
-          {history.length > 0 ? (
-            history.map((record) => (
+          {detail.history.length > 0 ? (
+            detail.history.map((record) => (
               <div
                 key={record.id}
                 className="relative rounded-2xl border border-slate-200 bg-slate-50 p-4 pr-20"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-slate-950">
-                    {record.start_at
-                      ? formatApiDateTime(record.start_at)
-                      : formatApiDateTime(record.created_at)}
+                    {formatDateTimeVi(record.start_at)}
                   </p>
-                  {record.doctor_name && (
-                    <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
-                      BS. {record.doctor_name}
-                    </Badge>
-                  )}
+                  <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
+                    Hoàn tất
+                  </Badge>
                   <button
                     type="button"
                     aria-label="Xem hồ sơ khám chi tiết"
@@ -405,8 +470,8 @@ function AppointmentDetailPage() {
                   <span className="font-medium">Tình trạng:</span>{" "}
                   {record.health_status || "Chưa ghi"}
                 </p>
-                <p className="mt-1 line-clamp-2">
-                  <span className="font-medium">Ghi chú khám:</span> {record.notes || "Chưa ghi"}
+                <p className="mt-1 whitespace-pre-line">
+                  <span className="font-medium">Ghi chú bác sĩ:</span> {record.notes || "Chưa ghi"}
                 </p>
               </div>
             ))
@@ -428,23 +493,23 @@ function AppointmentDetailPage() {
               <DialogHeader>
                 <DialogTitle>Hồ sơ khám bệnh chi tiết</DialogTitle>
                 <DialogDescription className="text-slate-700">
-                  {formatApiDateTime(selectedRecord.start_at ?? selectedRecord.created_at)}
+                  {formatDateTimeVi(selectedRecord.start_at)}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="grid gap-4 py-2 sm:grid-cols-2">
-                <RecordField label="Tên thú cưng" value={appointment.pet_name} />
-                <RecordField label="Bác sĩ" value={selectedRecord.doctor_name ?? "Chưa ghi"} />
-                <RecordField
-                  label="Tình trạng sức khoẻ"
-                  value={selectedRecord.health_status || "Chưa ghi"}
-                />
+                <RecordField label="Tên thú cưng" value={selectedRecord.pet_name} />
                 <RecordField
                   label="Cân nặng"
                   value={selectedRecord.weight_kg ? `${selectedRecord.weight_kg} kg` : "Chưa ghi"}
                 />
                 <RecordField
-                  label="Ghi chú khám"
+                  label="Tình trạng sức khỏe"
+                  value={selectedRecord.health_status || "Chưa ghi"}
+                  fullWidth
+                />
+                <RecordField
+                  label="Ghi chú bác sĩ"
                   value={selectedRecord.notes || "Chưa ghi"}
                   fullWidth
                 />

@@ -2,7 +2,10 @@ import { query, queryOne } from '../config/db.js';
 
 const SELECT = `SELECT a.id, a.user_id, a.pet_id, a.doctor_id, a.start_at, a.end_at, a.total_duration, a.total_amount,
   a.status, a.payment_method, a.payment_status, a.cancel_reason, a.note, a.created_at,
-  p.name AS pet_name, p.species AS pet_species, d.full_name AS doctor_name,
+  p.name AS pet_name, p.species AS pet_species, p.gender AS pet_gender, p.breed AS pet_breed,
+  DATE_FORMAT(p.birth_date, '%Y-%m-%d') AS pet_birth_date, p.weight_kg AS pet_weight_kg,
+  p.identifying_marks AS pet_identifying_marks, p.is_neutered AS pet_is_neutered,
+  p.avatar_url AS pet_avatar_url, p.note AS pet_note, d.full_name AS doctor_name,
   c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
   (SELECT COUNT(*) FROM service_reviews r WHERE r.appointment_id = a.id) AS review_count
   FROM appointments a

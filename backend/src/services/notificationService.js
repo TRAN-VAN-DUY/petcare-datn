@@ -32,6 +32,17 @@ export const NotificationService = {
       appointmentId: a.id,
     })),
 
+  // Khách vừa đặt lịch với bác sĩ: báo cho bác sĩ để xem trong chuông thông báo.
+  appointmentBookedForDoctor: safe((a) =>
+    notify({
+      userId: a.doctor_id,
+      type: APPOINTMENT_BOOKED,
+      title: `Có lịch hẹn mới: ${hhmm(a.start_at)}`,
+      body: `Bé ${a.pet_name} · Chủ: ${a.customer_name}`,
+      link: `/bac-si/${a.id}`,
+      appointmentId: a.id,
+    })),
+
   // Lịch hẹn đã được thanh toán (chuyển khoản hoặc y tá xác nhận tại quầy).
   paymentSucceeded: safe((a) =>
     notify({

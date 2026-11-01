@@ -1624,3 +1624,259 @@ html.admin-theme.dark,
     animation: none;
   }
 }
+
+/* ---- Từ nhánh van: chuyển động trang bác sĩ và nút quay lại (rule [data-reveal] riêng đã bỏ,
+   hiệu ứng cuộn dùng chung useScrollReveal của toàn site) ---- */
+/* Nút quay lại ở trang chi tiết lịch hẹn: viền nhấp nháy để dễ nhận biết. Tắt khi bật giảm chuyển động. */
+@keyframes back-glow {
+  0%, 100% {
+    border-color: rgb(94 234 212);
+    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.35);
+  }
+  50% {
+    border-color: rgb(13 148 136);
+    box-shadow: 0 0 0 6px rgba(45, 212, 191, 0);
+  }
+}
+
+.back-glow {
+  animation: back-glow 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-glow {
+    animation: none;
+  }
+}
+
+/* Chuyển động của trang bác sĩ. Tắt hết khi người dùng bật giảm chuyển động (xem cuối khối). */
+@keyframes dr-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dr-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes dr-wiggle {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0deg);
+  }
+  84% {
+    transform: rotate(14deg);
+  }
+  88% {
+    transform: rotate(-12deg);
+  }
+  92% {
+    transform: rotate(8deg);
+  }
+  96% {
+    transform: rotate(-4deg);
+  }
+}
+
+.dr-enter {
+  animation: dr-fade-up 300ms cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+
+.dr-lift {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0, 0.2, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+.dr-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+}
+
+.dr-zoom {
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+figure:hover > .dr-zoom {
+  transform: scale(1.05);
+}
+
+.dr-pop {
+  animation: dr-pop 300ms cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+
+.dr-bell {
+  transform-origin: 50% 10%;
+  animation: dr-wiggle 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-enter,
+  .dr-pop,
+  .dr-bell,
+  .dr-lift,
+  .dr-zoom {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+
+  figure:hover > .dr-zoom {
+    transform: none;
+  }
+}
+
+/* Thẻ "Hôm nay" dưới menu bác sĩ: icon bay nhẹ, chấm trạng thái nhấp nháy, dải sáng trượt qua. */
+@keyframes dr-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(6deg);
+  }
+}
+
+@keyframes dr-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes dr-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.dr-float {
+  animation: dr-float 4s ease-in-out infinite;
+}
+
+.dr-ping {
+  animation: dr-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.dr-shimmer {
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  animation: dr-shimmer 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-float,
+  .dr-ping,
+  .dr-shimmer {
+    animation: none;
+  }
+}
+
+/* Chú chó corgi dưới thẻ "Hôm nay": đi qua đi lại và nhảy nhẹ. Tắt khi bật giảm chuyển động. */
+@keyframes dr-walk {
+  0% {
+    transform: translateX(0) scaleX(1);
+  }
+  45% {
+    transform: translateX(150px) scaleX(1);
+  }
+  50% {
+    transform: translateX(150px) scaleX(-1);
+  }
+  95% {
+    transform: translateX(0) scaleX(-1);
+  }
+  100% {
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes dr-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-12px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-6px);
+  }
+}
+
+.dr-walker {
+  animation: dr-walk 9s ease-in-out infinite;
+}
+
+.dr-hop {
+  animation: dr-hop 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-walker,
+  .dr-hop {
+    animation: none;
+  }
+}
+
+/* Chú mèo nền đi qua đi lại trong đúng chiều rộng thẻ menu (lớp nền được canh theo thẻ menu). Tắt khi bật giảm chuyển động. */
+@keyframes dr-roam {
+  0% {
+    left: 0;
+    transform: scaleX(1);
+  }
+  45% {
+    left: calc(100% - 96px);
+    transform: scaleX(1);
+  }
+  50% {
+    left: calc(100% - 96px);
+    transform: scaleX(-1);
+  }
+  95% {
+    left: 0;
+    transform: scaleX(-1);
+  }
+  100% {
+    left: 0;
+    transform: scaleX(1);
+  }
+}
+
+.dr-roam {
+  animation: dr-roam 26s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-roam {
+    animation: none;
+    left: calc(50% - 48px);
+  }
+}
