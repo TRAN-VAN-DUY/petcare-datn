@@ -33,7 +33,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popover";
 import { Calendar } from "@/FE/components/ui/calendar";
 import { vi } from "react-day-picker/locale";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { ApiError, api, errorMessage } from "@/FE/lib/api";
 import type {
   AppointmentDetail,
@@ -149,6 +149,9 @@ function BookingPage() {
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Bước kiểm tra lại trước khi tạo lịch; hỏi lại khi đóng mã QR
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [qr, setQr] = useState<{ appointment: AppointmentDetail; data: PaymentQr } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -177,7 +180,7 @@ function BookingPage() {
     void navigate({ to: "/dang-nhap", search: { returnTo } });
   }, [noService, loading, navigate, user, returnTo]);
 
-  const isCustomer = user?.role === "CUSTOMER";
+  const isCustomer = canUseCustomerPages(user);
 
   const chosenIds = useMemo(
     () =>
@@ -355,9 +358,8 @@ function BookingPage() {
         const data = await api.post<PaymentQr>(`/me/appointments/${appointment.id}/payment-qr`);
         setQr({ appointment, data });
       } catch (error) {
-        toast.error(`Đã giữ lịch hẹn nhưng chưa tạo được mã QR: ${errorMessage(error)}`);
-        setDone({ appointment, paid: false });
-        window.scrollTo({ top: 0 });
+        toast.error(`Chưa tạo được mã QR nên lịch hẹn chưa được đặt: ${errorMessage(error)}`);
+        void api.post(`/me/appointments/${appointment.id}/cancel`).catch(() => undefined);
       }
       setSubmitting(false);
       return;
@@ -369,14 +371,30 @@ function BookingPage() {
     window.scrollTo({ top: 0 });
   };
 
-  // Đóng mã QR mà chưa thanh toán: lịch hẹn vẫn giữ, trạng thái "Chưa thanh toán"
-  const payLater = () => {
+  // Đóng mã QR khi chưa trả tiền: hủy lịch giữ chỗ, quay về form (thông tin vẫn giữ nguyên)
+  // để bạn sửa lại hoặc chọn trả tại quầy
+  const cancelHeld = async () => {
     if (!qr) return;
-    setDone({ appointment: qr.appointment, paid: false });
-    setQr(null);
-    window.scrollTo({ top: 0 });
+    setCancelling(true);
+    try {
+      await api.post(`/me/appointments/${qr.appointment.id}/cancel`);
+      toast.info(
+        "Chưa thanh toán nên lịch hẹn chưa được đặt. Bạn có thể sửa lại hoặc chọn trả tại quầy.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError && error.status === 404
+          ? `Hệ thống chưa tự hủy được lịch giữ chỗ #${qr.appointment.id}. Bạn gọi phòng khám để hủy giúp nhé.`
+          : errorMessage(error),
+      );
+    } finally {
+      setCancelling(false);
+      setQr(null);
+      void queryClient.invalidateQueries({ queryKey: ["booking-slots"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-doctors"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
+    }
   };
-
   if (done) {
     return <BookingDone done={done} email={profile?.email ?? user.email} />;
   }
@@ -843,7 +861,7 @@ function BookingPage() {
             size="lg"
             className="mt-5 h-12 w-full gap-2 rounded-xl"
             disabled={!ready || submitting}
-            onClick={() => void submit()}
+            onClick={() => setReviewOpen(true)}
           >
             {payment === "ONLINE" ? (
               <CreditCard className="size-4" />
@@ -864,15 +882,75 @@ function BookingPage() {
         </aside>
       </div>
 
-      {/* Mã QR chuyển khoản: tiền vào là hệ thống tự đánh dấu đã thanh toán */}
-      <Dialog open={!!qr} onOpenChange={(open) => !open && payLater()}>
+      {/* Kiểm tra lại trước khi tạo lịch: đóng ở bước này không lưu gì */}
+      <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <DialogContent className="max-h-[calc(100dvh-32px)] max-w-md overflow-y-auto rounded-3xl">
+          <DialogTitle className="font-display text-xl font-bold">
+            Kiểm tra lại lịch hẹn
+          </DialogTitle>
+          <DialogDescription>
+            {payment === "ONLINE"
+              ? "Bạn xem lại thông tin bên dưới. Lịch hẹn được đặt khi bạn quét mã và thanh toán xong."
+              : "Bạn xem lại thông tin bên dưới. Bấm đặt lịch thì chúng tôi mới giữ chỗ và gửi email xác nhận."}
+          </DialogDescription>
+          <ul className="space-y-1 rounded-2xl bg-surface-2 p-4 text-sm">
+            {chosen.map((s) => (
+              <li key={s.id} className="flex justify-between gap-3">
+                <span className="font-medium">{s.name}</span>
+                <span className="shrink-0 text-muted-foreground">{formatVND(s.price)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-2 text-sm">
+            <SummaryRow label="Bé cưng" value={pet?.name} />
+            <SummaryRow label="Ngày" value={date ? longDate(date) : undefined} />
+            <SummaryRow label="Giờ" value={slot ? `${slot} – ${slotEnd}` : undefined} />
+            <SummaryRow label="Bác sĩ" value={doctor?.full_name} />
+            <SummaryRow
+              label="Thanh toán"
+              value={payment === "ONLINE" ? "Online (QR)" : "Tại quầy"}
+            />
+            {note.trim() && <SummaryRow label="Ghi chú" value={note.trim()} />}
+          </dl>
+          <div className="flex items-end justify-between border-t border-border pt-4">
+            <p className="text-sm text-muted-foreground">Tổng · {formatDuration(totalMinutes)}</p>
+            <p className="font-display text-2xl font-extrabold tracking-[-0.02em] text-primary">
+              {formatVND(totalPrice)}
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              variant="outline"
+              className="h-11 rounded-xl"
+              onClick={() => setReviewOpen(false)}
+            >
+              Quay lại sửa
+            </Button>
+            <Button
+              className="h-11 gap-2 rounded-xl"
+              disabled={submitting}
+              onClick={() => {
+                setReviewOpen(false);
+                void submit();
+              }}
+            >
+              <CalendarCheck className="size-4" />
+              {payment === "ONLINE" ? "Lấy mã QR thanh toán" : "Đặt lịch"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Mã QR chuyển khoản: tiền vào là hệ thống tự đánh dấu đã thanh toán.
+          Chọn thanh toán online thì phải trả xong mới tính là đặt lịch; đóng mã (dấu X) là hủy lịch giữ chỗ */}
+      <Dialog open={!!qr} onOpenChange={(open) => !open && !cancelling && void cancelHeld()}>
         <DialogContent className="max-h-[calc(100dvh-32px)] max-w-sm overflow-y-auto rounded-3xl">
           <DialogTitle className="font-display text-xl font-bold">
             Quét mã để thanh toán
           </DialogTitle>
           <DialogDescription>
-            Lịch hẹn đã được giữ chỗ. Bạn mở ứng dụng ngân hàng và quét mã, chúng tôi tự xác nhận
-            khi tiền vào.
+            Bạn mở ứng dụng ngân hàng và quét mã, chúng tôi tự xác nhận khi tiền vào. Lịch hẹn chỉ
+            được đặt khi thanh toán xong. Muốn đổi sang trả tại quầy thì bấm dấu X và chọn lại.
           </DialogDescription>
           {qr && (
             <>
@@ -904,7 +982,7 @@ function BookingPage() {
                   className="size-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
                   aria-hidden="true"
                 />
-                Đang chờ ngân hàng báo tiền vào…
+                {cancelling ? "Đang hủy lịch giữ chỗ…" : "Đang chờ ngân hàng báo tiền vào…"}
               </p>
               {qr.data.checkoutUrl && (
                 <Button asChild variant="outline" className="h-11 w-full rounded-xl">
@@ -915,9 +993,6 @@ function BookingPage() {
               )}
             </>
           )}
-          <Button variant="ghost" className="h-11 w-full rounded-xl" onClick={payLater}>
-            Thanh toán sau
-          </Button>
         </DialogContent>
       </Dialog>
     </div>
@@ -1015,7 +1090,7 @@ function BookingDone({ done, email }: { done: Done; email: string }) {
         <p className="mt-4 flex items-start justify-center gap-2 text-sm text-muted-foreground">
           <Mail className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {online && !done.paid
-            ? `Chúng tôi đã gửi email xác nhận lịch hẹn tới ${email}. Bạn thanh toán online trong mục Hồ sơ khám bệnh trước giờ hẹn nhé.`
+            ? `Chúng tôi đã gửi email xác nhận lịch hẹn tới ${email}. Bạn thanh toán online trong mục Lịch hẹn của tôi trước giờ hẹn nhé.`
             : `Chúng tôi đã gửi email xác nhận tới ${email}.`}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
@@ -1024,7 +1099,7 @@ function BookingDone({ done, email }: { done: Done; email: string }) {
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild className="h-11 rounded-xl px-6">
-            <Link to="/ho-so-kham">Xem lịch hẹn</Link>
+            <Link to="/lich-hen">Xem lịch hẹn</Link>
           </Button>
           <Button asChild variant="outline" className="h-11 rounded-xl px-6">
             <Link to="/yeu-thich">Đặt cho bé khác</Link>

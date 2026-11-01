@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { useHome } from "@/FE/lib/public-api";
+import { useServices } from "@/FE/lib/public-api";
 import type { Service } from "@/FE/lib/api-types";
 import { formatVND } from "@/FE/lib/format";
 
@@ -45,9 +45,9 @@ export function DirectorSlider() {
   const trackRef = useRef<HTMLDivElement>(null);
   const posRef = useRef(0);
   const pausedRef = useRef(false);
-  const { data: home, isLoading, isError } = useHome();
-  // Dịch vụ nổi bật do Admin chọn (is_featured) — chỉ lấy dịch vụ có ảnh để thẻ không trống
-  const slides = (home?.featured ?? []).filter((s) => s.image_url);
+  const { data: services, isLoading, isError } = useServices();
+  // Toàn bộ dịch vụ đang cung cấp (GET /services) — chỉ lấy dịch vụ có ảnh để thẻ không trống
+  const slides = (services ?? []).filter((s) => s.image_url);
   const n = slides.length;
 
   useEffect(() => {

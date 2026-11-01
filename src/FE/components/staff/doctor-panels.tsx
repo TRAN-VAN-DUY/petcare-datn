@@ -15,6 +15,7 @@ import type {
 import {
   APPT_STATUS,
   LEAVE_SESSION,
+  LEAVE_SESSION_HOURS,
   LEAVE_STATE,
   PAY_METHOD,
   PAY_STATUS,
@@ -124,11 +125,7 @@ export function MySchedulePanel() {
 
   return (
     <div className="space-y-6">
-      <Panel
-        title="Lịch làm việc của tôi"
-        description="Mặc định Thứ 2 – Thứ 7, 08:00 – 16:00. Buổi nghỉ đã duyệt hiện màu vàng."
-        bodyClassName="space-y-4 p-0 md:p-0"
-      >
+      <Panel title="Lịch làm việc của tôi" bodyClassName="space-y-4 p-0 md:p-0">
         <div className="px-4 pt-4 md:px-6">
           <WeekPicker value={weekStart} onChange={setWeekStart} />
         </div>
@@ -151,10 +148,7 @@ export function MySchedulePanel() {
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Panel
-          title="Đăng ký nghỉ"
-          description="Tối đa 1 buổi mỗi tuần, gửi vào cuối tuần trước tuần nghỉ, không cộng dồn."
-        >
+        <Panel title="Đăng ký nghỉ">
           <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Ngày nghỉ" htmlFor="leave-date">
@@ -174,8 +168,8 @@ export function MySchedulePanel() {
                   onChange={(e) => setForm({ ...form, session: e.target.value as LeaveSession })}
                   className={fieldClass}
                 >
-                  <option value="MORNING">{LEAVE_SESSION["MORNING"]}</option>
-                  <option value="AFTERNOON">{LEAVE_SESSION["AFTERNOON"]}</option>
+                  <option value="MORNING">{LEAVE_SESSION_HOURS["MORNING"]}</option>
+                  <option value="AFTERNOON">{LEAVE_SESSION_HOURS["AFTERNOON"]}</option>
                 </select>
               </Field>
             </div>
@@ -289,11 +283,7 @@ export function MyAppointmentsPanel() {
         ) : query.isError ? (
           <ErrorBlock onRetry={() => void query.refetch()} />
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={CalendarClock}
-            title="Chưa có lịch hẹn nào được giao"
-            description="Khi khách chọn bạn lúc đặt lịch, lịch hẹn sẽ hiện ở đây."
-          />
+          <EmptyState icon={CalendarClock} title="Chưa có lịch hẹn nào được giao" />
         ) : (
           <AppointmentTable rows={rows} onOpen={setOpenId} showCustomer />
         )}
@@ -309,7 +299,12 @@ export function MyAppointmentsPanel() {
   );
 }
 
-/** Khám: tích từng dịch vụ đã xong, ghi chú khám nằm dưới danh sách dịch vụ và trước nút hoàn thành */
+const useDoctorAppointment = (id: number) =>
+  useQuery({
+    queryKey: ["doctor", "appointment", id],
+    queryFn: () => api.get<AppointmentDetail>(`/doctor/appointments/${id}`),
+  });
+
 function ExamDialog({
   id,
   onClose,
@@ -319,11 +314,24 @@ function ExamDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { data: a } = useDoctorAppointment(id);
+  return (
+    <AdminDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={a ? `Khám cho bé ${a.pet_name}` : `Lịch hẹn #${id}`}
+      description={a ? `${formatApiDateTime(a.start_at)} · ${a.total_duration} phút` : undefined}
+      wide
+    >
+      <ExamForm id={id} onChanged={onChanged} />
+    </AdminDialog>
+  );
+}
+
+/** Khám: tích từng dịch vụ đã xong, ghi chú khám nằm dưới danh sách dịch vụ và trước nút hoàn thành */
+export function ExamForm({ id, onChanged }: { id: number; onChanged?: () => void }) {
   const qc = useQueryClient();
-  const detail = useQuery({
-    queryKey: ["doctor", "appointment", id],
-    queryFn: () => api.get<AppointmentDetail>(`/doctor/appointments/${id}`),
-  });
+  const detail = useDoctorAppointment(id);
   const a = detail.data;
   const [form, setForm] = useState({ notes: "", healthStatus: "", weightKg: "" });
   const [done, setDone] = useState<number[]>([]);
@@ -364,7 +372,8 @@ function ExamDialog({
         complete,
       });
       if (updated) qc.setQueryData(["doctor", "appointment", id], { ...a, ...updated });
-      onChanged();
+      void qc.invalidateQueries({ queryKey: ["doctor", "appointments"] });
+      onChanged?.();
       toast.success(
         complete ? "Lịch hẹn đã hoàn thành, khách sẽ nhận email." : "Đã lưu hồ sơ khám",
       );
@@ -376,13 +385,7 @@ function ExamDialog({
   };
 
   return (
-    <AdminDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={a ? `Khám cho bé ${a.pet_name}` : `Lịch hẹn #${id}`}
-      description={a ? `${formatApiDateTime(a.start_at)} · ${a.total_duration} phút` : undefined}
-      wide
-    >
+    <>
       {detail.isLoading ? (
         <LoadingBlock />
       ) : detail.isError || !a ? (
@@ -543,6 +546,6 @@ function ExamDialog({
           )}
         </div>
       )}
-    </AdminDialog>
+    </>
   );
 }

@@ -8,10 +8,20 @@
  *   (cookie bên thứ ba hay bị trình duyệt chặn). Token lưu trong localStorage.
  */
 
-export const API_BASE_URL = (
+const REMOTE_API_URL = (
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ??
   "https://thu-cung-4amj.onrender.com/api"
 ).replace(/\/$/, "");
+
+/**
+ * Khi chạy `npm run dev`, gọi qua proxy `/api` của Vite (vite.config.ts) để không bị
+ * CORS chặn dù backend chưa cho phép localhost. Bản build gọi thẳng VITE_API_BASE_URL.
+ * Đặt VITE_API_DEV_PROXY=false để dev gọi thẳng backend.
+ */
+export const API_BASE_URL =
+  import.meta.env.DEV && import.meta.env["VITE_API_DEV_PROXY"] !== "false"
+    ? "/api"
+    : REMOTE_API_URL;
 
 const TOKEN_KEY = "petcare-api-token";
 const GUEST_KEY = "petcare-chat-guest";

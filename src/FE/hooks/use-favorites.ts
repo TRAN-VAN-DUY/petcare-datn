@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/FE/lib/api";
 import type { Service } from "@/FE/lib/api-types";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 
 // Mảng rỗng dùng chung: nếu mỗi lần render tạo [] mới, các effect phụ thuộc danh sách sẽ chạy lại liên tục
 const NO_SERVICES: Service[] = [];
@@ -17,7 +17,7 @@ export function useFavorites() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const isCustomer = user?.role === "CUSTOMER";
+  const isCustomer = canUseCustomerPages(user);
   const queryKey = ["favorites", user?.id];
 
   const query = useQuery({

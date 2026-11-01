@@ -6,7 +6,6 @@ import { CountUp } from "@/FE/components/motion-extra";
 import { HeroGather } from "@/FE/components/hero-gather";
 import { DirectorSlider } from "@/FE/components/director-slider";
 import { ReviewMarquee } from "@/FE/components/review-marquee";
-import { DoctorMarquee } from "@/FE/components/doctor-marquee";
 import { useCategories, useHome, useServices } from "@/FE/lib/public-api";
 import { formatApiDate } from "@/FE/lib/format";
 import careDoctor from "@/FE/assets/doctor-lan-chi.jpg";
@@ -330,9 +329,6 @@ function Home() {
       <div className="home-experience-zone">
         <DirectorSlider />
       </div>
-
-      {/* Tấm nền riêng, bo tròn, khác màu vùng slider phía trên để tách hẳn hai phần */}
-      <DoctorMarquee doctors={home?.doctors ?? []} />
 
       <div
         data-reveal

@@ -13,7 +13,6 @@ import {
   LEAVE_SESSION,
   formatApiDate,
   formatApiTime,
-  formatDate,
   formatVND,
   todayVN,
 } from "@/FE/lib/format";
@@ -67,12 +66,8 @@ function AdminDashboard() {
   const leaves = leavesQuery.data ?? [];
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow={formatDate(new Date())}
-        title="Bảng điều khiển"
-        description="Tình hình phòng khám hôm nay và những việc đang chờ bạn xử lý."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Bảng điều khiển" />
 
       {allQuery.isLoading ? (
         <LoadingBlock />
@@ -124,11 +119,7 @@ function AdminDashboard() {
           ) : todayQuery.isError ? (
             <ErrorBlock onRetry={() => void todayQuery.refetch()} />
           ) : todayList.length === 0 ? (
-            <EmptyState
-              icon={CalendarClock}
-              title="Hôm nay chưa có lịch hẹn"
-              description="Lịch khách đặt cho ngày hôm nay sẽ hiện ở đây."
-            />
+            <EmptyState icon={CalendarClock} title="Hôm nay chưa có lịch hẹn" />
           ) : (
             <ul className="divide-y divide-border">
               {todayList.map((a) => (
@@ -166,11 +157,7 @@ function AdminDashboard() {
           {leavesQuery.isLoading ? (
             <LoadingBlock />
           ) : leaves.length === 0 ? (
-            <EmptyState
-              icon={CalendarOff}
-              title="Không có đơn nào chờ duyệt"
-              description="Bác sĩ đăng ký nghỉ vào cuối tuần trước tuần nghỉ."
-            />
+            <EmptyState icon={CalendarOff} title="Không có đơn nào chờ duyệt" />
           ) : (
             <ul className="divide-y divide-border">
               {leaves.slice(0, 5).map((l) => (

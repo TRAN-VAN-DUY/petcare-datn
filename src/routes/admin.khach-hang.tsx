@@ -13,6 +13,8 @@ import {
   AdminButton,
   AdminDialog,
   DataTable,
+  Pagination,
+  usePaged,
   EmptyState,
   ErrorBlock,
   FilterChips,
@@ -25,7 +27,10 @@ import {
   tdClass,
   thClass,
   trClass,
+  rowProps,
 } from "@/FE/components/admin/admin-ui";
+
+import { AppointmentMiniTable } from "@/FE/components/admin/appointment-dialog";
 
 export const Route = createFileRoute("/admin/khach-hang")({
   component: CustomersPage,
@@ -42,15 +47,12 @@ function CustomersPage() {
     status,
   });
   const list = data ?? [];
+  const paged = usePaged(list);
   const filtered = !!(keyword || status);
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Tài khoản"
-        title="Khách hàng"
-        description="Mỗi tài khoản là một chủ nuôi, định danh bằng Gmail và có thể quản lý nhiều bé cưng. Khoá tài khoản sẽ đăng xuất khách ngay."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Khách hàng" />
 
       <Panel bodyClassName="flex flex-wrap items-center gap-4">
         <SearchBox
@@ -80,13 +82,10 @@ function CustomersPage() {
           <EmptyState
             icon={filtered ? SearchX : Users}
             title={filtered ? "Không tìm thấy khách hàng" : "Chưa có khách hàng nào"}
-            description={
-              filtered ? undefined : "Khách đăng nhập bằng Google lần đầu sẽ tự có tài khoản."
-            }
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={720}>
+            <DataTable minWidth={720} scrollKey={paged.page}>
               <thead>
                 <tr>
                   <th className={thClass}>Khách hàng</th>
@@ -99,8 +98,12 @@ function CustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((c) => (
-                  <tr key={c.id} className={trClass}>
+                {paged.items.map((c) => (
+                  <tr
+                    key={c.id}
+                    {...rowProps(() => setOpenId(c.id))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         <Avatar user={c} />
@@ -126,6 +129,7 @@ function CustomersPage() {
                 ))}
               </tbody>
             </DataTable>
+            <Pagination {...paged} />
           </div>
         )}
       </Panel>
@@ -242,21 +246,7 @@ function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
             {appts.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Khách chưa đặt lịch hẹn nào.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
-                {appts.map((a) => (
-                  <li
-                    key={a.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm"
-                  >
-                    <span className="tabular-nums">
-                      #{a.id} · {formatApiDateTime(a.start_at)} · bé {a.pet_name}
-                    </span>
-                    <StatusPill tone={APPOINTMENT_TONE[a.status] ?? "neutral"}>
-                      {APPT_STATUS[a.status] ?? a.status}
-                    </StatusPill>
-                  </li>
-                ))}
-              </ul>
+              <AppointmentMiniTable appts={appts} />
             )}
           </div>
 

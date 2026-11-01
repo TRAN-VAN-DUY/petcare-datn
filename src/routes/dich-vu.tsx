@@ -311,40 +311,42 @@ function ServicesPage() {
         Dịch vụ & bảng giá
       </h1>
 
-      {/* Thanh tìm kiếm trải hết chiều ngang trang */}
-      <form role="search" onSubmit={(e) => e.preventDefault()} className="relative mt-8">
-        <Search
-          className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          aria-label="Tìm dịch vụ"
-          placeholder="Tìm theo tên dịch vụ, ví dụ: tiêm phòng, siêu âm, tắm…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-14 rounded-2xl border-border/70 bg-card pl-14 pr-14 text-base shadow-[0_16px_40px_-32px_rgb(0_0_0/0.45)] [&::-webkit-search-cancel-button]:hidden"
-        />
-        {search && (
-          <button
-            type="button"
-            aria-label="Xóa từ khóa"
-            onClick={() => setSearch("")}
-            className={`absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground ${focusRing}`}
-          >
-            <X className="size-5" />
-          </button>
-        )}
-      </form>
+      {/* Thanh tìm kiếm trải hết chiều ngang, dính ngay dưới thanh menu (cao 64px khi đã cuộn) */}
+      <div className="sticky top-16 z-30 -mx-4 mt-6 bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <form role="search" onSubmit={(e) => e.preventDefault()} className="relative">
+          <Search
+            className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Tìm dịch vụ"
+            placeholder="Tìm theo tên dịch vụ, ví dụ: tiêm phòng, siêu âm, tắm…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-14 rounded-2xl border-border/70 bg-card pl-14 pr-14 text-base shadow-[0_16px_40px_-32px_rgb(0_0_0/0.45)] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa"
+              onClick={() => setSearch("")}
+              className={`absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground ${focusRing}`}
+            >
+              <X className="size-5" />
+            </button>
+          )}
+        </form>
+      </div>
 
       <div
         ref={resultsRef}
-        className="mt-6 grid scroll-mt-24 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8"
+        className="mt-4 grid scroll-mt-40 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8"
       >
         {/* Bộ lọc: cột trái cố định trên desktop; màn nhỏ dùng ngăn kéo ở cuối trang */}
         <aside
           aria-label="Bộ lọc dịch vụ"
-          className="hidden rounded-2xl border border-border/60 bg-card p-5 shadow-[0_16px_40px_-32px_rgb(0_0_0/0.4)] [scrollbar-width:thin] lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain"
+          className="hidden rounded-2xl border border-border/60 bg-card p-5 shadow-[0_16px_40px_-32px_rgb(0_0_0/0.4)] [scrollbar-width:thin] lg:sticky lg:top-[152px] lg:block lg:max-h-[calc(100dvh-168px)] lg:overflow-y-auto lg:overscroll-contain"
         >
           {filterPanel}
         </aside>

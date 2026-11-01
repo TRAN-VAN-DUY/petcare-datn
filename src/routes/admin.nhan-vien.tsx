@@ -12,6 +12,8 @@ import {
   AdminButton,
   AdminDialog,
   DataTable,
+  Pagination,
+  usePaged,
   EmptyState,
   ErrorBlock,
   Field,
@@ -26,6 +28,7 @@ import {
   tdClass,
   thClass,
   trClass,
+  rowProps,
 } from "@/FE/components/admin/admin-ui";
 import { ImageUpload } from "@/FE/components/admin/image-upload";
 
@@ -45,14 +48,13 @@ function StaffPage() {
 
   const list = data ?? [];
   const rows = list.filter((u) => role === "all" || u.role === role);
+  const paged = usePaged(rows);
   const count = (r: Role) => list.filter((u) => u.role === r).length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Tài khoản"
         title="Bác sĩ và y tá"
-        description="Tạo tài khoản bằng Gmail của nhân viên, họ đăng nhập bằng Google với đúng email đó. Hồ sơ bác sĩ (kinh nghiệm, thành tựu, ảnh) hiển thị cho khách."
         actions={
           <AdminButton icon={UserPlus} onClick={() => setEditing("new")}>
             Thêm nhân viên
@@ -91,11 +93,10 @@ function StaffPage() {
             title={
               keyword || role !== "all" ? "Không tìm thấy nhân viên" : "Chưa có tài khoản nhân viên"
             }
-            description="Thêm bác sĩ hoặc y tá bằng Gmail của họ."
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={820}>
+            <DataTable minWidth={820} scrollKey={paged.page}>
               <thead>
                 <tr>
                   <th className={thClass}>Nhân viên</th>
@@ -108,8 +109,12 @@ function StaffPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((u) => (
-                  <tr key={u.id} className={trClass}>
+                {paged.items.map((u) => (
+                  <tr
+                    key={u.id}
+                    {...rowProps(() => setEditing(u))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         {u.avatar_url ? (
@@ -166,6 +171,7 @@ function StaffPage() {
                 ))}
               </tbody>
             </DataTable>
+            <Pagination {...paged} />
           </div>
         )}
       </Panel>

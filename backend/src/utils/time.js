@@ -39,8 +39,9 @@ export const addDays = (dateStr, n) => {
 
 export const todayStr = () => toDateStr(new Date());
 
-// Ca nghỉ: sáng 08:00–12:00, chiều 12:00–16:00
+// Ca nghỉ theo quy định phòng khám: sáng 08:00–13:00, chiều từ 13:00 tới hết giờ làm
+// (mốc cuối 24:00 để bao trọn giờ làm của mọi ngày; nơi dùng luôn giao với giờ làm của bác sĩ)
 export const SESSION_RANGES = {
-  MORNING: [timeToMinutes('08:00'), timeToMinutes('12:00')],
-  AFTERNOON: [timeToMinutes('12:00'), timeToMinutes('16:00')],
+  MORNING: [timeToMinutes('08:00'), timeToMinutes('13:00')],
+  AFTERNOON: [timeToMinutes('13:00'), 24 * 60],
 };

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, Clock, ListChecks, ListPlus, Star } from "lucide-react";
+import { CalendarCheck, Clock, Heart, Star } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
@@ -80,12 +80,19 @@ export function ServiceCard({
           className={`absolute right-1.5 top-1.5 flex size-11 items-center justify-center rounded-full ${focusRing}`}
         >
           <span
-            className={cn(
-              `flex size-8 items-center justify-center rounded-full shadow-sm backdrop-blur transition-[transform,background-color] group-hover:scale-105 ${quick}`,
-              isFav ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground/70",
-            )}
+            className={`flex size-8 items-center justify-center rounded-full bg-background/90 shadow-sm backdrop-blur transition-transform group-hover:scale-105 ${quick}`}
           >
-            {isFav ? <ListChecks className="size-4" /> : <ListPlus className="size-4" />}
+            {/* Đã chọn: tim đỏ tô kín, đập một nhịp lúc vừa bấm (đổi key để chạy lại hiệu ứng) */}
+            <Heart
+              key={String(isFav)}
+              aria-hidden="true"
+              className={cn(
+                "size-4 transition-colors",
+                isFav
+                  ? "fav-heart-beat fill-destructive text-destructive [animation-delay:0ms]"
+                  : "text-foreground/70",
+              )}
+            />
           </span>
         </button>
       </div>

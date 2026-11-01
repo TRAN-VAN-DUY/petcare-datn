@@ -18,6 +18,7 @@ import { SiteHeader } from "@/FE/components/site-header";
 import { AnnouncementBar } from "@/FE/components/announcement-bar";
 import { SiteFooter } from "@/FE/components/site-footer";
 import { ChatWidget } from "@/FE/components/chat-widget";
+import { GutterDoodles } from "@/FE/components/gutter-doodles";
 import { Toaster } from "@/FE/components/ui/sonner";
 import { CursorGlow, ScrollProgress } from "@/FE/components/motion-extra";
 
@@ -113,9 +114,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function AnimatedMain() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Dùng địa chỉ của trang đang được vẽ (match cuối), không dùng location: location đổi ngay lúc bấm link,
+  // khi trang mới chưa tải xong, làm trang cũ bị dựng lại và nháy hiệu ứng một lần trước khi sang trang mới.
+  // (resolvedLocation thì lại đổi chậm hơn lúc trang mới hiện, làm trang mới nháy thêm một lần.)
+  const pathname = useRouterState({
+    select: (s) => s.matches[s.matches.length - 1]?.pathname ?? s.location.pathname,
+  });
+  // overflow-x-clip: quầng sáng trang trí (page-aura) rộng hơn màn hẹp, cắt ở mép màn hình để không cuộn ngang
   return (
-    <main className="flex-1">
+    <main className="flex-1 overflow-x-clip">
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <div key={pathname} className="page-enter">
         <Outlet />
@@ -141,11 +148,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Khu quản trị có khung riêng (sidebar + thanh trên), không dùng header/footer của site khách
-  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  useScrollReveal(!isAdmin);
+  // Các cổng nội bộ (quản trị, bác sĩ, y tá) có khung riêng, không dùng header/footer của site khách
+  const isPortal = ["/admin", "/bac-si", "/y-ta"].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+  useScrollReveal(!isPortal);
 
-  if (isAdmin) {
+  if (isPortal) {
     return (
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
@@ -156,17 +165,16 @@ function RootComponent() {
     );
   }
 
-  // Cổng bác sĩ có thanh điều hướng riêng
-  const isDoctorPortal = pathname.startsWith("/bac-si");
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ScrollProgress />
         <CursorGlow />
         <div className="relative z-10 flex min-h-screen flex-col">
-          {!isDoctorPortal && <AnnouncementBar />}
-          {!isDoctorPortal && <SiteHeader />}
+          {/* Hoạ tiết dễ thương ở hai bên lề trống của trang (chỉ màn rộng) */}
+          <GutterDoodles />
+          <AnnouncementBar />
+          <SiteHeader />
           <AnimatedMain />
           <SiteFooter />
         </div>

@@ -41,12 +41,8 @@ function ContentsPage() {
   const { data, isLoading, isError, refetch } = useHome();
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Nội dung"
-        title="Trang chủ"
-        description="Sửa phần nội dung tĩnh do bạn quản lý. Dịch vụ nổi bật, bác sĩ và bài viết tự cập nhật theo dữ liệu ở các mục khác."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Trang chủ" />
       {isLoading ? (
         <LoadingBlock />
       ) : isError ? (
@@ -90,7 +86,7 @@ function ContentForm({
   };
 
   return (
-    <Panel title={block.title} description={block.description}>
+    <Panel title={block.title}>
       <form onSubmit={(e) => void submit(e)} className="space-y-4">
         <Field label="Tiêu đề" htmlFor={`ct-${block.key}-title`}>
           <input

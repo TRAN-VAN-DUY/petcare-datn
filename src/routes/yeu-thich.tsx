@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, CalendarCheck, Clock, Eye, ListChecks, Tag, Trash2 } from "lucide-react";
+import { CalendarCheck, Clock, Eye, ListChecks, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Checkbox } from "@/FE/components/ui/checkbox";
 import { useAuth } from "@/FE/hooks/useAuth";
 import { useFavorites } from "@/FE/hooks/use-favorites";
+import { EmptyFavorites, EmptyFavoritesBackdrop } from "@/FE/components/empty-favorites";
 import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import type { Service } from "@/FE/lib/api-types";
@@ -114,6 +115,7 @@ function FavoritesPage() {
   const totalMinutes = chosen.reduce((sum, item) => sum + item.duration_minutes, 0);
   const allSelected = items.length > 0 && selected.length === items.length;
   const hasItems = !busy && items.length > 0;
+  const isEmpty = !busy && !favorites.isError && items.length === 0;
 
   const setMany = (ids: number[], on: boolean) =>
     setSelected((current) =>
@@ -122,7 +124,14 @@ function FavoritesPage() {
   const book = () => navigate({ to: "/dat-lich", search: { services: selected.join(",") } });
 
   return (
-    <div className={cn("relative", hasItems ? "pb-44 md:pb-36" : "pb-16")}>
+    <div
+      className={cn(
+        "relative isolate",
+        hasItems ? "pb-44 md:pb-36" : isEmpty ? "overflow-hidden pb-64 sm:pb-80" : "pb-16",
+      )}
+    >
+      {/* Danh sách trống: cảnh đồi, bé chó và bé mèo trải ở nền phía dưới trang */}
+      {isEmpty && <EmptyFavoritesBackdrop />}
       {/* Đầu trang: chữ "đã chọn" tô màu chuyển sắc, gạch chân tự vẽ.
           Quầng màu nhạt (xanh bên trái, hồng bên phải) mờ dần về dưới, không có mép cắt cứng */}
       <section className="relative bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%),radial-gradient(45%_80%_at_100%_0%,color-mix(in_oklab,var(--color-destructive)_10%,transparent),transparent_70%)]">
@@ -197,32 +206,7 @@ function FavoritesPage() {
             </Button>
           </div>
         ) : items.length === 0 ? (
-          <div
-            data-reveal
-            className="mx-auto flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"
-          >
-            <img
-              src="/petcare-images/png/rong-03-yeu-thich-trong.png"
-              alt="Hộp trống, chưa có dịch vụ nào được chọn"
-              width={240}
-              height={180}
-              loading="lazy"
-              className="h-36 w-auto"
-            />
-            <p className="mt-5 font-display text-xl font-bold tracking-[-0.01em]">
-              Bạn chưa chọn dịch vụ nào
-            </p>
-            <p className="mt-2 max-w-[40ch] text-sm leading-[1.65] text-muted-foreground">
-              Bấm nút thêm ở góc thẻ dịch vụ để đưa vào đây, rồi tích các dịch vụ muốn đặt cho bé
-              cưng.
-            </p>
-            <Button asChild className="mt-6 h-11 gap-2 rounded-xl px-6">
-              <Link to="/dich-vu">
-                Xem dịch vụ
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          </div>
+          <EmptyFavorites />
         ) : (
           <>
             {/* Bảng gộp trong một thẻ: dòng tiêu đề cột, tiêu đề nhóm và các dòng dịch vụ */}

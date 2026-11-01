@@ -150,6 +150,18 @@ export const CustomerController = {
     ok(res, await PaymentService.createQr(a, 'ONLINE'));
   },
 
+  // Khách tự hủy lịch: lúc đóng mã QR khi đặt lịch, hoặc trong mục Lịch hẹn của tôi (gửi kèm lý do).
+  // Chỉ lịch chưa khám, chưa thanh toán và chưa tới giờ hẹn.
+  async cancelAppointment(req, res) {
+    const a = await ownAppointment(req.user, req.params.id);
+    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa bắt đầu khám');
+    if (a.payment_status === 'PAID') throw badRequest('Lịch hẹn đã thanh toán, vui lòng liên hệ phòng khám để hủy');
+    if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
+    const reason = String(req.body?.reason ?? '').trim().slice(0, 400);
+    await AppointmentModel.setStatus(a.id, 'CANCELLED', reason ? `Khách hủy: ${reason}` : 'Khách hủy khi đặt lịch');
+    ok(res, null, 'Đã hủy lịch hẹn');
+  },
+
   async paymentStatus(req, res) {
     let a = await ownAppointment(req.user, req.params.id);
     if (a.payment_status === 'UNPAID') {

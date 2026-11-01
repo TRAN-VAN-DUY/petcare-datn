@@ -117,6 +117,16 @@ export const LEAVE_SESSION: Record<string, string> = {
   AFTERNOON: "Buổi chiều",
 };
 
+/** Giờ của từng ca (phút trong ngày) theo quy định: sáng 08:00 – 13:00, chiều từ 13:00 tới hết giờ làm */
+export const SESSION_START: Record<string, number> = { MORNING: 8 * 60, AFTERNOON: 13 * 60 };
+export const SESSION_END: Record<string, number | null> = { MORNING: 13 * 60, AFTERNOON: null };
+
+/** Nhãn ca kèm giờ, ví dụ "Buổi sáng (08:00 – 13:00)" */
+export const LEAVE_SESSION_HOURS: Record<string, string> = {
+  MORNING: "Buổi sáng (08:00 – 13:00)",
+  AFTERNOON: "Buổi chiều (từ 13:00)",
+};
+
 export const LEAVE_STATE: Record<string, string> = {
   PENDING: "Chờ duyệt",
   APPROVED: "Đã duyệt",

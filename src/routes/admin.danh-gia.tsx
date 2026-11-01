@@ -78,12 +78,8 @@ function ReviewsPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Nội dung"
-        title="Đánh giá"
-        description="Khách đánh giá từng dịch vụ sau khi lịch hẹn hoàn thành. Đánh giá bị ẩn không hiện cho khách và không tính vào điểm trung bình."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Đánh giá" />
 
       <Panel bodyClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -148,7 +144,6 @@ function ReviewsPage() {
           <EmptyState
             icon={filtered ? SearchX : MessageSquareText}
             title={filtered ? "Không có đánh giá khớp bộ lọc" : "Chưa có đánh giá nào"}
-            description={filtered ? undefined : "Khách đánh giá sau khi lịch hẹn hoàn thành."}
           />
         ) : (
           <ul className="divide-y divide-border">

@@ -1,16 +1,34 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Clock, UserRoundX } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  HeartPulse,
+  Search,
+  SearchX,
+  Stethoscope,
+  UserRoundX,
+  Users,
+} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popover";
+import {
+  DoctorRoster,
+  Timetable,
+  WeekPicker,
+  type WeekProps,
+} from "@/FE/components/admin/timetable";
+import { UI_PREVIEW } from "@/FE/components/admin/portal-shell";
 import { api, errorMessage } from "@/FE/lib/api";
-import type { DoctorWeekSchedule } from "@/FE/lib/api-types";
-import { LEAVE_SESSION, todayVN } from "@/FE/lib/format";
+import type { Appointment, DoctorWeekSchedule } from "@/FE/lib/api-types";
 import {
   WEEKDAY_LABEL,
   addDaysIso,
   mondayOf,
-  shortDate,
+  useAdminAppointments,
   useAdminRefresh,
+  useStaff,
   useWeekSchedules,
 } from "@/FE/lib/admin-api";
 import { cn } from "@/FE/lib/utils";
@@ -19,168 +37,383 @@ import {
   AdminDialog,
   EmptyState,
   ErrorBlock,
-  IconButton,
+  Segmented,
   LoadingBlock,
   PageHeader,
   Panel,
+  SearchBox,
   fieldClass,
   focusRing,
   quick,
 } from "@/FE/components/admin/admin-ui";
 
 export const Route = createFileRoute("/admin/lich-bac-si")({
-  component: DoctorSchedulePage,
+  component: SchedulePage,
 });
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
-function DoctorSchedulePage() {
+/** Bỏ dấu, chữ thường để tìm không phân biệt dấu: "phuc" khớp "Phúc" */
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+
+/** Thanh lọc một hàng: ô tìm kiếm giãn hết chỗ trống, các ô chọn cùng chiều cao, nút ở cuối */
+function FilterBar({ children }: { children: ReactNode }) {
+  return (
+    <Panel bodyClassName="grid items-center gap-2 md:grid-cols-2 md:[&>*:first-child]:col-span-2 2xl:grid-cols-[minmax(0,1fr)_18rem_auto_auto] 2xl:[&>*:first-child]:col-span-1">
+      {children}
+    </Panel>
+  );
+}
+
+type Tab = "doctor" | "nurse";
+
+function SchedulePage() {
+  const [tab, setTab] = useState<Tab>("doctor");
   const [monday, setMonday] = useState(() => mondayOf());
-  const [editing, setEditing] = useState<DoctorWeekSchedule | null>(null);
-  const { data, isLoading, isError, refetch } = useWeekSchedules(monday);
-  const today = todayVN();
-  const doctors = data?.doctors ?? [];
-  const days = WEEKDAYS.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Vận hành"
-        title="Lịch bác sĩ"
-        description="Giờ làm mặc định Thứ 2 – Thứ 7, 08:00 – 16:00, Chủ nhật nghỉ. Buổi nghỉ đã duyệt được đánh dấu màu vàng và bị loại khi khách đặt lịch."
-      />
-
-      <Panel
-        title={`Tuần ${shortDate(monday)} – ${shortDate(addDaysIso(monday, 6))}/${monday.slice(0, 4)}`}
-        action={
-          <div className="flex items-center gap-2">
-            <IconButton
-              icon={ChevronLeft}
-              label="Tuần trước"
-              onClick={() => setMonday((m) => addDaysIso(m, -7))}
+        title="Lịch làm việc"
+        actions={
+          <>
+            <Segmented
+              label="Loại lịch"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "doctor", label: "Bác sĩ", icon: Stethoscope },
+                { value: "nurse", label: "Y tá", icon: HeartPulse },
+              ]}
             />
-            <AdminButton variant="secondary" onClick={() => setMonday(mondayOf())}>
-              Tuần này
-            </AdminButton>
-            <IconButton
-              icon={ChevronRight}
-              label="Tuần sau"
-              onClick={() => setMonday((m) => addDaysIso(m, 7))}
-            />
-          </div>
+          </>
         }
-        bodyClassName="p-0 md:p-0"
-      >
-        {isLoading ? (
-          <LoadingBlock />
-        ) : isError ? (
-          <ErrorBlock onRetry={() => void refetch()} />
-        ) : doctors.length === 0 ? (
-          <EmptyState
-            icon={UserRoundX}
-            title="Chưa có bác sĩ nào"
-            description="Tạo tài khoản bác sĩ ở mục Bác sĩ và y tá để xếp lịch."
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th className="admin-label sticky left-0 z-10 w-48 border-b border-r border-border bg-card px-4 py-2 text-left text-muted-foreground">
-                    Bác sĩ
-                  </th>
-                  {days.map((d) => (
-                    <th
-                      key={d.wd}
-                      className={cn(
-                        "border-b border-border px-2 py-2 text-left font-semibold",
-                        d.date === today && "bg-accent text-primary",
-                      )}
-                    >
-                      <span className="admin-label block">{WEEKDAY_LABEL[d.wd]}</span>
-                      <span className="tabular-nums">{shortDate(d.date)}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {doctors.map((doc) => (
-                  <tr key={doc.doctorId}>
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-10 border-b border-r border-border bg-card px-4 py-2 text-left align-top font-semibold"
-                    >
-                      {doc.doctorName}
-                      <button
-                        type="button"
-                        onClick={() => setEditing(doc)}
-                        className={cn(
-                          "mt-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-accent",
-                          quick,
-                          focusRing,
-                        )}
-                      >
-                        <Clock className="size-4" aria-hidden />
-                        Sửa giờ làm
-                      </button>
-                    </th>
-                    {days.map((d) => {
-                      const work = doc.schedule.find((s) => s.weekday === d.wd);
-                      const leaves = doc.approvedLeaves.filter(
-                        (l) => l.leave_date.slice(0, 10) === d.date,
-                      );
-                      return (
-                        <td
-                          key={d.wd}
-                          className={cn(
-                            "h-24 border-b border-border p-2 align-top",
-                            !work && "bg-secondary/60",
-                          )}
-                        >
-                          <div className="space-y-2">
-                            {work ? (
-                              <p className="rounded-lg bg-accent px-2 py-1 text-xs font-semibold tabular-nums text-primary">
-                                {work.start_time.slice(0, 5)} – {work.end_time.slice(0, 5)}
-                              </p>
-                            ) : (
-                              <p className="px-2 py-1 text-xs text-muted-foreground">Nghỉ</p>
-                            )}
-                            {leaves.map((l) => (
-                              <p
-                                key={l.session}
-                                className="rounded-lg bg-warning/10 px-2 py-1 text-xs font-semibold text-warning"
-                              >
-                                Nghỉ {(LEAVE_SESSION[l.session] ?? l.session).toLowerCase()}
-                              </p>
-                            ))}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-
-      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-        <span className="inline-flex items-center gap-2">
-          <span className="size-4 rounded bg-accent" aria-hidden /> Giờ làm việc
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-4 rounded bg-warning/10" aria-hidden /> Nghỉ đã duyệt
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-4 rounded bg-secondary" aria-hidden /> Không làm việc
-        </span>
-      </div>
-
-      {editing && <WorkHoursDialog doctor={editing} onClose={() => setEditing(null)} />}
+      />
+      {tab === "doctor" ? (
+        <DoctorTab monday={monday} setMonday={setMonday} />
+      ) : (
+        <NurseTab monday={monday} setMonday={setMonday} />
+      )}
     </div>
   );
 }
+
+/* ======================= Bác sĩ ======================= */
+
+const ALL = 0;
+
+function DoctorTab({ monday, setMonday }: WeekProps) {
+  const { data, isLoading, isError, refetch } = useWeekSchedules(monday);
+  const doctors = data?.doctors ?? [];
+  // ALL = xem bảng phân ca của tất cả bác sĩ (mặc định)
+  const [pickedId, setPickedId] = useState<number>(ALL);
+  const [editing, setEditing] = useState(false);
+  const [keyword, setKeyword] = useState("");
+  const showAll = pickedId === ALL;
+  const doctor = doctors.find((d) => d.doctorId === pickedId) ?? doctors[0];
+
+  const appts = useAdminAppointments({
+    ...(!showAll && doctor ? { doctorId: doctor.doctorId } : {}),
+    from: monday,
+    to: addDaysIso(monday, 6),
+  });
+
+  // Tìm theo tên bác sĩ, tên khách hoặc tên bé: bác sĩ khớp tên thì giữ cả lịch,
+  // không thì chỉ giữ những lịch hẹn khớp khách hoặc bé
+  const kw = fold(keyword.trim());
+  const doctorHit = (name: string) => !kw || fold(name).includes(kw);
+  const apptHit = (a: Appointment) =>
+    doctorHit(a.doctor_name) || fold(`${a.pet_name} ${a.customer_name ?? ""}`).includes(kw);
+  const shownAppts = (appts.data ?? []).filter(apptHit);
+  const shownDoctors = doctors.filter(
+    (d) => doctorHit(d.doctorName) || shownAppts.some((a) => a.doctor_id === d.doctorId),
+  );
+
+  const filterBar = (
+    <FilterBar>
+      <SearchBox
+        value={keyword}
+        onChange={setKeyword}
+        label="Tìm trong lịch làm việc"
+        placeholder="Tìm bác sĩ, khách hàng hoặc bé cưng"
+      />
+      <PersonPicker
+        label="Chọn bác sĩ"
+        people={[
+          { id: ALL, name: "Tất cả bác sĩ" },
+          ...doctors.map((d) => ({ id: d.doctorId, name: d.doctorName })),
+        ]}
+        value={showAll || !doctor ? ALL : doctor.doctorId}
+        onChange={setPickedId}
+      />
+      <WeekPicker monday={monday} setMonday={setMonday} className="sm:w-full" />
+      {!showAll && doctor && (
+        <AdminButton variant="secondary" icon={Clock} onClick={() => setEditing(true)}>
+          Sửa giờ làm
+        </AdminButton>
+      )}
+    </FilterBar>
+  );
+
+  if (isLoading) return <LoadingBlock />;
+  // Xem thử khi chưa đăng nhập: hiện khung lịch trống để xem bố cục
+  if (isError && UI_PREVIEW)
+    return (
+      <>
+        {filterBar}
+        <PreviewGrid monday={monday} setMonday={setMonday} />
+      </>
+    );
+  if (isError) return <ErrorBlock onRetry={() => void refetch()} />;
+  if (!doctor) return <EmptyState icon={UserRoundX} title="Chưa có bác sĩ nào" />;
+
+  return (
+    <>
+      {filterBar}
+      {showAll ? (
+        shownDoctors.length === 0 ? (
+          <Panel>
+            <EmptyState
+              icon={SearchX}
+              title={`Không tìm thấy bác sĩ, khách hay bé nào khớp "${keyword.trim()}"`}
+            />
+          </Panel>
+        ) : (
+          <DoctorRoster
+            monday={monday}
+            setMonday={setMonday}
+            doctors={shownDoctors}
+            appointments={shownAppts}
+            loading={appts.isLoading}
+            onPick={setPickedId}
+          />
+        )
+      ) : (
+        <Timetable
+          monday={monday}
+          setMonday={setMonday}
+          schedule={doctor.schedule}
+          leaves={doctor.approvedLeaves}
+          appointments={shownAppts.filter((a) => a.status !== "CANCELLED")}
+          loading={appts.isLoading}
+        />
+      )}
+      {editing && !showAll && <WorkHoursDialog doctor={doctor} onClose={() => setEditing(false)} />}
+    </>
+  );
+}
+
+/* ======================= Y tá ======================= */
+
+function NurseTab({ monday, setMonday }: WeekProps) {
+  const { data, isLoading, isError, refetch } = useStaff();
+  const nurses = (data ?? []).filter((u) => u.role === "NURSE");
+  const [pickedId, setPickedId] = useState<number | null>(null);
+  const [keyword, setKeyword] = useState("");
+  const kw = fold(keyword.trim());
+  const people = nurses
+    .map((n) => ({ id: n.id, name: n.full_name || n.email }))
+    .filter((p) => !kw || fold(p.name).includes(kw));
+  const nurse = nurses.find((n) => n.id === pickedId) ?? nurses[0];
+
+  const filterBar = (
+    <FilterBar>
+      <SearchBox
+        value={keyword}
+        onChange={setKeyword}
+        label="Tìm y tá"
+        placeholder="Tìm y tá theo tên"
+      />
+      <PersonPicker
+        label="Chọn y tá"
+        people={
+          people.length ? people : nurses.map((n) => ({ id: n.id, name: n.full_name || n.email }))
+        }
+        value={nurse?.id ?? -1}
+        onChange={setPickedId}
+      />
+      <WeekPicker monday={monday} setMonday={setMonday} className="sm:w-full" />
+    </FilterBar>
+  );
+
+  if (isLoading) return <LoadingBlock />;
+  if (isError && UI_PREVIEW)
+    return (
+      <>
+        {filterBar}
+        <PreviewGrid monday={monday} setMonday={setMonday} />
+      </>
+    );
+  if (isError) return <ErrorBlock onRetry={() => void refetch()} />;
+  if (!nurse) return <EmptyState icon={UserRoundX} title="Chưa có y tá nào" />;
+
+  return (
+    <>
+      {filterBar}
+      {/* TODO: backend chưa lưu lịch làm việc của y tá (chỉ có /staff/doctor-schedules).
+          Khi có API thì truyền giờ làm và ca trực vào Timetable. */}
+      <Timetable
+        monday={monday}
+        setMonday={setMonday}
+        appointments={[]}
+        note="Chưa có lịch làm việc của y tá."
+      />
+    </>
+  );
+}
+
+function PreviewGrid(props: WeekProps) {
+  return (
+    <Timetable
+      {...props}
+      schedule={[1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        start_time: "08:00",
+        end_time: "16:00",
+      }))}
+      leaves={[]}
+      appointments={[]}
+    />
+  );
+}
+
+/* ======================= Chọn người ======================= */
+
+function PersonPicker({
+  label,
+  people,
+  value,
+  onChange,
+}: {
+  label: string;
+  people: { id: number; name: string }[];
+  value: number;
+  onChange: (id: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const selected = people.find((p) => p.id === value);
+  const matches = people.filter((p) => fold(p.name).includes(fold(query.trim())));
+  const pick = (id: number) => {
+    onChange(id);
+    setOpen(false);
+  };
+
+  return (
+    // Ô chọn có tìm kiếm: gọn khi có nhiều người
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setQuery("");
+        setCursor(
+          Math.max(
+            0,
+            people.findIndex((p) => p.id === value),
+          ),
+        );
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${label}: ${selected?.name ?? ""}`}
+          className={cn(
+            fieldClass,
+            "flex w-full cursor-pointer items-center gap-2 text-left font-semibold",
+          )}
+        >
+          <Users className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{selected?.name}</span>
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              quick,
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-2">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setCursor(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setCursor((c) => Math.min(c + 1, matches.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setCursor((c) => Math.max(c - 1, 0));
+              } else if (e.key === "Enter" && matches[cursor]) {
+                e.preventDefault();
+                pick(matches[cursor].id);
+              }
+            }}
+            placeholder="Gõ tên để tìm…"
+            aria-label={`Tìm trong danh sách ${label.toLowerCase()}`}
+            aria-controls="person-options"
+            className={cn(fieldClass, "pl-9 text-sm")}
+          />
+        </div>
+        <ul
+          id="person-options"
+          role="listbox"
+          aria-label={label}
+          className="mt-2 max-h-72 space-y-0.5 overflow-y-auto [scrollbar-width:thin]"
+        >
+          {matches.length === 0 ? (
+            <li className="px-3 py-4 text-center text-sm text-muted-foreground">
+              Không tìm thấy ai khớp "{query.trim()}"
+            </li>
+          ) : (
+            matches.map((p, i) => {
+              const active = p.id === value;
+              return (
+                <li key={p.id} role="option" aria-selected={active}>
+                  <button
+                    type="button"
+                    onClick={() => pick(p.id)}
+                    onMouseEnter={() => setCursor(i)}
+                    className={cn(
+                      "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm transition-colors",
+                      quick,
+                      focusRing,
+                      i === cursor ? "bg-secondary" : "",
+                      active ? "font-semibold text-primary" : "text-foreground",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    {active && <Check className="size-4 shrink-0" aria-hidden />}
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/* ======================= Sửa giờ làm ======================= */
 
 type DayForm = { weekday: number; on: boolean; startTime: string; endTime: string };
 
@@ -215,7 +448,7 @@ function WorkHoursDialog({ doctor, onClose }: { doctor: DoctorWeekSchedule; onCl
           .filter((d) => d.on)
           .map(({ weekday, startTime, endTime }) => ({ weekday, startTime, endTime })),
       });
-      toast.success("Đã lưu lịch làm việc");
+      toast.success("Đã lưu giờ làm");
       refresh("schedules");
       onClose();
     } catch (e) {
@@ -229,15 +462,14 @@ function WorkHoursDialog({ doctor, onClose }: { doctor: DoctorWeekSchedule; onCl
     <AdminDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Giờ làm việc · ${doctor.doctorName}`}
-      description="Áp dụng cho mọi tuần. Lịch hẹn đã đặt không bị thay đổi."
+      title={`Giờ làm · ${doctor.doctorName}`}
       footer={
         <>
           <AdminButton variant="secondary" onClick={onClose}>
             Huỷ
           </AdminButton>
           <AdminButton loading={saving} onClick={() => void save()}>
-            Lưu lịch làm việc
+            Lưu
           </AdminButton>
         </>
       }

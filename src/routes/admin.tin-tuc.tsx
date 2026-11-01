@@ -80,11 +80,9 @@ function PostsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Nội dung"
         title="Tin tức"
-        description="Bài viết hiện ở trang Góc chăm sóc và trang chủ. Bài ghim hiện thành thanh thông báo ở đầu mọi trang."
         actions={
           <AdminButton icon={Plus} onClick={() => setEditing("new")}>
             Viết bài mới
@@ -123,7 +121,6 @@ function PostsPage() {
           <EmptyState
             icon={list.length === 0 ? Newspaper : SearchX}
             title={list.length === 0 ? "Chưa có bài viết nào" : "Không có bài viết khớp bộ lọc"}
-            description={list.length === 0 ? "Viết bài đầu tiên cho trang tin tức." : undefined}
             action={
               list.length === 0 && (
                 <AdminButton icon={Plus} onClick={() => setEditing("new")}>

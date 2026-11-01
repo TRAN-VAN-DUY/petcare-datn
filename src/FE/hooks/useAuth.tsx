@@ -108,6 +108,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/**
+ * Được dùng các trang của khách (dịch vụ đã chọn, đặt lịch, thú cưng, hồ sơ khám…).
+ * Admin cũng xem được vì đang ở trang người dùng. Bác sĩ, y tá dùng cổng riêng.
+ * Lưu ý: backend phải cho ADMIN gọi /me/* thì admin mới có dữ liệu (xem backend/src/routes/index.js).
+ */
+export function canUseCustomerPages(user: Pick<AuthUser, "role"> | null | undefined) {
+  return user?.role === "CUSTOMER" || user?.role === "ADMIN";
+}
+
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");

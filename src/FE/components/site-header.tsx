@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
-import { Menu, Moon, PawPrint, Sun, UserRound, X } from "lucide-react";
+import { Menu, PawPrint, UserRound, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import {
   DropdownMenu,
@@ -11,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { scrollToTopIfHome } from "@/FE/lib/scroll-home";
 import { NotificationBell } from "@/FE/components/notification-bell";
 
@@ -19,7 +18,7 @@ const navItems = [
   { to: "/", label: "Trang chủ" },
   { to: "/gioi-thieu", label: "Về chúng tôi" },
   { to: "/dich-vu", label: "Dịch vụ" },
-  { to: "/yeu-thich", label: "Yêu thích" },
+  { to: "/yeu-thich", label: "Dịch vụ đã chọn" },
   { to: "/goc-cham-soc", label: "Góc chăm sóc" },
 ] as const;
 
@@ -27,18 +26,19 @@ const navItems = [
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
 
 export function SiteHeader() {
-  const { user, profile, isStaff, hasRole, signOut } = useAuth();
+  const { user, profile, hasRole, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  // Site chỉ dùng nền sáng: gỡ lựa chọn nền tối còn lưu từ bản trước
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("petcare-theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isDark = savedTheme ? savedTheme === "dark" : prefersDark;
-    document.documentElement.classList.toggle("dark", isDark);
-    setDarkMode(isDark);
+    document.documentElement.classList.remove("dark");
+    try {
+      window.localStorage.removeItem("petcare-theme");
+    } catch {
+      // trình duyệt chặn localStorage thì bỏ qua
+    }
   }, []);
 
   useEffect(() => {
@@ -48,34 +48,7 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const toggleTheme = () => {
-    const nextDarkMode = !darkMode;
-    const applyTheme = () => {
-      document.documentElement.classList.toggle("dark", nextDarkMode);
-      window.localStorage.setItem("petcare-theme", nextDarkMode ? "dark" : "light");
-      // Cập nhật icon ngay trong lần chụp ảnh của view transition
-      flushSync(() => setDarkMode(nextDarkMode));
-    };
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      applyTheme();
-      return;
-    }
-
-    // Hoà mờ cả trang từ ảnh chụp nền cũ sang nền mới: không phần tử nào tự chuyển màu nên header không nháy.
-    if (typeof document.startViewTransition === "function") {
-      document.startViewTransition(applyTheme);
-      return;
-    }
-
-    // Trình duyệt chưa có View Transitions: chuyển dần các token màu như trước.
-    const root = document.documentElement;
-    root.classList.add("theme-smooth");
-    applyTheme();
-    window.setTimeout(() => root.classList.remove("theme-smooth"), 700);
-  };
-
-  // Header dùng nền card (trắng ở nền sáng, sáng hơn nền trang ở nền tối) để tách khỏi nội dung bên dưới;
+  // Header dùng nền card (trắng) để tách khỏi nội dung bên dưới;
   // cuộn xuống thì đậm nền hơn, bóng rõ hơn và thu gọn chiều cao.
   const solid = scrolled || open;
 
@@ -117,16 +90,6 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={darkMode ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
-            title={darkMode ? "Nền sáng" : "Nền tối"}
-            onClick={toggleTheme}
-          >
-            {darkMode ? <Sun className="size-5" /> : <Moon className="size-5" />}
-          </Button>
-
           {/* Chuông thông báo: chỉ hiện khi đã đăng nhập */}
           <NotificationBell />
 
@@ -158,8 +121,8 @@ export function SiteHeader() {
                   {profile?.full_name || profile?.email || "Tài khoản"}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {/* Các trang /me/* của API chỉ dành cho tài khoản khách */}
-                {!isStaff && (
+                {/* Trang của khách: khách và admin đều xem được; bác sĩ, y tá dùng cổng riêng */}
+                {canUseCustomerPages(user) && (
                   <>
                     <DropdownMenuItem asChild>
                       <Link to="/tai-khoan">Thông tin cá nhân</Link>
@@ -168,7 +131,7 @@ export function SiteHeader() {
                       <Link to="/thu-cung">Thú cưng của tôi</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link to="/ho-so-kham">Hồ sơ khám bệnh</Link>
+                      <Link to="/lich-hen">Lịch hẹn của tôi</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link to="/tai-khoan" hash="cai-dat">
@@ -177,9 +140,14 @@ export function SiteHeader() {
                     </DropdownMenuItem>
                   </>
                 )}
-                {isStaff && !hasRole("admin") && (
+                {hasRole("doctor") && (
                   <DropdownMenuItem asChild>
-                    <Link to="/quan-tri">Khu vực nhân viên</Link>
+                    <Link to="/bac-si">Cổng bác sĩ</Link>
+                  </DropdownMenuItem>
+                )}
+                {hasRole("nurse") && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/y-ta">Cổng y tá</Link>
                   </DropdownMenuItem>
                 )}
                 {hasRole("admin") && (

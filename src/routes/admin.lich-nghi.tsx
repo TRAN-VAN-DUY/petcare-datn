@@ -59,12 +59,8 @@ function LeavesPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Vận hành"
-        title="Duyệt lịch nghỉ"
-        description="Bác sĩ đăng ký nghỉ tối đa 1 buổi mỗi tuần, gửi vào cuối tuần trước, không cộng dồn. Chỉ buổi nghỉ đã duyệt mới bị loại khi khách đặt lịch."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Duyệt lịch nghỉ" />
 
       <FilterChips
         label="Lọc đơn nghỉ"
@@ -87,7 +83,6 @@ function LeavesPage() {
           <EmptyState
             icon={CalendarOff}
             title={status === "PENDING" ? "Không có đơn nào chờ duyệt" : "Chưa có đơn nghỉ nào"}
-            description="Đơn nghỉ bác sĩ gửi lên sẽ hiện ở đây."
           />
         ) : (
           <ul className="divide-y divide-border">

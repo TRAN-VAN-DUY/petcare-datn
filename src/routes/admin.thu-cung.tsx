@@ -18,6 +18,8 @@ import {
   AdminButton,
   AdminDialog,
   DataTable,
+  Pagination,
+  usePaged,
   EmptyState,
   ErrorBlock,
   InfoRow,
@@ -29,6 +31,7 @@ import {
   tdClass,
   thClass,
   trClass,
+  rowProps,
 } from "@/FE/components/admin/admin-ui";
 
 export const Route = createFileRoute("/admin/thu-cung")({
@@ -40,14 +43,11 @@ function PetsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const { data, isLoading, isError, refetch } = useAdminPets(useDebounced(keyword));
   const list = data ?? [];
+  const paged = usePaged(list);
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Danh mục"
-        title="Thú cưng"
-        description="Các bé cưng khách đã thêm vào tài khoản, kèm chủ nuôi và lịch sử dùng dịch vụ."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Thú cưng" />
 
       <Panel bodyClassName="flex flex-wrap items-center gap-4">
         <SearchBox
@@ -68,11 +68,10 @@ function PetsPage() {
           <EmptyState
             icon={keyword ? SearchX : PawPrint}
             title={keyword ? "Không tìm thấy bé cưng" : "Chưa có bé cưng nào"}
-            description={keyword ? undefined : "Khách thêm thú cưng trong mục Thú cưng của tôi."}
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={760}>
+            <DataTable minWidth={760} scrollKey={paged.page}>
               <thead>
                 <tr>
                   <th className={thClass}>Bé cưng</th>
@@ -85,8 +84,12 @@ function PetsPage() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((p) => (
-                  <tr key={p.id} className={trClass}>
+                {paged.items.map((p) => (
+                  <tr
+                    key={p.id}
+                    {...rowProps(() => setOpenId(p.id))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         <PetAvatar pet={p} />
@@ -113,6 +116,7 @@ function PetsPage() {
                 ))}
               </tbody>
             </DataTable>
+            <Pagination {...paged} />
           </div>
         )}
       </Panel>

@@ -3,6 +3,9 @@ import { emitToUser } from '../sockets/index.js';
 
 export const REVIEW_REQUEST = 'REVIEW_REQUEST';
 export const APPOINTMENT_CHANGED = 'APPOINTMENT_CHANGED';
+export const APPOINTMENT_BOOKED = 'APPOINTMENT_BOOKED';
+export const APPOINTMENT_CANCELLED = 'APPOINTMENT_CANCELLED';
+export const PAYMENT_SUCCEEDED = 'PAYMENT_SUCCEEDED';
 
 // Lưu thông báo rồi đẩy ngay tới các tab đang mở của người nhận (chuông cập nhật không cần tải lại trang).
 async function notify(data) {
@@ -12,8 +15,45 @@ async function notify(data) {
 }
 
 const hhmm = (dt) => `${dt.slice(11, 16)} ${dt.slice(8, 10)}/${dt.slice(5, 7)}/${dt.slice(0, 4)}`;
+const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
+
+// Thông báo phụ (đặt lịch, thanh toán, hủy) lỗi thì chỉ ghi log, không làm hỏng thao tác chính.
+const safe = (fn) => (...args) => fn(...args).catch((err) => console.error('[notification]', err.message));
 
 export const NotificationService = {
+  // Khách đặt lịch thành công.
+  appointmentBooked: safe((a) =>
+    notify({
+      userId: a.user_id,
+      type: APPOINTMENT_BOOKED,
+      title: `Đặt lịch #${a.id} thành công, hẹn gặp bạn lúc ${hhmm(a.start_at)}`,
+      body: `Bé ${a.pet_name} · BS. ${a.doctor_name}. Bạn nhớ đến sớm vài phút nhé.`,
+      link: `/lich-hen/${a.id}`,
+      appointmentId: a.id,
+    })),
+
+  // Lịch hẹn đã được thanh toán (chuyển khoản hoặc y tá xác nhận tại quầy).
+  paymentSucceeded: safe((a) =>
+    notify({
+      userId: a.user_id,
+      type: PAYMENT_SUCCEEDED,
+      title: `Đã nhận thanh toán ${vnd(a.total_amount)} cho lịch hẹn #${a.id}`,
+      body: `Bé ${a.pet_name} · ${hhmm(a.start_at)}. Cảm ơn bạn.`,
+      link: `/lich-hen/${a.id}`,
+      appointmentId: a.id,
+    })),
+
+  // Phòng khám hủy lịch hẹn.
+  appointmentCancelled: safe((a) =>
+    notify({
+      userId: a.user_id,
+      type: APPOINTMENT_CANCELLED,
+      title: `Lịch hẹn #${a.id} lúc ${hhmm(a.start_at)} đã bị hủy`,
+      body: a.cancel_reason ? `Lý do: ${a.cancel_reason}` : 'Bạn liên hệ phòng khám để đặt lại giờ khác nhé.',
+      link: `/lich-hen/${a.id}`,
+      appointmentId: a.id,
+    })),
+
   // Phòng khám đổi ngày giờ hoặc bác sĩ của lịch hẹn.
   appointmentChanged: (a) =>
     notify({

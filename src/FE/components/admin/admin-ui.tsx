@@ -1,6 +1,13 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Loader2, Search, X, type LucideIcon } from "lucide-react";
+import {
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { ChevronLeft, ChevronRight, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/FE/lib/utils";
 
 // Token chuyển động (CLAUDE.md): instant khi bấm, quick khi rê chuột / mở menu
@@ -79,25 +86,13 @@ IconButton.displayName = "IconButton";
 
 /* ---------- Bố cục trang ---------- */
 
-export function PageHeader({
-  eyebrow,
-  title,
-  description,
-  actions,
-}: {
-  eyebrow: string;
-  title: string;
-  description?: string | undefined;
-  actions?: ReactNode;
-}) {
+export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
-        <p className="admin-label text-primary">{eyebrow}</p>
-        <h1 className="mt-2 text-balance font-display text-[28px] font-bold leading-tight tracking-[-0.02em] md:text-[32px]">
+        <h1 className="text-balance font-display text-[28px] font-bold leading-tight tracking-[-0.02em] md:text-[32px]">
           {title}
         </h1>
-        {description && <p className="mt-2 max-w-[65ch] text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -106,28 +101,30 @@ export function PageHeader({
 
 export function Panel({
   title,
-  description,
   action,
   children,
   className,
   bodyClassName,
 }: {
   title?: string;
-  description?: string | undefined;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-border bg-card", className)}>
+    <section
+      className={cn(
+        "rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgb(13_26_23/0.04),0_8px_24px_-16px_rgb(13_26_23/0.12)]",
+        className,
+      )}
+    >
       {(title || action) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-4 md:px-6">
           <div className="min-w-0">
             {title && (
               <h2 className="font-display text-lg font-bold tracking-[-0.02em]">{title}</h2>
             )}
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
           {action}
         </div>
@@ -206,12 +203,10 @@ export const PAYMENT_TONE: Record<string, Tone> = { UNPAID: "warn", PAID: "accen
 export function EmptyState({
   icon: Icon,
   title,
-  description,
   action,
 }: {
   icon: LucideIcon;
   title: string;
-  description?: string | undefined;
   action?: ReactNode;
 }) {
   return (
@@ -220,9 +215,6 @@ export function EmptyState({
         <Icon className="size-6" aria-hidden />
       </span>
       <p className="mt-4 font-display text-lg font-bold">{title}</p>
-      {description && (
-        <p className="mt-2 max-w-[48ch] text-sm text-muted-foreground">{description}</p>
-      )}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -299,7 +291,7 @@ export function SearchBox({
   label: string;
 }) {
   return (
-    <div className="relative w-full sm:w-72">
+    <div className="relative min-w-0 flex-1 basis-64">
       <Search
         className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
@@ -366,18 +358,80 @@ export function FilterChips<T extends string>({
   );
 }
 
-/* ---------- Bảng: cuộn ngang bên trong khung, không làm tràn trang ---------- */
+/** Nút chuyển kiểu liền khối (đổi cách xem, đổi tab), khác với nhóm nút lọc */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; icon?: LucideIcon }[];
+  label: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="inline-flex rounded-xl border border-border bg-secondary p-1"
+    >
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors",
+              quick,
+              focusRing,
+              active
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.icon && <o.icon className="size-4" aria-hidden />}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Bảng: khung riêng có chiều cao cố định, cuộn bên trong, hàng tên cột ghim trên đầu ---------- */
 
 export function DataTable({
   children,
   minWidth = 720,
+  scrollKey,
 }: {
   children: ReactNode;
   minWidth?: number;
+  /** Đổi giá trị này (ví dụ số trang) thì bảng cuộn về đầu */
+  scrollKey?: unknown;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollTo({ top: 0 });
+  }, [scrollKey]);
   return (
-    <div className="-mx-4 overflow-x-auto md:-mx-6">
-      <table className="w-full border-collapse text-left text-sm" style={{ minWidth }}>
+    // overscroll-contain: cuộn tới cuối bảng thì trang bên ngoài không cuộn theo
+    // rounded-t-[15px]: bo theo góc khung ngoài (16px trừ viền 1px) để dải tiêu đề không lòi góc vuông;
+    // đáy bảng là thanh phân trang
+    <div
+      ref={box}
+      className="-mx-4 max-h-[min(640px,calc(100dvh-300px))] min-h-64 overflow-auto overscroll-contain rounded-t-[15px] [scrollbar-color:color-mix(in_oklab,var(--color-primary)_35%,transparent)_transparent] [scrollbar-width:thin] md:-mx-6"
+    >
+      {/* border-separate để hàng tiêu đề sticky giữ được nền và viền khi cuộn */}
+      <table
+        className="w-full border-separate border-spacing-0 text-left text-sm"
+        style={{ minWidth }}
+      >
         {children}
       </table>
     </div>
@@ -385,10 +439,156 @@ export function DataTable({
 }
 
 export const thClass =
-  "admin-label border-b border-border bg-secondary/60 px-4 py-2 font-semibold text-muted-foreground first:pl-4 md:first:pl-6 last:pr-4 md:last:pr-6";
+  "admin-label sticky top-0 z-10 whitespace-nowrap bg-primary px-4 py-3.5 font-bold text-primary-foreground first:pl-4 md:first:pl-6 last:pr-4 md:last:pr-6";
 export const tdClass =
   "border-b border-border px-4 py-2 align-middle first:pl-4 md:first:pl-6 last:pr-4 md:last:pr-6";
-export const trClass = cn("transition-colors hover:bg-accent/50", quick);
+// Dòng chẵn tô nhạt cho dễ dò theo hàng ngang
+export const trClass = cn("transition-colors even:bg-surface-2/50 hover:bg-accent/60", quick);
+
+/**
+ * Bấm vào bất kỳ chỗ nào trên dòng để mở chi tiết. Bấm trúng nút, liên kết hay ô nhập bên trong dòng
+ * thì để phần tử đó tự xử lý. Nút trên dòng vẫn giữ để dùng được bằng bàn phím.
+ */
+export function rowProps(onOpen: () => void) {
+  return {
+    onClick: (e: { target: EventTarget | null }) => {
+      if ((e.target as HTMLElement | null)?.closest("button, a, input, select, textarea, label"))
+        return;
+      // Đang bôi đen chữ để sao chép thì không mở
+      if (window.getSelection()?.toString()) return;
+      onOpen();
+    },
+    className: "cursor-pointer",
+  };
+}
+
+/* ---------- Phân trang phía máy khách cho các bảng ---------- */
+
+const PAGE_SIZES = [10, 20, 50, 100];
+
+export type Paged<T> = {
+  items: T[];
+  page: number;
+  pages: number;
+  size: number;
+  total: number;
+  setPage: (page: number) => void;
+  setSize: (size: number) => void;
+};
+
+/**
+ * Cắt danh sách theo trang. Số dòng đổi (lọc, tìm kiếm), resetKey đổi hoặc đổi số dòng mỗi trang thì về trang 1.
+ * Không theo dõi chính mảng rows vì nơi gọi thường tạo mảng mới mỗi lần vẽ.
+ */
+export function usePaged<T>(rows: T[], initialSize = 20, resetKey?: unknown): Paged<T> {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(initialSize);
+  useEffect(() => setPage(1), [rows.length, size, resetKey]);
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(page, pages);
+  return {
+    items: rows.slice((current - 1) * size, current * size),
+    page: current,
+    pages,
+    size,
+    total: rows.length,
+    setPage,
+    setSize,
+  };
+}
+
+/** Số trang hiện ra: trang đầu, cuối và hai trang quanh trang đang xem, chỗ bị bỏ là "…" */
+function pageList(page: number, pages: number): (number | "gap")[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages));
+  const sorted = [...keep].sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1]! > 1) out.push("gap");
+    out.push(p);
+  });
+  return out;
+}
+
+/** Thanh phân trang đặt ngay dưới DataTable */
+export function Pagination({ page, pages, size, total, setPage, setSize }: Paged<unknown>) {
+  if (total === 0) return null;
+  const from = (page - 1) * size + 1;
+  const to = Math.min(page * size, total);
+  const pageButton = cn(
+    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold tabular-nums transition-colors",
+    instant,
+    focusRing,
+  );
+  return (
+    <div className="-mx-4 flex flex-col gap-3 rounded-b-[15px] border-t border-border bg-surface-2/60 px-4 py-2 sm:flex-row sm:items-center sm:justify-between md:-mx-6 md:px-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <p aria-live="polite">
+          Hiển thị{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {from}–{to}
+          </span>{" "}
+          trong <span className="font-semibold tabular-nums text-foreground">{total}</span>
+        </p>
+        <label className="flex items-center gap-2">
+          Mỗi trang
+          <select
+            value={size}
+            onChange={(e) => setSize(Number(e.target.value))}
+            className={cn(
+              "min-h-11 cursor-pointer rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground",
+              focusRing,
+            )}
+          >
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1">
+        <IconButton
+          icon={ChevronLeft}
+          label="Trang trước"
+          disabled={page === 1}
+          onClick={() => setPage(page - 1)}
+          className="disabled:cursor-not-allowed disabled:opacity-40"
+        />
+        {pageList(page, pages).map((p, i) =>
+          p === "gap" ? (
+            <span key={`gap-${i}`} className="px-1 text-muted-foreground" aria-hidden>
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              aria-label={`Trang ${p}`}
+              aria-current={p === page ? "page" : undefined}
+              onClick={() => setPage(p)}
+              className={cn(
+                pageButton,
+                p === page
+                  ? "bg-primary text-primary-foreground"
+                  : "text-foreground hover:bg-secondary",
+              )}
+            >
+              {p}
+            </button>
+          ),
+        )}
+        <IconButton
+          icon={ChevronRight}
+          label="Trang sau"
+          disabled={page === pages}
+          onClick={() => setPage(page + 1)}
+          className="disabled:cursor-not-allowed disabled:opacity-40"
+        />
+      </nav>
+    </div>
+  );
+}
 
 /* ---------- Hộp thoại: nút đóng 44px, thân cuộn được trên điện thoại ---------- */
 

@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { api, errorMessage, uploadImage } from "@/FE/lib/api";
 import type { AuthUser } from "@/FE/lib/api-types";
 import { ROLE_NAME } from "@/FE/lib/format";
@@ -70,7 +70,7 @@ function AccountPage() {
     );
   }
 
-  const isCustomer = user.role === "CUSTOMER";
+  const isCustomer = canUseCustomerPages(user);
 
   const pickAvatar = async (file: File | undefined) => {
     if (!file) return;
@@ -109,138 +109,194 @@ function AccountPage() {
     }
   };
 
-  return (
-    <div className="page-aura mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="animate-rise text-4xl font-bold">Thông tin cá nhân</h1>
-      <p className="mt-4 text-sm text-muted-foreground">
-        Vai trò: {ROLE_NAME[user.role] ?? user.role}
-      </p>
+  const displayName = form.full_name || profile?.full_name || user.email;
 
-      <form onSubmit={(e) => void save(e)} className="mt-8 space-y-4 rounded-2xl p-6 glass-card">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-primary">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={`Ảnh đại diện của ${form.full_name || user.email}`}
-                width={80}
-                height={80}
-                referrerPolicy="no-referrer"
-                className="size-full object-cover"
-              />
-            ) : (
-              <UserRound className="size-8" aria-hidden />
+  return (
+    <div className="pb-16">
+      {/* Đầu trang: cùng kiểu với Thú cưng, Lịch hẹn, Hồ sơ khám */}
+      <section className="bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%)]">
+        <div className="mx-auto max-w-6xl px-4 pb-8 pt-12 sm:px-6 md:pt-16">
+          <p
+            data-reveal
+            className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary"
+          >
+            <UserRound className="size-3.5" aria-hidden="true" />
+            Tài khoản của bạn
+          </p>
+          <h1
+            data-reveal
+            style={{ "--reveal-delay": "80ms" } as CSSProperties}
+            className="mt-3 font-display text-4xl font-extrabold tracking-[-0.02em] [text-wrap:balance] sm:text-5xl"
+          >
+            Thông tin <span className="text-gradient">cá nhân</span>
+          </h1>
+          <p
+            data-reveal
+            style={{ "--reveal-delay": "120ms" } as CSSProperties}
+            className="mt-3 max-w-[65ch] text-muted-foreground"
+          >
+            Số điện thoại và địa chỉ giúp chúng tôi liên hệ nhanh khi cần đổi lịch hẹn của bé cưng.
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+        {/* Thẻ hồ sơ: ảnh đại diện, vai trò, cài đặt */}
+        <aside className="space-y-6 rounded-3xl bg-card p-6 ring-1 ring-border lg:sticky lg:top-24">
+          <div className="flex flex-col items-center text-center">
+            <span className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-primary ring-4 ring-primary/15">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={`Ảnh đại diện của ${displayName}`}
+                  width={112}
+                  height={112}
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover"
+                />
+              ) : (
+                <UserRound className="size-10" aria-hidden />
+              )}
+            </span>
+            <p className="mt-4 max-w-full break-words font-display text-lg font-bold">
+              {displayName}
+            </p>
+            <p className="max-w-full truncate text-sm text-muted-foreground">{user.email}</p>
+            <span className="mt-3 inline-flex items-center rounded-full bg-primary/12 px-3 py-1 text-xs font-semibold text-primary">
+              {ROLE_NAME[user.role] ?? user.role}
+            </span>
+            {isCustomer && (
+              <div className="mt-5 w-full">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  id="avatar-file"
+                  onChange={(e) => void pickAvatar(e.target.files?.[0])}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11 w-full rounded-xl"
+                  disabled={uploading}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {uploading ? (
+                    <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+                  ) : (
+                    <Camera aria-hidden />
+                  )}
+                  Đổi ảnh đại diện
+                </Button>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  JPG, PNG hoặc WebP, tối đa 2 MB.
+                </p>
+              </div>
             )}
-          </span>
-          {isCustomer && (
-            <div>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                id="avatar-file"
-                onChange={(e) => void pickAvatar(e.target.files?.[0])}
+          </div>
+
+          <section id="cai-dat" className="scroll-mt-24 border-t border-border pt-6">
+            <h2 className="font-display text-base font-bold">Cài đặt</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Mỗi tài khoản chỉ đăng nhập trên một thiết bị. Đăng nhập ở nơi khác thì phiên trên
+              thiết bị này tự hết hiệu lực.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                await signOut();
+                void navigate({ to: "/" });
+              }}
+              className={`mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive transition-colors duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:bg-destructive/10 motion-reduce:transition-none ${focusRing}`}
+            >
+              <LogOut className="size-4" aria-hidden />
+              Đăng xuất
+            </button>
+          </section>
+        </aside>
+
+        {/* Form thông tin */}
+        <form
+          onSubmit={(e) => void save(e)}
+          className="rounded-3xl bg-card p-6 ring-1 ring-border sm:p-8"
+          aria-labelledby="info-title"
+        >
+          <h2 id="info-title" className="font-display text-xl font-bold">
+            Thông tin liên hệ
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isCustomer
+              ? "Bạn sửa rồi bấm Lưu thay đổi."
+              : "Thông tin tài khoản nhân viên do quản trị viên cập nhật."}
+          </p>
+
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="name">Họ và tên</Label>
+              <Input
+                id="name"
+                className="min-h-11 rounded-xl"
+                value={form.full_name}
+                disabled={!isCustomer}
+                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Số điện thoại</Label>
+              <Input
+                id="phone"
+                type="tel"
+                inputMode="tel"
+                className="min-h-11 rounded-xl"
+                value={form.phone}
+                disabled={!isCustomer}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                className="min-h-11 rounded-xl"
+                value={user.email}
+                readOnly
+                disabled
+                aria-describedby="email-hint"
+              />
+              <p id="email-hint" className="text-xs text-muted-foreground">
+                Email đăng nhập Google, không đổi được.
+              </p>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="address">Địa chỉ</Label>
+              <Input
+                id="address"
+                className="min-h-11 rounded-xl"
+                value={form.address}
+                disabled={!isCustomer}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {isCustomer && (
+            <div className="mt-8 flex justify-end border-t border-border pt-6">
               <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11"
-                disabled={uploading}
-                onClick={() => fileInput.current?.click()}
+                type="submit"
+                size="lg"
+                className="h-12 w-full rounded-xl px-6 sm:w-auto"
+                disabled={saving || uploading}
               >
-                {uploading ? (
+                {saving && (
                   <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
-                ) : (
-                  <Camera aria-hidden />
                 )}
-                Đổi ảnh đại diện
+                Lưu thay đổi
               </Button>
-              <p className="mt-2 text-xs text-muted-foreground">JPG, PNG hoặc WebP, tối đa 2 MB.</p>
             </div>
           )}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" className="min-h-11" value={user.email} readOnly disabled />
-          <p className="text-xs text-muted-foreground">
-            Email Google dùng để đăng nhập là định danh tài khoản nên không đổi được.
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="name">Họ và tên</Label>
-          <Input
-            id="name"
-            className="min-h-11"
-            value={form.full_name}
-            disabled={!isCustomer}
-            onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="phone">Số điện thoại</Label>
-          <Input
-            id="phone"
-            type="tel"
-            inputMode="tel"
-            className="min-h-11"
-            value={form.phone}
-            disabled={!isCustomer}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="address">Địa chỉ</Label>
-          <Input
-            id="address"
-            className="min-h-11"
-            value={form.address}
-            disabled={!isCustomer}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-          />
-        </div>
-        {isCustomer ? (
-          <Button type="submit" className="min-h-11" disabled={saving || uploading}>
-            {saving && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
-            Lưu thay đổi
-          </Button>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Thông tin tài khoản nhân viên do quản trị viên cập nhật.
-          </p>
-        )}
-      </form>
-
-      {isCustomer && (
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Button asChild variant="secondary" className="min-h-11">
-            <Link to="/thu-cung">Thú cưng của tôi</Link>
-          </Button>
-          <Button asChild variant="secondary" className="min-h-11">
-            <Link to="/ho-so-kham">Hồ sơ khám bệnh</Link>
-          </Button>
-        </div>
-      )}
-
-      <section id="cai-dat" className="mt-10 scroll-mt-24 rounded-2xl p-6 glass-card">
-        <h2 className="font-display text-xl font-bold">Cài đặt</h2>
-        <p className="mt-2 max-w-[65ch] text-sm text-muted-foreground">
-          Mỗi tài khoản chỉ đăng nhập trên một thiết bị. Đăng nhập ở nơi khác thì phiên trên thiết
-          bị này tự hết hiệu lực.
-        </p>
-        <button
-          type="button"
-          onClick={async () => {
-            await signOut();
-            void navigate({ to: "/" });
-          }}
-          className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive transition-colors duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:bg-destructive/10 motion-reduce:transition-none ${focusRing}`}
-        >
-          <LogOut className="size-4" aria-hidden />
-          Đăng xuất
-        </button>
-      </section>
+        </form>
+      </div>
     </div>
   );
 }

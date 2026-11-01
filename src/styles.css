@@ -587,19 +587,20 @@
 
 /* ---------- page-level motion ---------- */
 
+/* Đổi trang: trang mới hiện dần và trồi 8px (token "base" 300ms). Giảm chuyển động thì tắt hẳn. */
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.995);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(8px);
   }
 }
 
 @utility page-enter {
-  animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-enter 300ms cubic-bezier(0.3, 0, 0.1, 1) both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 /* ambient grid + glow behind any page section */
@@ -1536,9 +1537,11 @@
    render qua portal ngoài khung admin vẫn nhận đúng màu.
    ===================================================================== */
 html.admin-theme,
-html.admin-theme.dark {
+html.admin-theme.dark,
+.admin-scope {
   color-scheme: light;
-  --background: #f4f7f5;
+  /* Cùng màu nền sáng với trang khách (:root) */
+  --background: oklch(0.98 0.012 178);
   --foreground: #0d1a17;
   --card: #ffffff;
   --card-foreground: #0d1a17;

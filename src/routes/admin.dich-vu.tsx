@@ -11,6 +11,8 @@ import {
   AdminButton,
   AdminDialog,
   DataTable,
+  Pagination,
+  usePaged,
   EmptyState,
   ErrorBlock,
   Field,
@@ -26,6 +28,7 @@ import {
   tdClass,
   thClass,
   trClass,
+  rowProps,
 } from "@/FE/components/admin/admin-ui";
 import { ImageUpload } from "@/FE/components/admin/image-upload";
 
@@ -45,14 +48,13 @@ function ServicesPage() {
     categoryId,
   });
   const list = data ?? [];
+  const paged = usePaged(list);
   const filtered = !!(keyword || categoryId);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Danh mục"
         title="Dịch vụ"
-        description="Tên, loại, giá, thời lượng, mô tả và trạng thái của từng dịch vụ. Lịch hẹn đã đặt vẫn giữ giá cũ khi bạn đổi giá."
         actions={
           <>
             <AdminButton
@@ -104,7 +106,6 @@ function ServicesPage() {
           <EmptyState
             icon={PackageSearch}
             title={filtered ? "Không có dịch vụ khớp bộ lọc" : "Chưa có dịch vụ nào"}
-            description={filtered ? undefined : "Thêm dịch vụ đầu tiên để khách bắt đầu đặt lịch."}
             action={
               !filtered && (
                 <AdminButton icon={Plus} onClick={() => setEditing("new")}>
@@ -115,7 +116,7 @@ function ServicesPage() {
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={860}>
+            <DataTable minWidth={860} scrollKey={paged.page}>
               <thead>
                 <tr>
                   <th className={thClass}>Dịch vụ</th>
@@ -130,10 +131,15 @@ function ServicesPage() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((s) => (
+                {paged.items.map((s) => (
                   <tr
                     key={s.id}
-                    className={cn(trClass, s.status === "INACTIVE" && "text-muted-foreground")}
+                    {...rowProps(() => setEditing(s))}
+                    className={cn(
+                      trClass,
+                      "cursor-pointer",
+                      s.status === "INACTIVE" && "text-muted-foreground",
+                    )}
                   >
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
@@ -199,6 +205,7 @@ function ServicesPage() {
                 ))}
               </tbody>
             </DataTable>
+            <Pagination {...paged} />
           </div>
         )}
       </Panel>

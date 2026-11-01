@@ -146,11 +146,7 @@ export function StaffAppointmentsPanel() {
         ) : query.isError ? (
           <ErrorBlock onRetry={() => void query.refetch()} />
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={CalendarClock}
-            title="Không có lịch hẹn nào"
-            description="Đổi ngày hoặc bỏ bớt bộ lọc để xem lịch hẹn khác."
-          />
+          <EmptyState icon={CalendarClock} title="Không có lịch hẹn nào" />
         ) : (
           <AppointmentTable rows={rows} onOpen={setOpenId} showCustomer />
         )}
@@ -440,11 +436,7 @@ export function DoctorSchedulesPanel() {
   const data = query.data;
 
   return (
-    <Panel
-      title="Lịch làm việc của bác sĩ"
-      description="Buổi nghỉ đã được Admin duyệt hiện màu vàng. Chỉ Admin được đổi lịch làm việc."
-      bodyClassName="space-y-4 p-0 md:p-0"
-    >
+    <Panel title="Lịch làm việc của bác sĩ" bodyClassName="space-y-4 p-0 md:p-0">
       <div className="flex flex-wrap items-center justify-between gap-4 px-4 pt-4 md:px-6">
         <WeekPicker value={weekStart} onChange={setWeekStart} />
         <div>
@@ -583,11 +575,7 @@ export function RecordsPanel() {
         ) : query.isError ? (
           <ErrorBlock onRetry={() => void query.refetch()} />
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={FileSearch}
-            title="Không có hồ sơ khớp bộ lọc"
-            description="Hồ sơ được tạo khi bác sĩ ghi kết quả khám."
-          />
+          <EmptyState icon={FileSearch} title="Không có hồ sơ khớp bộ lọc" />
         ) : (
           <div className="px-4 md:px-6">
             <DataTable minWidth={860}>
@@ -805,9 +793,6 @@ export function ChatInboxPanel() {
 
       <Panel
         title={selected ? conversationName(selected) : "Tin nhắn"}
-        description={
-          selected ? CHAT_TABS.find((t) => t.value === selected.status)?.label : undefined
-        }
         action={
           selected && (
             <div className="flex flex-wrap gap-2">
@@ -843,11 +828,7 @@ export function ChatInboxPanel() {
         bodyClassName="p-0 md:p-0"
       >
         {!selected ? (
-          <EmptyState
-            icon={MessagesSquare}
-            title="Chọn một hội thoại"
-            description="Khách nhờ gặp nhân viên trong khung chat sẽ hiện ở cột bên trái."
-          />
+          <EmptyState icon={MessagesSquare} title="Chọn một hội thoại" />
         ) : (
           <div className="flex h-[480px] flex-col">
             <div className="flex-1 space-y-2 overflow-y-auto p-4 md:p-6" aria-live="polite">

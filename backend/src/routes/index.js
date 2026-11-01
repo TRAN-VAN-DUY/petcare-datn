@@ -57,6 +57,7 @@ customer.get('/appointments', h(CustomerController.myAppointments));
 customer.get('/appointments/:id', h(CustomerController.appointmentDetail));
 customer.post('/appointments/:id/payment-qr', h(CustomerController.createPaymentQr));
 customer.get('/appointments/:id/payment-status', h(CustomerController.paymentStatus));
+customer.post('/appointments/:id/cancel', h(CustomerController.cancelAppointment));
 customer.put('/appointments/:id/reviews', h(CustomerController.saveReviews));
 customer.get('/notifications', h(CustomerController.notifications));
 customer.put('/notifications/read-all', h(CustomerController.readAllNotifications));

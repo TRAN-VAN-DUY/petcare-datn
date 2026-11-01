@@ -30,7 +30,8 @@ export const Route = createFileRoute("/dang-nhap")({
 /** Trang đích sau đăng nhập: nhân viên vào khu làm việc, khách quay lại trang đang xem */
 function destination(role: Role, returnTo: string | undefined) {
   if (role === "ADMIN") return "/admin";
-  if (role === "DOCTOR" || role === "NURSE") return "/quan-tri";
+  if (role === "DOCTOR") return "/bac-si";
+  if (role === "NURSE") return "/y-ta";
   return returnTo ?? "/";
 }
 

@@ -13,9 +13,8 @@ import {
   CalendarDays,
   ChevronRight,
   Clock3,
+  Heart,
   Home,
-  ListChecks,
-  ListPlus,
   MapPin,
   MessageSquareText,
   ShieldCheck,
@@ -233,7 +232,14 @@ function ServiceDetailPage() {
                 aria-pressed={isFavorite}
                 onClick={() => void favorites.toggle(service)}
               >
-                {isFavorite ? <ListChecks className="text-primary" /> : <ListPlus />}
+                <Heart
+                  key={String(isFavorite)}
+                  aria-hidden="true"
+                  className={cn(
+                    isFavorite &&
+                      "fav-heart-beat fill-destructive text-destructive [animation-delay:0ms]",
+                  )}
+                />
               </Button>
               <Button asChild className="h-11 flex-1">
                 <Link to="/dat-lich" search={{ services: String(service.id) }}>
@@ -304,7 +310,8 @@ function ServiceDetailPage() {
                   <MessageSquareText className="size-6 text-primary" aria-hidden="true" />
                   <p className="font-semibold">Dịch vụ này chưa có đánh giá</p>
                   <p className="text-sm text-muted-foreground">
-                    Sau khi bé cưng dùng dịch vụ xong, bạn có thể đánh giá trong Hồ sơ khám bệnh.
+                    Sau khi bé cưng dùng dịch vụ xong, bạn có thể đánh giá trong trang của bé ở mục
+                    Thú cưng của tôi.
                   </p>
                 </div>
               ) : (

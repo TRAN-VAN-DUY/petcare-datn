@@ -104,7 +104,12 @@ export const AppointmentService = {
     AuthService.refreshCachedUser(user.id);
 
     const detail = await getAppointmentDetail(id);
-    MailService.appointmentBooked(detail, detail.services);
+    // Thanh toán online: lịch chỉ được đặt khi trả tiền xong, nên chưa gửi mail và thông báo lúc giữ chỗ
+    // (trả xong thì PaymentService gửi mail và thông báo thanh toán thành công).
+    if (paymentMethod === 'COUNTER') {
+      MailService.appointmentBooked(detail, detail.services);
+      NotificationService.appointmentBooked(detail);
+    }
     return detail;
   },
 
@@ -193,7 +198,9 @@ export const AppointmentService = {
     if (a.status === 'COMPLETED') throw badRequest('Lịch hẹn đã hoàn thành, không thể thay đổi');
     if (status === 'CANCELLED' && !cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
-    return getAppointmentDetail(appointmentId);
+    const detail = await getAppointmentDetail(appointmentId);
+    if (status === 'CANCELLED' && a.status !== 'CANCELLED') NotificationService.appointmentCancelled(detail);
+    return detail;
   },
 
   // Y tá check-in khi khách đến cơ sở.

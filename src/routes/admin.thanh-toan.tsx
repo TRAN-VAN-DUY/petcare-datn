@@ -8,6 +8,8 @@ import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
   DataTable,
+  Pagination,
+  usePaged,
   EmptyState,
   ErrorBlock,
   FilterChips,
@@ -21,8 +23,10 @@ import {
   tdClass,
   thClass,
   trClass,
+  rowProps,
 } from "@/FE/components/admin/admin-ui";
 import { CounterPaymentDialog } from "@/FE/components/admin/counter-payment";
+import { AppointmentDialog } from "@/FE/components/admin/appointment-dialog";
 
 export const Route = createFileRoute("/admin/thanh-toan")({
   component: PaymentsPage,
@@ -37,6 +41,7 @@ function PaymentsPage() {
   const [method, setMethod] = useState<MethodFilter>("all");
   const [keyword, setKeyword] = useState("");
   const [paying, setPaying] = useState<Appointment | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
 
   const { data, isLoading, isError, refetch } = useAdminAppointments({
     keyword: useDebounced(keyword),
@@ -46,18 +51,15 @@ function PaymentsPage() {
   const list = (data ?? []).filter((a) => a.status !== "CANCELLED");
   const base = list.filter((a) => method === "all" || a.payment_method === method);
   const rows = base.filter((a) => status === "all" || a.payment_status === status);
+  const paged = usePaged(rows);
 
   const sum = (items: Appointment[]) => items.reduce((s, a) => s + a.total_amount, 0);
   const paid = list.filter((a) => a.payment_status === "PAID");
   const unpaid = list.filter((a) => a.payment_status === "UNPAID");
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Vận hành"
-        title="Thanh toán"
-        description="Theo dõi khoản đã thu, khoản chờ thu. Thanh toán online được hệ thống tự ghi nhận khi tiền vào; trả tại quầy thì bạn xác nhận ở đây."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Thanh toán" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -132,11 +134,10 @@ function PaymentsPage() {
             title={
               status === "UNPAID" ? "Không còn khoản nào chờ thu" : "Không có giao dịch khớp bộ lọc"
             }
-            description="Đổi bộ lọc để xem các giao dịch khác."
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={860}>
+            <DataTable minWidth={860} scrollKey={paged.page}>
               <thead>
                 <tr>
                   <th className={thClass}>Mã lịch</th>
@@ -151,8 +152,12 @@ function PaymentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((a) => (
-                  <tr key={a.id} className={trClass}>
+                {paged.items.map((a) => (
+                  <tr
+                    key={a.id}
+                    {...rowProps(() => setOpenId(a.id))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
                     <td className={cn(tdClass, "font-mono text-xs")}>#{a.id}</td>
                     <td className={tdClass}>
                       <span className="font-semibold">{a.pet_name}</span>
@@ -181,10 +186,12 @@ function PaymentsPage() {
                 ))}
               </tbody>
             </DataTable>
+            <Pagination {...paged} />
           </div>
         )}
       </Panel>
 
+      {openId !== null && <AppointmentDialog id={openId} onClose={() => setOpenId(null)} />}
       {paying && (
         <CounterPaymentDialog
           appt={paying}

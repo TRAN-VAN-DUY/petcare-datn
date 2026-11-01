@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { PaymentModel } from '../models/paymentModel.js';
 import { MailService } from './mailService.js';
+import { NotificationService } from './notificationService.js';
 import { badRequest, notFound, unauthorized } from '../utils/httpError.js';
 
 // Hai nhà cung cấp: payOS (tự tạo link + QR, ký HMAC) và SePay (QR VietQR thường + webhook báo biến động số dư).
@@ -28,6 +29,7 @@ async function onPaid(appointmentId) {
   if (!changed) return;
   const a = await AppointmentModel.findById(appointmentId);
   MailService.paymentSucceeded(a, await AppointmentModel.services(appointmentId));
+  NotificationService.paymentSucceeded(a);
 }
 
 // Đánh dấu đã thanh toán khi có giao dịch tiền vào khớp mã và số tiền (dùng cho webhook và tra cứu SePay).

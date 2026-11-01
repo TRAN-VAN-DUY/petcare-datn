@@ -13,6 +13,8 @@ export const getRouter = () => {
     // (html đang bật scroll-behavior: smooth cho liên kết neo trong trang).
     scrollRestorationBehavior: "instant",
     defaultPreloadStaleTime: 0,
+    // Rê chuột / focus vào link thì tải trước code trang đó, bấm vào là chuyển ngay
+    defaultPreload: "intent",
   });
 
   return router;
