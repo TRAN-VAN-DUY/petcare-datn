@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, Headset, Loader2, MessageCircle, Send, X } from "lucide-react";
-import { api, errorMessage, guestKeyStore } from "@/FE/lib/api";
-import type { Conversation, Message } from "@/FE/lib/api-types";
+import { http, guestKeyStore } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Conversation, Message } from "@/FE/types";
 import { useAuth } from "@/FE/hooks/useAuth";
 import { cn } from "@/FE/lib/utils";
 
@@ -54,7 +55,7 @@ export function ChatWidget() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await api.post<ChatData>("/chat/conversations", {}, guestHeaders());
+      const data = await http.post<ChatData>("/chat/conversations", {}, guestHeaders());
       if (data.guestKey) guestKeyStore.set(data.guestKey);
       setConversation(data.conversation);
       setMessages((prev) => merge(silent ? prev : [], data.messages ?? []));
@@ -100,7 +101,7 @@ export function ChatWidget() {
     setError("");
     try {
       // Chatbot có thể mất tới khoảng 20 giây; quá thời gian thì backend chuyển sang chờ nhân viên
-      const data = await api.post<{ conversation?: Conversation; messages?: Message[] } | Message>(
+      const data = await http.post<{ conversation?: Conversation; messages?: Message[] } | Message>(
         `/chat/conversations/${conversation.id}/messages`,
         { content },
         guestHeaders(),
@@ -133,7 +134,7 @@ export function ChatWidget() {
       return;
     }
     try {
-      const data = await api.post<Conversation | null>(
+      const data = await http.post<Conversation | null>(
         `/chat/conversations/${conversation.id}/request-staff`,
         guest ? { guestName: guest.name.trim(), guestPhone: guest.phone.replace(/\s/g, "") } : {},
         guestHeaders(),
@@ -150,7 +151,7 @@ export function ChatWidget() {
   const close = async () => {
     if (!conversation) return;
     try {
-      await api.post(`/chat/conversations/${conversation.id}/close`, {}, guestHeaders());
+      await http.post(`/chat/conversations/${conversation.id}/close`, {}, guestHeaders());
     } catch {
       // hội thoại đã đóng phía máy chủ thì bỏ qua
     }

@@ -3,7 +3,7 @@ import { CalendarCheck, Clock, Heart, Star } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
-import type { Service } from "@/FE/lib/api-types";
+import type { Service } from "@/FE/types";
 
 // Token "quick": 200ms cubic-bezier(.2,0,.2,1)
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";

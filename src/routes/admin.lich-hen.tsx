@@ -12,8 +12,9 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { AppointmentStatus } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { AppointmentStatus } from "@/FE/types";
 import {
   APPT_STATUS,
   PAY_METHOD,
@@ -22,15 +23,9 @@ import {
   formatVND,
   todayVN,
 } from "@/FE/lib/format";
-import {
-  addDaysIso,
-  mondayOf,
-  useAdminAppointments,
-  useAdminRefresh,
-  useAppointmentDetail,
-  useDebounced,
-  usePublicDoctors,
-} from "@/FE/lib/admin-api";
+import { addDaysIso, mondayOf } from "@/FE/lib/date";
+import { useAdminAppointments, useAdminRefresh, useAppointmentDetail, usePublicDoctors } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,

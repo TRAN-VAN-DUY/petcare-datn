@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { errorMessage, uploadImage, type UploadFolder } from "@/FE/lib/api";
+import { errorMessage } from "@/FE/lib/errors";
+import { uploadImage, type UploadFolder } from "@/FE/services/upload.service";
 import { AdminButton } from "@/FE/components/admin/admin-ui";
 
 /** Chọn ảnh, tải lên POST /uploads/image và trả URL qua onChange */

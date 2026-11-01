@@ -18,8 +18,8 @@ import { Button } from "@/FE/components/ui/button";
 import { Input } from "@/FE/components/ui/input";
 import { Dialog, DialogContent } from "@/FE/components/ui/dialog";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { api } from "@/FE/lib/api";
-import type { Pet } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { Pet } from "@/FE/types";
 import { formatApiDate } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import { EmptyPets } from "@/FE/components/empty-pets";
@@ -63,7 +63,7 @@ function PetsPage() {
   } = useQuery({
     queryKey: ["my-pets", user?.id],
     enabled: isCustomer,
-    queryFn: () => api.get<Pet[]>("/me/pets"),
+    queryFn: () => http.get<Pet[]>("/me/pets"),
   });
 
   // Các loài đang có trong danh sách, kèm số lượng (chỉ hiện nút lọc cho loài có bé)

@@ -3,9 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BELL_POLL, BellPopover, sortBell } from "@/FE/components/notification-bell";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { api } from "@/FE/lib/api";
-import type { Appointment, LeaveRequest } from "@/FE/lib/api-types";
-import { addDaysIso } from "@/FE/lib/admin-api";
+import { http } from "@/FE/services/http-client";
+import type { Appointment, LeaveRequest } from "@/FE/types";
+import { addDaysIso } from "@/FE/lib/date";
 import { todayVN } from "@/FE/lib/format";
 import {
   adminBellKey,
@@ -30,13 +30,13 @@ export function AdminNotificationBell() {
     ...BELL_POLL,
     enabled: isAdmin,
     queryKey: ["admin", "appointments", "bell", from],
-    queryFn: () => api.get<Appointment[]>("/admin/appointments", { from }),
+    queryFn: () => http.get<Appointment[]>("/admin/appointments", { from }),
   });
   const leaves = useQuery({
     ...BELL_POLL,
     enabled: isAdmin,
     queryKey: ["admin", "leaves", "PENDING"],
-    queryFn: () => api.get<LeaveRequest[]>("/admin/leaves", { status: "PENDING" }),
+    queryFn: () => http.get<LeaveRequest[]>("/admin/leaves", { status: "PENDING" }),
   });
   const [readVersion, setReadVersion] = useState(0);
 

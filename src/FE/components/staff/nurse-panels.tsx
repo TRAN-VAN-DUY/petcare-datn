@@ -12,7 +12,8 @@ import {
   Send,
   Wallet,
 } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
 import type {
   Appointment,
   AppointmentDetail,
@@ -22,7 +23,7 @@ import type {
   Message,
   PaymentStatus,
   WeekSchedules,
-} from "@/FE/lib/api-types";
+} from "@/FE/types";
 import { APPT_STATUS, PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
 import { useAuth } from "@/FE/hooks/useAuth";
 import { cn } from "@/FE/lib/utils";
@@ -70,7 +71,7 @@ export function StaffAppointmentsPanel() {
   const query = useQuery({
     queryKey: ["staff", "appointments", { keyword, date, status, doctorId }],
     queryFn: () =>
-      api.get<Appointment[]>("/staff/appointments", { keyword, date, status, doctorId }),
+      http.get<Appointment[]>("/staff/appointments", { keyword, date, status, doctorId }),
   });
   const rows = query.data ?? [];
 
@@ -246,14 +247,14 @@ export function StaffAppointmentDialog({
   const [showQr, setShowQr] = useState(false);
   const detail = useQuery({
     queryKey: ["staff", "appointment", id],
-    queryFn: () => api.get<AppointmentDetail>(`/staff/appointments/${id}`),
+    queryFn: () => http.get<AppointmentDetail>(`/staff/appointments/${id}`),
   });
   const a = detail.data;
 
   const act = async (kind: "checkin" | "pay") => {
     setBusy(kind);
     try {
-      const updated = await api.post<AppointmentDetail>(
+      const updated = await http.post<AppointmentDetail>(
         `/staff/appointments/${id}/${kind === "checkin" ? "check-in" : "confirm-payment"}`,
       );
       qc.setQueryData(["staff", "appointment", id], updated);
@@ -431,7 +432,7 @@ export function DoctorSchedulesPanel() {
   const { data: doctors } = useDoctorList();
   const query = useQuery({
     queryKey: ["staff", "schedules", weekStart, doctorId],
-    queryFn: () => api.get<WeekSchedules>("/staff/doctor-schedules", { weekStart, doctorId }),
+    queryFn: () => http.get<WeekSchedules>("/staff/doctor-schedules", { weekStart, doctorId }),
   });
   const data = query.data;
 
@@ -505,7 +506,7 @@ export function RecordsPanel() {
   const query = useQuery({
     queryKey: ["staff", "records", { keyword, from, to, doctorId, paymentStatus }],
     queryFn: () =>
-      api.get<RecordRow[]>("/staff/records", { keyword, from, to, doctorId, paymentStatus }),
+      http.get<RecordRow[]>("/staff/records", { keyword, from, to, doctorId, paymentStatus }),
   });
   const rows = query.data ?? [];
 
@@ -673,17 +674,17 @@ export function ChatInboxPanel() {
   // Không dùng Socket.IO: gọi lại mỗi 5 giây để lấy hội thoại và tin nhắn mới
   const list = useQuery({
     queryKey: ["staff", "chats", status],
-    queryFn: () => api.get<StaffConversation[]>("/staff/chats", { status }),
+    queryFn: () => http.get<StaffConversation[]>("/staff/chats", { status }),
     refetchInterval: 5000,
   });
   const waiting = useQuery({
     queryKey: ["staff", "chats", "WAITING_STAFF"],
-    queryFn: () => api.get<StaffConversation[]>("/staff/chats", { status: "WAITING_STAFF" }),
+    queryFn: () => http.get<StaffConversation[]>("/staff/chats", { status: "WAITING_STAFF" }),
     refetchInterval: 5000,
   });
   const messages = useQuery({
     queryKey: ["staff", "chat-messages", selected?.id],
-    queryFn: () => api.get<Message[]>(`/staff/chats/${selected?.id}/messages`),
+    queryFn: () => http.get<Message[]>(`/staff/chats/${selected?.id}/messages`),
     enabled: !!selected,
     refetchInterval: selected?.status === "CLOSED" ? false : 5000,
   });
@@ -703,7 +704,7 @@ export function ChatInboxPanel() {
     if (!selected) return;
     setBusy(true);
     try {
-      const conv = await api.post<StaffConversation | null>(`/staff/chats/${selected.id}/${kind}`);
+      const conv = await http.post<StaffConversation | null>(`/staff/chats/${selected.id}/${kind}`);
       if (kind === "claim") {
         setSelected(
           conv && typeof conv === "object" && "id" in conv
@@ -729,7 +730,7 @@ export function ChatInboxPanel() {
     if (!selected || !content) return;
     setBusy(true);
     try {
-      await api.post(`/staff/chats/${selected.id}/messages`, { content });
+      await http.post(`/staff/chats/${selected.id}/messages`, { content });
       setDraft("");
       void messages.refetch();
     } catch (e) {

@@ -15,8 +15,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/FE/components/ui/alert-dialog";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Appointment } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Appointment } from "@/FE/types";
 import { formatApiDate, formatApiTime, parseApiDate } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 
@@ -48,7 +49,7 @@ export function CancelAppointmentButton({
   const confirm = async () => {
     setSaving(true);
     try {
-      await api.post(`/me/appointments/${appt.id}/cancel`, {
+      await http.post(`/me/appointments/${appt.id}/cancel`, {
         reason: reason.trim() || DEFAULT_REASON,
       });
       toast.success(`Đã hủy lịch hẹn TC${appt.id}`);

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { Appointment, ApprovedLeave, DoctorWeekSchedule, WorkDay } from "@/FE/lib/api-types";
+import type { Appointment, ApprovedLeave, DoctorWeekSchedule, WorkDay } from "@/FE/types";
 import {
   APPT_STATUS,
   LEAVE_SESSION,
@@ -9,7 +9,7 @@ import {
   SESSION_START,
   todayVN,
 } from "@/FE/lib/format";
-import { WEEKDAY_LABEL, addDaysIso, mondayOf, shortDate } from "@/FE/lib/admin-api";
+import { WEEKDAY_LABEL, addDaysIso, mondayOf, shortDate } from "@/FE/lib/date";
 import { cn } from "@/FE/lib/utils";
 import {
   IconButton,

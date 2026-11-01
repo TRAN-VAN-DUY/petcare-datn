@@ -2,16 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, MessageSquareText, SearchX, Star } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Review } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Review } from "@/FE/types";
 import { formatApiDateTime } from "@/FE/lib/format";
-import {
-  useAdminRefresh,
-  useAdminReviews,
-  useAdminServices,
-  useDebounced,
-  type ReviewFilter,
-} from "@/FE/lib/admin-api";
+import { useAdminRefresh, useAdminReviews, useAdminServices, type ReviewFilter } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -67,7 +63,7 @@ function ReviewsPage() {
     const next = r.status === "VISIBLE" ? "HIDDEN" : "VISIBLE";
     setBusyId(r.id);
     try {
-      await api.put(`/admin/reviews/${r.id}/status`, { status: next });
+      await http.put(`/admin/reviews/${r.id}/status`, { status: next });
       toast.success(next === "HIDDEN" ? "Đã ẩn đánh giá" : "Đã hiện lại đánh giá");
       refresh("reviews", "public-service-reviews", "public-services", "public-home");
     } catch (e) {

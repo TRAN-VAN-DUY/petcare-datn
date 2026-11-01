@@ -34,7 +34,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popo
 import { Calendar } from "@/FE/components/ui/calendar";
 import { vi } from "react-day-picker/locale";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { ApiError, api, errorMessage } from "@/FE/lib/api";
+import { ApiError, errorMessage } from "@/FE/lib/errors";
+import { http } from "@/FE/services/http-client";
 import type {
   AppointmentDetail,
   Doctor,
@@ -42,9 +43,9 @@ import type {
   PaymentQr,
   PaymentStatus,
   Pet,
-} from "@/FE/lib/api-types";
+} from "@/FE/types";
 import { formatApiTime, formatVND, todayVN } from "@/FE/lib/format";
-import { useServices } from "@/FE/lib/public-api";
+import { useServices } from "@/FE/hooks/queries/use-public";
 import { cn } from "@/FE/lib/utils";
 
 export const Route = createFileRoute("/dat-lich")({
@@ -195,7 +196,7 @@ function BookingPage() {
   const { data: pets, isLoading: petsLoading } = useQuery({
     queryKey: ["my-pets", user?.id],
     enabled: isCustomer,
-    queryFn: () => api.get<Pet[]>("/me/pets"),
+    queryFn: () => http.get<Pet[]>("/me/pets"),
   });
 
   const { data: catalog, isLoading: catalogLoading } = useServices();
@@ -211,7 +212,7 @@ function BookingPage() {
     queryKey: ["booking-slots", date, serviceIds],
     enabled: !!date && chosen.length > 0,
     retry: 1,
-    queryFn: () => api.get<SlotData>("/booking/slots", { date, serviceIds }),
+    queryFn: () => http.get<SlotData>("/booking/slots", { date, serviceIds }),
   });
   const totalMinutes = slotsQuery.data?.totalDuration ?? listedMinutes;
   const totalPrice = slotsQuery.data?.totalAmount ?? listedPrice;
@@ -228,7 +229,7 @@ function BookingPage() {
     queryKey: ["booking-doctors", date, slot, serviceIds],
     enabled: !!date && !!slot && chosen.length > 0,
     retry: 1,
-    queryFn: () => api.get<Doctor[]>("/booking/doctors", { date, startTime: slot, serviceIds }),
+    queryFn: () => http.get<Doctor[]>("/booking/doctors", { date, startTime: slot, serviceIds }),
   });
   const freeDoctors = doctorsQuery.data ?? [];
 
@@ -245,7 +246,7 @@ function BookingPage() {
     enabled: !!qr,
     refetchInterval: PAYMENT_POLL_MS,
     queryFn: () =>
-      api.get<{ paymentStatus: PaymentStatus }>(
+      http.get<{ paymentStatus: PaymentStatus }>(
         `/me/appointments/${qr!.appointment.id}/payment-status`,
       ),
   });
@@ -322,7 +323,7 @@ function BookingPage() {
     setSubmitting(true);
     let appointment: AppointmentDetail;
     try {
-      appointment = await api.post<AppointmentDetail>("/me/appointments", {
+      appointment = await http.post<AppointmentDetail>("/me/appointments", {
         petId: Number(petId),
         serviceIds: chosen.map((s) => s.id),
         date,
@@ -355,11 +356,11 @@ function BookingPage() {
 
     if (payment === "ONLINE") {
       try {
-        const data = await api.post<PaymentQr>(`/me/appointments/${appointment.id}/payment-qr`);
+        const data = await http.post<PaymentQr>(`/me/appointments/${appointment.id}/payment-qr`);
         setQr({ appointment, data });
       } catch (error) {
         toast.error(`Chưa tạo được mã QR nên lịch hẹn chưa được đặt: ${errorMessage(error)}`);
-        void api.post(`/me/appointments/${appointment.id}/cancel`).catch(() => undefined);
+        void http.post(`/me/appointments/${appointment.id}/cancel`).catch(() => undefined);
       }
       setSubmitting(false);
       return;
@@ -377,7 +378,7 @@ function BookingPage() {
     if (!qr) return;
     setCancelling(true);
     try {
-      await api.post(`/me/appointments/${qr.appointment.id}/cancel`);
+      await http.post(`/me/appointments/${qr.appointment.id}/cancel`);
       toast.info(
         "Chưa thanh toán nên lịch hẹn chưa được đặt. Bạn có thể sửa lại hoặc chọn trả tại quầy.",
       );

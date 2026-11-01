@@ -3,10 +3,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Lock, LockOpen, SearchX, Users } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Appointment, Pet, User } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Appointment, Pet, User } from "@/FE/types";
 import { APPT_STATUS, formatApiDateTime } from "@/FE/lib/format";
-import { useAdminRefresh, useCustomers, useDebounced } from "@/FE/lib/admin-api";
+import { useAdminRefresh, useCustomers } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,
@@ -169,7 +171,7 @@ function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
     refetch,
   } = useQuery({
     queryKey: ["admin", "customer", id],
-    queryFn: () => api.get<CustomerDetail>(`/admin/customers/${id}`),
+    queryFn: () => http.get<CustomerDetail>(`/admin/customers/${id}`),
   });
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -179,7 +181,7 @@ function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
     setSaving(true);
     try {
       const next = c.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
-      await api.put(`/admin/customers/${id}/status`, { status: next });
+      await http.put(`/admin/customers/${id}/status`, { status: next });
       toast.success(next === "LOCKED" ? "Đã khoá tài khoản" : "Đã mở khoá tài khoản");
       setConfirming(false);
       void refetch();

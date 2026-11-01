@@ -24,8 +24,9 @@ import { Badge } from "@/FE/components/ui/badge";
 import { AppointmentDetailView } from "@/FE/components/appointment-history";
 import { PetFormView, ageText, dateOnly } from "@/FE/components/pet-form";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { ApiError, api } from "@/FE/lib/api";
-import type { Appointment, MedicalRecord, Pet } from "@/FE/lib/api-types";
+import { ApiError } from "@/FE/lib/errors";
+import { http } from "@/FE/services/http-client";
+import type { Appointment, MedicalRecord, Pet } from "@/FE/types";
 import {
   APPT_STATUS,
   PAY_STATUS,
@@ -100,7 +101,7 @@ function PetDetailPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["my-pet-detail", id],
     enabled: isCustomer && Number.isInteger(id),
-    queryFn: () => api.get<{ pet: Pet; history: HistoryItem[] }>(`/me/pets/${id}`),
+    queryFn: () => http.get<{ pet: Pet; history: HistoryItem[] }>(`/me/pets/${id}`),
   });
 
   const history = useMemo(

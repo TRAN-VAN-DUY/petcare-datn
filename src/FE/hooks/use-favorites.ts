@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Service } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Service } from "@/FE/types";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 
 // Mảng rỗng dùng chung: nếu mỗi lần render tạo [] mới, các effect phụ thuộc danh sách sẽ chạy lại liên tục
@@ -23,7 +24,7 @@ export function useFavorites() {
   const query = useQuery({
     queryKey,
     enabled: isCustomer,
-    queryFn: () => api.get<Service[]>("/me/favorites"),
+    queryFn: () => http.get<Service[]>("/me/favorites"),
   });
   const services = query.data ?? NO_SERVICES;
   const ids = services.map((s) => s.id);
@@ -52,8 +53,8 @@ export function useFavorites() {
       was ? services.filter((s) => s.id !== service.id) : [...services, service],
     );
     try {
-      if (was) await api.del(`/me/favorites/${service.id}`);
-      else await api.post("/me/favorites", { serviceId: service.id });
+      if (was) await http.del(`/me/favorites/${service.id}`);
+      else await http.post("/me/favorites", { serviceId: service.id });
       toast.success(was ? "Đã bỏ khỏi dịch vụ đã chọn" : "Đã thêm vào dịch vụ đã chọn");
     } catch (error) {
       qc.setQueryData(queryKey, services);
@@ -70,7 +71,7 @@ export function useFavorites() {
       services.filter((s) => !serviceIds.includes(s.id)),
     );
     const results = await Promise.allSettled(
-      serviceIds.map((id) => api.del(`/me/favorites/${id}`)),
+      serviceIds.map((id) => http.del(`/me/favorites/${id}`)),
     );
     const failed = results.filter((r) => r.status === "rejected").length;
     if (failed) toast.error(`Chưa bỏ được ${failed} dịch vụ, bạn thử lại nhé.`);

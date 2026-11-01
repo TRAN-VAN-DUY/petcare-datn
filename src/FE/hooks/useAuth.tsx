@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { AUTH_EXPIRED_EVENT, api, tokenStore } from "@/FE/lib/api";
-import type { AuthUser, Role } from "@/FE/lib/api-types";
+import { AUTH_EXPIRED_EVENT, tokenStore } from "@/FE/services/http-client";
+import { authService } from "@/FE/services/auth.service";
+import type { AuthUser, Role } from "@/FE/types";
 
 export type AppRole = "admin" | "doctor" | "nurse" | "user";
 
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const data = await api.get<{ user: AuthUser }>("/auth/check-login");
+      const data = await authService.checkLogin();
       setUser(data.user);
     } catch {
       setUser(null);
@@ -85,9 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isStaff: role === "admin" || role === "doctor" || role === "nurse",
     hasRole: (r) => roles.includes(r),
     loginWithGoogle: async (credential) => {
-      const data = await api.post<{ user: AuthUser; token: string }>("/auth/google", {
-        token: credential,
-      });
+      const data = await authService.loginWithGoogle(credential);
       tokenStore.set(data.token);
       setUser(data.user);
       return data.user;
@@ -96,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshProfile,
     signOut: async () => {
       try {
-        await api.post("/auth/logout");
+        await authService.logout();
       } catch {
         // phiên đã hết hạn thì bỏ qua
       }

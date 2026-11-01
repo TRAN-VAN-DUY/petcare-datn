@@ -9,9 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { api, type DoctorNotification, formatDateTimeVi } from "@/FE/lib/backend-api";
+import { http } from "@/FE/services/http-client";
+import { type Notification } from "@/FE/types";
+import { formatDateTimeVi } from "@/FE/lib/staff-format";
 
-type NotificationList = { items: DoctorNotification[]; unread: number };
+type NotificationList = { items: Notification[]; unread: number };
 
 // Chuông thông báo của bác sĩ: lịch hẹn mới được đặt với bác sĩ. Tự làm mới mỗi 30 giây.
 export function DoctorNotificationBell() {
@@ -20,7 +22,7 @@ export function DoctorNotificationBell() {
 
   const { data } = useQuery({
     queryKey: ["doctor-notifications"],
-    queryFn: () => api.get<NotificationList>("/doctor/notifications"),
+    queryFn: () => http.get<NotificationList>("/doctor/notifications"),
     refetchInterval: 30_000,
   });
 
@@ -28,16 +30,16 @@ export function DoctorNotificationBell() {
   const unread = data?.unread ?? 0;
 
   const markRead = useMutation({
-    mutationFn: (id: number) => api.put(`/doctor/notifications/${id}/read`),
+    mutationFn: (id: number) => http.put(`/doctor/notifications/${id}/read`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["doctor-notifications"] }),
   });
 
   const markAllRead = useMutation({
-    mutationFn: () => api.put("/doctor/notifications/read-all"),
+    mutationFn: () => http.put("/doctor/notifications/read-all"),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["doctor-notifications"] }),
   });
 
-  const openItem = (item: DoctorNotification) => {
+  const openItem = (item: Notification) => {
     if (!item.is_read) markRead.mutate(item.id);
     if (item.appointment_id) {
       void navigate({

@@ -20,17 +20,11 @@ import {
   type WeekProps,
 } from "@/FE/components/admin/timetable";
 import { UI_PREVIEW } from "@/FE/components/admin/portal-shell";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Appointment, DoctorWeekSchedule } from "@/FE/lib/api-types";
-import {
-  WEEKDAY_LABEL,
-  addDaysIso,
-  mondayOf,
-  useAdminAppointments,
-  useAdminRefresh,
-  useStaff,
-  useWeekSchedules,
-} from "@/FE/lib/admin-api";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Appointment, DoctorWeekSchedule } from "@/FE/types";
+import { WEEKDAY_LABEL, addDaysIso, mondayOf } from "@/FE/lib/date";
+import { useAdminAppointments, useAdminRefresh, useStaff, useWeekSchedules } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -443,7 +437,7 @@ function WorkHoursDialog({ doctor, onClose }: { doctor: DoctorWeekSchedule; onCl
     }
     setSaving(true);
     try {
-      await api.put(`/admin/doctors/${doctor.doctorId}/schedule`, {
+      await http.put(`/admin/doctors/${doctor.doctorId}/schedule`, {
         days: days
           .filter((d) => d.on)
           .map(({ weekday, startTime, endTime }) => ({ weekday, startTime, endTime })),

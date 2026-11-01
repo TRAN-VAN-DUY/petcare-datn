@@ -16,7 +16,7 @@ import {
   formatVND,
   todayVN,
 } from "@/FE/lib/format";
-import { useAdminAppointments, useLeaves } from "@/FE/lib/admin-api";
+import { useAdminAppointments, useLeaves } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,

@@ -15,14 +15,9 @@ import {
 } from "@/FE/components/ui/dialog";
 import { Input } from "@/FE/components/ui/input";
 import { Textarea } from "@/FE/components/ui/textarea";
-import {
-  api,
-  APPOINTMENT_STATUS_LABEL,
-  type DoctorAppointmentDetail,
-  formatDateTimeVi,
-  type MedicalRecordRow,
-  PAYMENT_STATUS_LABEL,
-} from "@/FE/lib/backend-api";
+import { http } from "@/FE/services/http-client";
+import { APPOINTMENT_STATUS_LABEL, formatDateTimeVi, PAYMENT_STATUS_LABEL } from "@/FE/lib/staff-format";
+import { type DoctorAppointmentDetail, type MedicalRecordRow } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
 import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 
@@ -58,7 +53,7 @@ function AppointmentDetailPage() {
     error,
   } = useQuery({
     queryKey: ["doctor-appointment", appointmentId],
-    queryFn: () => api.get<DoctorAppointmentDetail>(`/doctor/appointments/${appointmentId}`),
+    queryFn: () => http.get<DoctorAppointmentDetail>(`/doctor/appointments/${appointmentId}`),
   });
 
   if (isLoading) {
@@ -124,7 +119,7 @@ function AppointmentForm({ detail }: { detail: DoctorAppointmentDetail }) {
 
   const saveMutation = useMutation({
     mutationFn: (complete: boolean) =>
-      api.put(`/doctor/appointments/${detail.id}/record`, {
+      http.put(`/doctor/appointments/${detail.id}/record`, {
         notes: notes.trim(),
         healthStatus: healthStatus.trim() || undefined,
         weightKg: weightKg ? Number(weightKg) : undefined,

@@ -24,7 +24,7 @@ import {
 } from "@/FE/components/ui/select";
 import { useFavorites } from "@/FE/hooks/use-favorites";
 import { cn } from "@/FE/lib/utils";
-import { useCategories, useServices } from "@/FE/lib/public-api";
+import { useCategories, useServices } from "@/FE/hooks/queries/use-public";
 import { ServiceCard } from "@/FE/components/service-card";
 
 export const Route = createFileRoute("/dich-vu")({

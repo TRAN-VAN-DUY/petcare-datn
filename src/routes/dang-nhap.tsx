@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Loader2, PawPrint } from "lucide-react";
 import { useAuth } from "@/FE/hooks/useAuth";
 import { GoogleSignInButton } from "@/FE/components/google-sign-in";
-import { ApiError, errorMessage } from "@/FE/lib/api";
-import type { Role } from "@/FE/lib/api-types";
+import { ApiError, errorMessage } from "@/FE/lib/errors";
+import type { Role } from "@/FE/types";
 
 export const Route = createFileRoute("/dang-nhap")({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string } => {

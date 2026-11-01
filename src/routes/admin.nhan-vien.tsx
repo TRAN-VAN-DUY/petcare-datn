@@ -2,11 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Pencil, SearchX, UserCog, UserPlus } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { AccountStatus, Role, User } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { AccountStatus, Role, User } from "@/FE/types";
 import { ROLE_NAME } from "@/FE/lib/format";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { useAdminRefresh, useDebounced, useStaff } from "@/FE/lib/admin-api";
+import { useAdminRefresh, useStaff } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -234,7 +236,7 @@ function StaffDialog({ staff, onClose }: { staff: User | null; onClose: () => vo
     const email = form.email.trim().toLowerCase();
     if (staff || !EMAIL.test(email)) return;
     try {
-      const found = await api.get<User | null>("/admin/users/lookup", { email });
+      const found = await http.get<User | null>("/admin/users/lookup", { email });
       if (found) {
         setForm((f) => ({ ...fromUser(found), role: f.role === "CUSTOMER" ? "DOCTOR" : f.role }));
         setLookupNote(
@@ -266,7 +268,7 @@ function StaffDialog({ staff, onClose }: { staff: User | null; onClose: () => vo
         : { avatarUrl: form.avatarUrl || undefined };
     try {
       if (staff) {
-        await api.put(`/admin/staff/${staff.id}`, {
+        await http.put(`/admin/staff/${staff.id}`, {
           fullName: form.fullName.trim(),
           phone: form.phone.trim() || undefined,
           role: form.role,
@@ -274,7 +276,7 @@ function StaffDialog({ staff, onClose }: { staff: User | null; onClose: () => vo
           ...doctorFields,
         });
       } else {
-        await api.post("/admin/staff", {
+        await http.post("/admin/staff", {
           email,
           fullName: form.fullName.trim(),
           phone: form.phone.trim() || undefined,

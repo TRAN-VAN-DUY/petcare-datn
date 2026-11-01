@@ -14,8 +14,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { useServices } from "@/FE/lib/public-api";
-import type { Service } from "@/FE/lib/api-types";
+import { useServices } from "@/FE/hooks/queries/use-public";
+import type { Service } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
 
 // Icon theo loại dịch vụ (tên loại lấy từ API)

@@ -13,8 +13,8 @@ import { Button } from "@/FE/components/ui/button";
 import { Badge } from "@/FE/components/ui/badge";
 import { CancelAppointmentButton, canCancelAppointment } from "@/FE/components/cancel-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { api } from "@/FE/lib/api";
-import type { Appointment } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { Appointment } from "@/FE/types";
 import {
   APPT_STATUS,
   PAY_METHOD,
@@ -76,7 +76,7 @@ function MyAppointmentsPage() {
   } = useQuery({
     queryKey: ["my-appointments", user?.id, null, ""],
     enabled: isCustomer,
-    queryFn: () => api.get<Appointment[]>("/me/appointments"),
+    queryFn: () => http.get<Appointment[]>("/me/appointments"),
   });
 
   const groups = useMemo(() => {

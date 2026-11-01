@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { BadgeCheck, CircleDollarSign, Hourglass, ReceiptText } from "lucide-react";
-import type { Appointment } from "@/FE/lib/api-types";
+import type { Appointment } from "@/FE/types";
 import { PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
-import { useAdminAppointments, useAdminRefresh, useDebounced } from "@/FE/lib/admin-api";
+import { useAdminAppointments, useAdminRefresh } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,

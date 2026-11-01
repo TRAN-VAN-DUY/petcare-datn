@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, ListFilter, Stethoscope } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { api } from "@/FE/lib/api";
-import type { Appointment, AppointmentStatus, MedicalRecord, Pet } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { Appointment, AppointmentStatus, MedicalRecord, Pet } from "@/FE/types";
 import { APPT_STATUS } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import { AppointmentCard, RecordBody } from "@/FE/components/appointment-history";
@@ -57,7 +57,7 @@ function RecordsPage() {
   const { data: pets = [] } = useQuery({
     queryKey: ["my-pets", user?.id],
     enabled: isCustomer,
-    queryFn: () => api.get<Pet[]>("/me/pets"),
+    queryFn: () => http.get<Pet[]>("/me/pets"),
   });
 
   const {
@@ -68,7 +68,7 @@ function RecordsPage() {
   } = useQuery({
     queryKey: ["my-appointments", user?.id, petId, status],
     enabled: isCustomer,
-    queryFn: () => api.get<Appointment[]>("/me/appointments", { petId, status }),
+    queryFn: () => http.get<Appointment[]>("/me/appointments", { petId, status }),
   });
 
   if (!loading && !user) {
@@ -271,7 +271,7 @@ function PetRecords({ pet }: { pet: Pet }) {
   const { data, isLoading } = useQuery({
     queryKey: ["my-pet-detail", pet.id],
     queryFn: () =>
-      api.get<{ pet: Pet; appointments: Appointment[]; records: MedicalRecord[] }>(
+      http.get<{ pet: Pet; appointments: Appointment[]; records: MedicalRecord[] }>(
         `/me/pets/${pet.id}`,
       ),
   });

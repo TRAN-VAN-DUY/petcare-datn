@@ -6,7 +6,7 @@ import { CountUp } from "@/FE/components/motion-extra";
 import { HeroGather } from "@/FE/components/hero-gather";
 import { DirectorSlider } from "@/FE/components/director-slider";
 import { ReviewMarquee } from "@/FE/components/review-marquee";
-import { useCategories, useHome, useServices } from "@/FE/lib/public-api";
+import { useCategories, useHome, useServices } from "@/FE/hooks/queries/use-public";
 import { formatApiDate } from "@/FE/lib/format";
 import careDoctor from "@/FE/assets/doctor-lan-chi.jpg";
 import careTech from "@/FE/assets/pet-vet.jpg";

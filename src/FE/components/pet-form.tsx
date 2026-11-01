@@ -12,8 +12,10 @@ import {
   SelectValue,
 } from "@/FE/components/ui/select";
 import { DialogDescription, DialogTitle } from "@/FE/components/ui/dialog";
-import { ApiError, api, errorMessage, uploadImage } from "@/FE/lib/api";
-import type { Pet, PetInput } from "@/FE/lib/api-types";
+import { ApiError, errorMessage } from "@/FE/lib/errors";
+import { http } from "@/FE/services/http-client";
+import { uploadImage } from "@/FE/services/upload.service";
+import type { Pet, PetInput } from "@/FE/types";
 import { todayVN } from "@/FE/lib/format";
 import { PetPhotoPicker, shrinkPhoto } from "@/FE/components/pet-photo-picker";
 
@@ -149,8 +151,8 @@ export function PetFormView({ pet, onDone }: { pet: Pet | null; onDone: () => vo
     if (photoUrl) body.avatarUrl = photoUrl;
 
     try {
-      if (pet) await api.put<Pet>(`/me/pets/${pet.id}`, body);
-      else await api.post<Pet>("/me/pets", body);
+      if (pet) await http.put<Pet>(`/me/pets/${pet.id}`, body);
+      else await http.post<Pet>("/me/pets", body);
       toast.success(pet ? `Đã cập nhật thông tin bé ${body.name}` : `Đã thêm bé ${body.name}`);
       onDone();
     } catch (error) {

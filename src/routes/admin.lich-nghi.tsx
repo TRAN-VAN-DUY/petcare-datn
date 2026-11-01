@@ -2,10 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarOff, Check, X } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { LeaveRequest, LeaveStatus } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { LeaveRequest, LeaveStatus } from "@/FE/types";
 import { LEAVE_SESSION, LEAVE_STATE, formatApiDate, formatApiDateTime } from "@/FE/lib/format";
-import { WEEKDAY_LABEL, useAdminRefresh, useLeaves, weekdayOf } from "@/FE/lib/admin-api";
+import { WEEKDAY_LABEL, weekdayOf } from "@/FE/lib/date";
+import { useAdminRefresh, useLeaves } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -47,7 +49,7 @@ function LeavesPage() {
   ) => {
     setBusyId(leave.id);
     try {
-      await api.put(`/admin/leaves/${leave.id}`, { status: next, rejectReason });
+      await http.put(`/admin/leaves/${leave.id}`, { status: next, rejectReason });
       toast.success(next === "APPROVED" ? "Đã duyệt đơn nghỉ" : "Đã từ chối đơn nghỉ");
       refresh("leaves", "schedules");
       setRejecting(null);

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { QrCode } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Appointment, PaymentQr } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Appointment, PaymentQr } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
 import { AdminButton, AdminDialog, InfoRow, LoadingBlock } from "@/FE/components/admin/admin-ui";
 
@@ -26,7 +27,7 @@ export function CounterPaymentDialog({
   const createQr = async () => {
     setLoadingQr(true);
     try {
-      setQr(await api.post<PaymentQr>(`/staff/appointments/${appt.id}/payment-qr`));
+      setQr(await http.post<PaymentQr>(`/staff/appointments/${appt.id}/payment-qr`));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -37,7 +38,7 @@ export function CounterPaymentDialog({
   const confirm = async () => {
     setConfirming(true);
     try {
-      await api.post(`/staff/appointments/${appt.id}/confirm-payment`);
+      await http.post(`/staff/appointments/${appt.id}/confirm-payment`);
       toast.success("Đã ghi nhận thanh toán");
       onPaid();
       onClose();

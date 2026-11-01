@@ -11,8 +11,9 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Appointment, AppointmentStatus } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Appointment, AppointmentStatus } from "@/FE/types";
 import {
   APPT_STATUS,
   PAY_METHOD,
@@ -21,15 +22,9 @@ import {
   formatVND,
   todayVN,
 } from "@/FE/lib/format";
-import {
-  addDaysIso,
-  mondayOf,
-  useAdminAppointments,
-  useAdminRefresh,
-  useAppointmentDetail,
-  useDebounced,
-  usePublicDoctors,
-} from "@/FE/lib/admin-api";
+import { addDaysIso, mondayOf } from "@/FE/lib/date";
+import { useAdminAppointments, useAdminRefresh, useAppointmentDetail, usePublicDoctors } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,
@@ -100,7 +95,7 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
   };
 
   const setStatus = (status: AppointmentStatus) =>
-    run(() => api.put(`/admin/appointments/${id}/status`, { status }), "Đã cập nhật trạng thái");
+    run(() => http.put(`/admin/appointments/${id}/status`, { status }), "Đã cập nhật trạng thái");
 
   const cancel = async () => {
     if (!cancelReason.trim()) {
@@ -109,7 +104,7 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
     }
     const ok = await run(
       () =>
-        api.put(`/admin/appointments/${id}/status`, {
+        http.put(`/admin/appointments/${id}/status`, {
           status: "CANCELLED",
           cancelReason: cancelReason.trim(),
         }),
@@ -267,7 +262,7 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
                     icon={LogIn}
                     loading={busy}
                     onClick={() =>
-                      void run(() => api.post(`/staff/appointments/${id}/check-in`), "Đã check-in")
+                      void run(() => http.post(`/staff/appointments/${id}/check-in`), "Đã check-in")
                     }
                   >
                     Check-in

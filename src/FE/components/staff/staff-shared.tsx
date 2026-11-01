@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, QrCode } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
 import type {
   ApprovedLeave,
   AppointmentStatus,
   Doctor,
   PaymentQr,
   WorkDay,
-} from "@/FE/lib/api-types";
+} from "@/FE/types";
 import { LEAVE_SESSION, formatVND, todayVN } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import {
@@ -66,7 +67,7 @@ export const fullDate = (iso: string) => `${shortDate(iso)}/${iso.slice(0, 4)}`;
 export function useDoctorList() {
   return useQuery({
     queryKey: ["api", "doctors"],
-    queryFn: () => api.get<Doctor[]>("/doctors"),
+    queryFn: () => http.get<Doctor[]>("/doctors"),
     staleTime: 5 * 60_000,
   });
 }
@@ -204,7 +205,7 @@ export function QrDialog({
 
   useEffect(() => {
     let cancelled = false;
-    api
+    http
       .post<PaymentQr>(path)
       .then((data) => !cancelled && setQr(data))
       .catch((e) => !cancelled && setError(errorMessage(e)))

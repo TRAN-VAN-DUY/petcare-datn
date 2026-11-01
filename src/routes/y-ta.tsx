@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { BackendLoginCard } from "@/FE/components/BackendLoginCard";
+import { StaffLoginCard } from "@/FE/components/portal/staff-login-card";
 import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/FE/components/ui/card";
@@ -37,20 +37,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { useBackendSession } from "@/FE/hooks/useBackendSession";
-import {
-  api,
-  APPOINTMENT_STATUS_LABEL,
-  type AppointmentRow,
-  type AppointmentStatus,
-  dateKeyOf,
-  formatDateTimeVi,
-  type MedicalRecordRow,
-  PAYMENT_STATUS_LABEL,
-  type StaffWeekSchedule,
-  toDateKey,
-  WEEKDAY_LABEL,
-} from "@/FE/lib/backend-api";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { http } from "@/FE/services/http-client";
+import { APPOINTMENT_STATUS_LABEL, dateKeyOf, formatDateTimeVi, PAYMENT_STATUS_LABEL, toDateKey } from "@/FE/lib/staff-format";
+import { type AppointmentRow, type AppointmentStatus, type MedicalRecordRow, type StaffWeekSchedule } from "@/FE/types";
+import { WEEKDAY_LABEL } from "@/FE/lib/date";
 import { formatVND } from "@/FE/lib/format";
 import {
   AdminButton,
@@ -202,7 +193,7 @@ function AppointmentCard({
 }
 
 function NursePortalPage() {
-  const session = useBackendSession();
+  const { user: authUser, loading: authLoading, loginWithGoogle, signOut } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabKey>("home");
@@ -222,7 +213,7 @@ function NursePortalPage() {
   const [paymentTarget, setPaymentTarget] = useState<AppointmentRow | null>(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
 
-  const isStaff = session.user?.role === "NURSE" || session.user?.role === "ADMIN";
+  const isStaff = authUser?.role === "NURSE" || authUser?.role === "ADMIN";
 
   const {
     data: appointments = [],
@@ -231,7 +222,7 @@ function NursePortalPage() {
   } = useQuery({
     queryKey: ["staff-appointments"],
     enabled: isStaff,
-    queryFn: () => api.get<AppointmentRow[]>("/staff/appointments"),
+    queryFn: () => http.get<AppointmentRow[]>("/staff/appointments"),
   });
 
   const weekStart = mondayOf(parseDateKey(selectedWeekDate));
@@ -250,14 +241,14 @@ function NursePortalPage() {
     queryKey: ["staff-week", weekStartKey],
     enabled: isStaff,
     queryFn: () =>
-      api.get<StaffWeekSchedule>("/staff/doctor-schedules", { weekStart: weekStartKey }),
+      http.get<StaffWeekSchedule>("/staff/doctor-schedules", { weekStart: weekStartKey }),
   });
 
   const { data: weekAppointments = [] } = useQuery({
     queryKey: ["staff-week-appointments", weekStartKey],
     enabled: isStaff,
     queryFn: () =>
-      api.get<AppointmentRow[]>("/staff/appointments", { from: weekStartKey, to: weekEndKey }),
+      http.get<AppointmentRow[]>("/staff/appointments", { from: weekStartKey, to: weekEndKey }),
   });
 
   const {
@@ -268,7 +259,7 @@ function NursePortalPage() {
     queryKey: ["staff-records", recordSearch.trim(), recordDoctor, recordPayment],
     enabled: isStaff,
     queryFn: () =>
-      api.get<MedicalRecordRow[]>("/staff/records", {
+      http.get<MedicalRecordRow[]>("/staff/records", {
         keyword: recordSearch.trim() || undefined,
         doctorId: recordDoctor === "all" ? undefined : recordDoctor,
         paymentStatus: recordPayment === "all" ? undefined : recordPayment,
@@ -277,7 +268,7 @@ function NursePortalPage() {
 
   const checkInMutation = useMutation({
     mutationFn: (appointment: AppointmentRow) =>
-      api.post(`/staff/appointments/${appointment.id}/check-in`),
+      http.post(`/staff/appointments/${appointment.id}/check-in`),
     onMutate: (appointment) => setCheckingInId(appointment.id),
     onSettled: () => setCheckingInId(null),
     onSuccess: async (_data, appointment) => {
@@ -291,7 +282,7 @@ function NursePortalPage() {
 
   const confirmPaymentMutation = useMutation({
     mutationFn: (appointment: AppointmentRow) =>
-      api.post(`/staff/appointments/${appointment.id}/confirm-payment`),
+      http.post(`/staff/appointments/${appointment.id}/confirm-payment`),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["staff-appointments"] });
       await queryClient.invalidateQueries({ queryKey: ["staff-week-appointments"] });
@@ -306,18 +297,18 @@ function NursePortalPage() {
       ),
   });
 
-  if (session.isLoading) {
+  if (authLoading) {
     return <div className="px-4 py-24 text-center text-slate-700">Đang tải workspace y tá…</div>;
   }
 
-  if (!session.user) {
+  if (!authUser) {
     return (
-      <BackendLoginCard
+      <StaffLoginCard
         title="Khu vực y tá"
         error={loginError}
         onCredential={(token) => {
           setLoginError(null);
-          session.signInWithGoogle(token).catch((error: Error) => setLoginError(error.message));
+          loginWithGoogle(token).catch((error: Error) => setLoginError(error.message));
         }}
       />
     );
@@ -338,7 +329,7 @@ function NursePortalPage() {
             type="button"
             variant="secondary"
             className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
-            onClick={() => void session.signOut()}
+            onClick={() => void signOut()}
           >
             Đăng xuất
           </Button>
@@ -347,7 +338,7 @@ function NursePortalPage() {
     );
   }
 
-  const nurseName = session.user.fullName?.trim() ?? "";
+  const nurseName = authUser.fullName?.trim() ?? "";
   const nurseDisplayName = nurseName ? `Y tá ${nurseName}` : "Y tá";
   const nurseInitials =
     nurseName
@@ -405,7 +396,7 @@ function NursePortalPage() {
   };
 
   const handleSignOut = async () => {
-    await session.signOut();
+    await signOut();
     void navigate({ to: "/" });
   };
 
@@ -455,9 +446,9 @@ function NursePortalPage() {
                   aria-label="Mở menu tài khoản y tá"
                   className="flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
                 >
-                  {session.user.avatarUrl ? (
+                  {authUser.avatarUrl ? (
                     <img
-                      src={session.user.avatarUrl}
+                      src={authUser.avatarUrl}
                       alt=""
                       className="size-10 rounded-full object-cover shadow-sm"
                     />

@@ -2,10 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { FolderPlus, PackageSearch, Pencil, Plus, Star } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Category, Service } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Category, Service } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
-import { useAdminRefresh, useAdminServices, useCategories, useDebounced } from "@/FE/lib/admin-api";
+import { useAdminRefresh, useAdminServices, useCategories } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -267,8 +269,8 @@ function ServiceDialog({
       status: form.status,
     };
     try {
-      if (service) await api.put(`/admin/services/${service.id}`, payload);
-      else await api.post("/admin/services", payload);
+      if (service) await http.put(`/admin/services/${service.id}`, payload);
+      else await http.post("/admin/services", payload);
       refresh("services", "public-services", "public-home");
       toast.success(
         service ? "Đã lưu dịch vụ. Lịch hẹn đã tạo vẫn giữ giá cũ." : "Đã thêm dịch vụ",
@@ -413,7 +415,7 @@ function CategoryDialog({ onClose }: { onClose: () => void }) {
     }
     setSaving(true);
     try {
-      await api.post("/admin/categories", { name: name.trim() });
+      await http.post("/admin/categories", { name: name.trim() });
       refresh("public-categories");
       toast.success("Đã thêm loại dịch vụ");
       onClose();

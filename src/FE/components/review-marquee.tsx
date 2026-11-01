@@ -2,9 +2,9 @@ import { MessageCircleHeart, Quote, Star } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
 import { Marquee } from "@/FE/components/motion-3d";
 import type { CSSProperties } from "react";
-import { api } from "@/FE/lib/api";
-import type { PublicReview, ReviewSummary } from "@/FE/lib/api-types";
-import { useServices } from "@/FE/lib/public-api";
+import { http } from "@/FE/services/http-client";
+import type { PublicReview, ReviewSummary } from "@/FE/types";
+import { useServices } from "@/FE/hooks/queries/use-public";
 
 /**
  * Nhận xét thật của khách. API chưa có danh sách nhận xét chung nên lấy theo từng dịch vụ
@@ -18,7 +18,7 @@ function useLatestReviews() {
     queries: rated.map((s) => ({
       queryKey: ["public-service-reviews", String(s.id), 10, 0],
       queryFn: () =>
-        api.get<{ summary: ReviewSummary; items: PublicReview[] }>(`/services/${s.id}/reviews`, {
+        http.get<{ summary: ReviewSummary; items: PublicReview[] }>(`/services/${s.id}/reviews`, {
           limit: 10,
           offset: 0,
         }),

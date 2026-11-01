@@ -9,7 +9,7 @@ import { useFavorites } from "@/FE/hooks/use-favorites";
 import { EmptyFavorites, EmptyFavoritesBackdrop } from "@/FE/components/empty-favorites";
 import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
-import type { Service } from "@/FE/lib/api-types";
+import type { Service } from "@/FE/types";
 
 export const Route = createFileRoute("/yeu-thich")({
   head: () => ({

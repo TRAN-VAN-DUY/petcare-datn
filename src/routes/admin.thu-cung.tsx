@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PawPrint, SearchX } from "lucide-react";
-import { api } from "@/FE/lib/api";
-import type { Appointment, Pet } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { Appointment, Pet } from "@/FE/types";
 import {
   APPT_STATUS,
   PET_GENDER,
@@ -11,7 +11,8 @@ import {
   formatApiDateTime,
   formatVND,
 } from "@/FE/lib/format";
-import { useAdminPets, useDebounced } from "@/FE/lib/admin-api";
+import { useAdminPets } from "@/FE/hooks/queries/use-admin";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,
@@ -150,7 +151,7 @@ function PetAvatar({ pet, size = 40 }: { pet: Pet; size?: number }) {
 function PetDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "pet", id],
-    queryFn: () => api.get<{ pet: Pet; appointments: Appointment[] }>(`/admin/pets/${id}`),
+    queryFn: () => http.get<{ pet: Pet; appointments: Appointment[] }>(`/admin/pets/${id}`),
   });
   const pet = data?.pet;
   const appts = data?.appointments ?? [];

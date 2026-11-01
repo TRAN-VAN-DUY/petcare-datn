@@ -15,8 +15,8 @@ import {
 import { Button } from "@/FE/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popover";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { api } from "@/FE/lib/api";
-import type { Appointment, Notification } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { Appointment, Notification } from "@/FE/types";
 import { formatApiDateTime, parseApiDate } from "@/FE/lib/format";
 import {
   customerBellKey,
@@ -195,14 +195,14 @@ export function NotificationBell() {
     ...BELL_POLL,
     enabled: isCustomer,
     queryKey,
-    queryFn: () => api.get<NotificationList>("/me/notifications"),
+    queryFn: () => http.get<NotificationList>("/me/notifications"),
   });
   // Lịch hẹn của khách để dựng thông báo backend chưa gửi (đặt lịch, thanh toán, hủy, khám xong)
   const { data: appts } = useQuery({
     ...BELL_POLL,
     enabled: isCustomer,
     queryKey: ["my-appointments", user?.id, "bell"],
-    queryFn: () => api.get<Appointment[]>("/me/appointments"),
+    queryFn: () => http.get<Appointment[]>("/me/appointments"),
   });
   const [readVersion, setReadVersion] = useState(0);
 
@@ -226,7 +226,7 @@ export function NotificationBell() {
     setReadVersion((v) => v + 1);
     if (!data?.unread) return;
     try {
-      await api.put("/me/notifications/read-all");
+      await http.put("/me/notifications/read-all");
       refresh();
     } catch {
       // thử lại ở lần mở sau
@@ -240,7 +240,7 @@ export function NotificationBell() {
         setReadVersion((v) => v + 1);
       } else {
         try {
-          await api.put(`/me/notifications/${item.serverId}/read`);
+          await http.put(`/me/notifications/${item.serverId}/read`);
           refresh();
         } catch {
           // không chặn việc mở thông báo

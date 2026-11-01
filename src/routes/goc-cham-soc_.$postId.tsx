@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Clock3, Newspaper, Pin } from "lucide-react";
-import { usePost } from "@/FE/lib/public-api";
-import { ApiError } from "@/FE/lib/api";
+import { usePost } from "@/FE/hooks/queries/use-public";
+import { ApiError } from "@/FE/lib/errors";
 import { formatApiDate } from "@/FE/lib/format";
 
 // Route không lồng trong /goc-cham-soc (dấu _ ở tên file) nên trang danh sách không cần <Outlet />

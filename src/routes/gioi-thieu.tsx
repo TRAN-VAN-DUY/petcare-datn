@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { useDoctors, useHome } from "@/FE/lib/public-api";
+import { useDoctors, useHome } from "@/FE/hooks/queries/use-public";
 import { CareTabs } from "@/FE/components/care-tabs";
 import { FacilityBento } from "@/FE/components/facility-bento";
 import aboutBanner from "@/FE/assets/slide-exam.jpg";

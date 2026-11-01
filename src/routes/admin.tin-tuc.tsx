@@ -2,10 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Newspaper, Pencil, Pin, Plus, SearchX, Trash2 } from "lucide-react";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { Post } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { Post } from "@/FE/types";
 import { formatApiDateTime, parseApiDate } from "@/FE/lib/format";
-import { matches, useAdminPosts, useAdminRefresh } from "@/FE/lib/admin-api";
+import { matches } from "@/FE/lib/date";
+import { useAdminPosts, useAdminRefresh } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -68,7 +70,7 @@ function PostsPage() {
     if (!deleting) return;
     setBusy(true);
     try {
-      await api.del(`/admin/posts/${deleting.id}`);
+      await http.del(`/admin/posts/${deleting.id}`);
       toast.success("Đã xoá bài viết");
       setDeleting(null);
       refresh("posts", "public-posts", "public-home");
@@ -254,8 +256,8 @@ function PostDialog({ post, onClose }: { post: Post | null; onClose: () => void 
       expireAt: form.expireAt || undefined,
     };
     try {
-      if (post) await api.put(`/admin/posts/${post.id}`, payload);
-      else await api.post("/admin/posts", payload);
+      if (post) await http.put(`/admin/posts/${post.id}`, payload);
+      else await http.post("/admin/posts", payload);
       refresh("posts", "public-posts", "public-home");
       toast.success(form.status === "PUBLISHED" ? "Đã lưu và đăng bài" : "Đã lưu bản nháp");
       onClose();

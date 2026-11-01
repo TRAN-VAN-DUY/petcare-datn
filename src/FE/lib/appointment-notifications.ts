@@ -1,4 +1,4 @@
-import type { Appointment, LeaveRequest, Notification } from "@/FE/lib/api-types";
+import type { Appointment, LeaveRequest, Notification } from "@/FE/types";
 import {
   LEAVE_SESSION,
   formatApiDate,

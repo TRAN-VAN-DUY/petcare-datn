@@ -22,10 +22,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { useFavorites } from "@/FE/hooks/use-favorites";
-import { api } from "@/FE/lib/api";
-import type { PublicReview, ReviewSummary } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import type { PublicReview, ReviewSummary } from "@/FE/types";
 import { formatApiDate, formatVND } from "@/FE/lib/format";
-import { useService, useServices } from "@/FE/lib/public-api";
+import { useService, useServices } from "@/FE/hooks/queries/use-public";
 import { cn } from "@/FE/lib/utils";
 import { ServiceGallery } from "@/FE/components/service-gallery";
 import { ServiceCard } from "@/FE/components/service-card";
@@ -66,7 +66,7 @@ function ServiceDetailPage() {
     queryKey: ["public-service-reviews-pages", serviceId],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      api.get<{ summary: ReviewSummary; items: PublicReview[] }>(`/services/${serviceId}/reviews`, {
+      http.get<{ summary: ReviewSummary; items: PublicReview[] }>(`/services/${serviceId}/reviews`, {
         limit: REVIEW_PAGE,
         offset: pageParam,
       }),

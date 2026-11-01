@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/FE/lib/api";
-import type { HomeContent } from "@/FE/lib/api-types";
-import { useHome } from "@/FE/lib/public-api";
-import { useAdminRefresh } from "@/FE/lib/admin-api";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import type { HomeContent } from "@/FE/types";
+import { useHome } from "@/FE/hooks/queries/use-public";
+import { useAdminRefresh } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -75,7 +76,7 @@ function ContentForm({
     e.preventDefault();
     setSaving(true);
     try {
-      await api.put(`/admin/contents/${block.key}`, { title: title.trim(), body: body.trim() });
+      await http.put(`/admin/contents/${block.key}`, { title: title.trim(), body: body.trim() });
       refresh("public-home");
       toast.success(`Đã lưu “${block.title}”`);
     } catch (err) {

@@ -6,8 +6,10 @@ import { Button } from "@/FE/components/ui/button";
 import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { api, errorMessage, uploadImage } from "@/FE/lib/api";
-import type { AuthUser } from "@/FE/lib/api-types";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
+import { uploadImage } from "@/FE/services/upload.service";
+import type { AuthUser } from "@/FE/types";
 import { ROLE_NAME } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/tai-khoan")({
@@ -94,7 +96,7 @@ function AccountPage() {
     }
     setSaving(true);
     try {
-      const updated = await api.put<AuthUser>("/me/profile", {
+      const updated = await http.put<AuthUser>("/me/profile", {
         fullName: form.full_name.trim(),
         phone: form.phone.trim() || undefined,
         address: form.address.trim() || undefined,

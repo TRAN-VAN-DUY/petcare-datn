@@ -5,7 +5,8 @@ import { Check, ChevronDown, Loader2, QrCode, Star, Stethoscope } from "lucide-r
 import { Button } from "@/FE/components/ui/button";
 import { Badge } from "@/FE/components/ui/badge";
 import { CancelAppointmentButton, canCancelAppointment } from "@/FE/components/cancel-appointment";
-import { api, errorMessage } from "@/FE/lib/api";
+import { http } from "@/FE/services/http-client";
+import { errorMessage } from "@/FE/lib/errors";
 import type {
   Appointment,
   AppointmentDetail,
@@ -13,7 +14,7 @@ import type {
   PaymentQr,
   PaymentStatus,
   Review,
-} from "@/FE/lib/api-types";
+} from "@/FE/types";
 import {
   APPT_STATUS,
   PAY_METHOD,
@@ -158,7 +159,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
     refetch,
   } = useQuery({
     queryKey: ["my-appointment", id],
-    queryFn: () => api.get<AppointmentDetail>(`/me/appointments/${id}`),
+    queryFn: () => http.get<AppointmentDetail>(`/me/appointments/${id}`),
   });
 
   if (isLoading) {
@@ -259,7 +260,7 @@ function PaymentBox({ appointmentId, amount }: { appointmentId: number; amount: 
     enabled: !!qr,
     refetchInterval: (q) => (q.state.data?.paymentStatus === "PAID" ? false : 4000),
     queryFn: () =>
-      api.get<{ paymentStatus: PaymentStatus }>(`/me/appointments/${appointmentId}/payment-status`),
+      http.get<{ paymentStatus: PaymentStatus }>(`/me/appointments/${appointmentId}/payment-status`),
   });
   const paid = payment?.paymentStatus === "PAID";
 
@@ -273,7 +274,7 @@ function PaymentBox({ appointmentId, amount }: { appointmentId: number; amount: 
   const createQr = async () => {
     setCreating(true);
     try {
-      setQr(await api.post<PaymentQr>(`/me/appointments/${appointmentId}/payment-qr`));
+      setQr(await http.post<PaymentQr>(`/me/appointments/${appointmentId}/payment-qr`));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -380,7 +381,7 @@ function ReviewForm({ appt }: { appt: AppointmentDetail }) {
     }
     setSaving(true);
     try {
-      await api.put<Review[]>(`/me/appointments/${appt.id}/reviews`, { reviews });
+      await http.put<Review[]>(`/me/appointments/${appt.id}/reviews`, { reviews });
       toast.success("Cảm ơn bạn đã đánh giá");
       void qc.invalidateQueries({ queryKey: ["my-appointment", appt.id] });
       void qc.invalidateQueries({ queryKey: ["notifications"] });

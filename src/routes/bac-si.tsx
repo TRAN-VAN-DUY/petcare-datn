@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import defaultDoctorAvatar from "@/FE/assets/doctor-minh-anh.jpg";
 import heroPets from "@/FE/assets/hero-pets.jpg";
 import petVet from "@/FE/assets/pet-vet.jpg";
-import { BackendLoginCard } from "@/FE/components/BackendLoginCard";
+import { StaffLoginCard } from "@/FE/components/portal/staff-login-card";
 import { CountUp } from "@/FE/components/CountUp";
 import { DoctorNotificationBell } from "@/FE/components/DoctorNotificationBell";
 import { Badge } from "@/FE/components/ui/badge";
@@ -50,21 +50,17 @@ import {
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
 import { Textarea } from "@/FE/components/ui/textarea";
-import { useBackendSession } from "@/FE/hooks/useBackendSession";
-import {
-  type AppointmentRow,
-  type AppointmentStatus,
-  api,
-  dateKeyOf,
-  type DoctorWeekSchedule,
-} from "@/FE/lib/backend-api";
+import { useAuth } from "@/FE/hooks/useAuth";
+import { type AppointmentRow, type AppointmentStatus, type DoctorOwnWeek } from "@/FE/types";
+import { http } from "@/FE/services/http-client";
+import { dateKeyOf } from "@/FE/lib/staff-format";
 import { formatDateTime, formatVND } from "@/FE/lib/format";
 import { DateField } from "@/FE/components/DateField";
 import { AdminButton, Panel, SearchBox, fieldClass } from "@/FE/components/admin/admin-ui";
 import { Timetable, WeekPicker } from "@/FE/components/admin/timetable";
-import { mondayOf } from "@/FE/lib/admin-api";
+import { mondayOf } from "@/FE/lib/date";
 import { cn } from "@/FE/lib/utils";
-import { formatDateTimeVi, PAYMENT_STATUS_LABEL } from "@/FE/lib/backend-api";
+import { formatDateTimeVi, PAYMENT_STATUS_LABEL } from "@/FE/lib/staff-format";
 import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 
 type QueueItem = {
@@ -306,8 +302,8 @@ export const Route = createFileRoute("/bac-si")({
 });
 
 function DoctorPortalPage() {
-  const session = useBackendSession();
-  const user = session.user;
+  const { user: authUser, loading: authLoading, loginWithGoogle, signOut } = useAuth();
+  const user = authUser;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const activeTab = Route.useSearch().tab ?? "home";
@@ -336,19 +332,19 @@ function DoctorPortalPage() {
   } = useQuery({
     queryKey: ["doctor-appointments"],
     enabled: isDoctor,
-    queryFn: () => api.get<AppointmentRow[]>("/doctor/appointments"),
+    queryFn: () => http.get<AppointmentRow[]>("/doctor/appointments"),
   });
 
   const { data: week } = useQuery({
     queryKey: ["doctor-schedule", selectedScheduleDate],
     enabled: isDoctor,
     queryFn: () =>
-      api.get<DoctorWeekSchedule>("/doctor/schedule", { weekStart: selectedScheduleDate }),
+      http.get<DoctorOwnWeek>("/doctor/schedule", { weekStart: selectedScheduleDate }),
   });
 
   const leaveMutation = useMutation({
     mutationFn: () =>
-      api.post("/doctor/leaves", {
+      http.post("/doctor/leaves", {
         leaveDate: leaveForm.date,
         session: leaveForm.shift === "sang" ? "MORNING" : "AFTERNOON",
         reason: leaveForm.reason.trim(),
@@ -388,24 +384,24 @@ function DoctorPortalPage() {
     activeTab,
     isProfilePage,
     isAppointmentDetail,
-    session.isLoading,
+    authLoading,
     isDoctor,
     appointmentsLoading,
     week,
   ]);
 
-  if (session.isLoading) {
+  if (authLoading) {
     return <div className="px-4 py-24 text-center text-slate-700">Đang tải workspace bác sĩ…</div>;
   }
 
   if (!user) {
     return (
-      <BackendLoginCard
+      <StaffLoginCard
         title="Khu vực bác sĩ"
         error={loginError}
         onCredential={(token) => {
           setLoginError(null);
-          session.signInWithGoogle(token).catch((error: Error) => setLoginError(error.message));
+          loginWithGoogle(token).catch((error: Error) => setLoginError(error.message));
         }}
       />
     );
@@ -424,7 +420,7 @@ function DoctorPortalPage() {
             type="button"
             variant="secondary"
             className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
-            onClick={() => void session.signOut()}
+            onClick={() => void signOut()}
           >
             Đăng xuất
           </Button>
@@ -541,7 +537,7 @@ function DoctorPortalPage() {
   );
 
   const handleSignOut = async () => {
-    await session.signOut();
+    await signOut();
     void navigate({ to: "/" });
   };
 

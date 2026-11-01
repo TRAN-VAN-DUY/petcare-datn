@@ -13,7 +13,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { usePendingLeaveCount } from "@/FE/lib/admin-api";
+import { usePendingLeaveCount } from "@/FE/hooks/queries/use-admin";
 import { PortalShell, type PortalNavGroup } from "@/FE/components/admin/portal-shell";
 import { AdminNotificationBell } from "@/FE/components/admin/admin-notification-bell";
 

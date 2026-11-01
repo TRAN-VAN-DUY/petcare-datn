@@ -6,9 +6,9 @@ import petCat from "@/FE/assets/pet-cat.jpg";
 import petSpa from "@/FE/assets/pet-spa.jpg";
 import petRabbit from "@/FE/assets/pet-rabbit.jpg";
 import { cn } from "@/FE/lib/utils";
-import { usePosts } from "@/FE/lib/public-api";
+import { usePosts } from "@/FE/hooks/queries/use-public";
 import { formatApiDate } from "@/FE/lib/format";
-import type { Post } from "@/FE/lib/api-types";
+import type { Post } from "@/FE/types";
 
 export const Route = createFileRoute("/goc-cham-soc")({
   head: () => ({
