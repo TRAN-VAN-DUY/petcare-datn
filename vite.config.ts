@@ -11,6 +11,16 @@ const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
 export default defineConfig({
   vite: {
+    server: {
+      // Gọi API qua cùng origin (proxy) để cookie phiên sessionToken được gửi kèm và không bị CORS chặn.
+      // Mặc định trỏ tới backend đã deploy trên Render; đặt VITE_BACKEND_URL để đổi sang backend local.
+      proxy: {
+        "/api": {
+          target: process.env["VITE_BACKEND_URL"] || "https://thu-cung-4amj.onrender.com",
+          changeOrigin: true,
+        },
+      },
+    },
     resolve: {
       alias: {
         "@/assets": `${sourceDirectory}FE/assets`,

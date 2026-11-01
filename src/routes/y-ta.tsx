@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Bell,
   BriefcaseMedical,
   CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -18,10 +17,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BackendLoginCard } from "@/FE/components/BackendLoginCard";
+import { DateField } from "@/FE/components/DateField";
 import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/FE/components/ui/card";
-import { Checkbox } from "@/FE/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -39,234 +39,24 @@ import {
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
 import { Input } from "@/FE/components/ui/input";
-import { useAuth } from "@/FE/hooks/useAuth";
-import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/FE/lib/format";
-import { supabase } from "@/integrations/supabase/client";
+import { useBackendSession } from "@/FE/hooks/useBackendSession";
+import {
+  api,
+  APPOINTMENT_STATUS_LABEL,
+  type AppointmentRow,
+  type AppointmentStatus,
+  dateKeyOf,
+  formatDateTimeVi,
+  type MedicalRecordRow,
+  PAYMENT_STATUS_LABEL,
+  type StaffWeekSchedule,
+  timeOf,
+  toDateKey,
+  WEEKDAY_LABEL,
+} from "@/FE/lib/backend-api";
+import { formatVND } from "@/FE/lib/format";
 
 type TabKey = "home" | "appointments" | "schedule" | "payment" | "records";
-
-type NurseAppointment = {
-  id: string;
-  scheduled_at: string;
-  status: string;
-  payment_status: string;
-  total_amount: number;
-  note: string | null;
-  doctor_id: string | null;
-  pet_id: string;
-  pets: { name: string; species: string } | null;
-  doctors: { full_name: string } | null;
-  profiles: { full_name: string; phone: string | null; email: string } | null;
-  appointment_services: Array<{
-    id: string;
-    is_done: boolean;
-    price: number;
-    services: { name: string } | null;
-  }>;
-};
-
-type NurseRecord = {
-  id: string;
-  appointment_id: string;
-  doctor_id: string | null;
-  diagnosis: string;
-  prescription: string;
-  doctor_note: string;
-  is_completed: boolean;
-  created_at: string;
-  pets: { name: string; species: string } | null;
-  doctors: { full_name: string } | null;
-  appointments: { scheduled_at: string } | null;
-};
-
-type DoctorRow = { id: string; full_name: string; is_active: boolean };
-
-const UNASSIGNED_ROW = "unassigned";
-
-// TODO: dữ liệu giả chỉ để test giao diện. Đặt false để quay lại dữ liệu Supabase thật.
-const USE_FAKE_DATA = true;
-
-const buildFakeTime = (dayOffset: number, hour: number, minute: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + dayOffset);
-  date.setHours(hour, minute, 0, 0);
-  return date.toISOString();
-};
-
-const fakeDoctors: DoctorRow[] = [
-  { id: "fake-doc-1", full_name: "Minh Anh", is_active: true },
-  { id: "fake-doc-2", full_name: "Quốc Huy", is_active: true },
-  { id: "fake-doc-3", full_name: "Thu Hà", is_active: true },
-];
-
-const buildFakeAppointment = (
-  id: string,
-  dayOffset: number,
-  hour: number,
-  minute: number,
-  status: string,
-  paymentStatus: string,
-  pet: { name: string; species: string },
-  doctor: DoctorRow | null | undefined,
-  ownerName: string,
-  serviceName: string,
-  price: number,
-): NurseAppointment => ({
-  id,
-  scheduled_at: buildFakeTime(dayOffset, hour, minute),
-  status,
-  payment_status: paymentStatus,
-  total_amount: price,
-  note: null,
-  doctor_id: doctor?.id ?? null,
-  pet_id: `${id}-pet`,
-  pets: pet,
-  doctors: doctor ? { full_name: doctor.full_name } : null,
-  profiles: {
-    full_name: ownerName,
-    phone: "0900000000",
-    email: `${id}@example.com`,
-  },
-  appointment_services: [
-    { id: `${id}-svc`, is_done: status === "completed", price, services: { name: serviceName } },
-  ],
-});
-
-const fakeAppointments: NurseAppointment[] = [
-  buildFakeAppointment(
-    "fake-apt-1",
-    0,
-    9,
-    0,
-    "confirmed",
-    "unpaid",
-    { name: "Milo", species: "Chó" },
-    fakeDoctors[0],
-    "Lan Anh",
-    "Khám tổng quát",
-    250000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-2",
-    0,
-    10,
-    30,
-    "pending",
-    "unpaid",
-    { name: "Bánh Bao", species: "Mèo" },
-    fakeDoctors[1],
-    "Minh Tú",
-    "Tiêm phòng",
-    180000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-3",
-    0,
-    11,
-    0,
-    "in_progress",
-    "unpaid",
-    { name: "Coco", species: "Chó" },
-    fakeDoctors[0],
-    "Phúc Anh",
-    "Tái khám",
-    120000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-4",
-    0,
-    14,
-    0,
-    "completed",
-    "paid",
-    { name: "Cún Mít", species: "Chó" },
-    fakeDoctors[2],
-    "Hồng Nhung",
-    "Spa & vệ sinh",
-    350000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-5",
-    1,
-    8,
-    30,
-    "confirmed",
-    "unpaid",
-    { name: "Mochi", species: "Chó" },
-    null,
-    "Hoàng Nam",
-    "Tiêm phòng",
-    180000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-6",
-    1,
-    15,
-    0,
-    "confirmed",
-    "paid",
-    { name: "Pudding", species: "Mèo" },
-    fakeDoctors[1],
-    "Đức Huy",
-    "Khám da",
-    200000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-7",
-    -2,
-    9,
-    30,
-    "completed",
-    "unpaid",
-    { name: "Daisy", species: "Mèo" },
-    fakeDoctors[2],
-    "Thảo Vy",
-    "Khám tổng quát",
-    250000,
-  ),
-  buildFakeAppointment(
-    "fake-apt-8",
-    2,
-    10,
-    0,
-    "confirmed",
-    "unpaid",
-    { name: "Bông", species: "Chó" },
-    fakeDoctors[0],
-    "Thu Trang",
-    "Phẫu thuật nhỏ",
-    300000,
-  ),
-];
-
-const fakeRecords: NurseRecord[] = [
-  {
-    id: "fake-rec-1",
-    appointment_id: "fake-apt-4",
-    doctor_id: "fake-doc-3",
-    diagnosis: "Viêm da nhẹ",
-    prescription: "Thuốc bôi ngoài da, 7 ngày",
-    doctor_note: "Tái khám sau 1 tuần để kiểm tra vùng da.",
-    is_completed: true,
-    created_at: buildFakeTime(0, 15, 0),
-    pets: { name: "Cún Mít", species: "Chó" },
-    doctors: { full_name: "Thu Hà" },
-    appointments: { scheduled_at: buildFakeTime(0, 14, 0) },
-  },
-  {
-    id: "fake-rec-2",
-    appointment_id: "fake-apt-7",
-    doctor_id: "fake-doc-3",
-    diagnosis: "Dị ứng thức ăn, theo dõi tiêu hóa",
-    prescription: "Thức ăn chuyên biệt, 14 ngày",
-    doctor_note: "Theo dõi thêm 2 tuần trước khi đổi thực đơn.",
-    is_completed: false,
-    created_at: buildFakeTime(-2, 10, 0),
-    pets: { name: "Daisy", species: "Mèo" },
-    doctors: { full_name: "Thu Hà" },
-    appointments: { scheduled_at: buildFakeTime(-2, 9, 30) },
-  },
-];
 
 const navItems: { key: TabKey; label: string; icon: typeof House }[] = [
   { key: "home", label: "Trang chủ", icon: House },
@@ -276,26 +66,17 @@ const navItems: { key: TabKey; label: string; icon: typeof House }[] = [
   { key: "records", label: "Hồ sơ bệnh án", icon: PawPrint },
 ];
 
-const weekdayLabels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
-
-const statusTone: Record<string, string> = {
-  pending: "border-amber-200 bg-amber-50 text-amber-900",
-  confirmed: "border-teal-200 bg-teal-50 text-teal-900",
-  in_progress: "border-sky-200 bg-sky-50 text-sky-900",
-  completed: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  cancelled: "border-slate-300 bg-slate-100 text-slate-700",
+const statusTone: Record<AppointmentStatus, string> = {
+  BOOKED: "border-teal-200 bg-teal-50 text-teal-900",
+  CHECKED_IN: "border-sky-200 bg-sky-50 text-sky-900",
+  IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-900",
+  COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  CANCELLED: "border-slate-300 bg-slate-100 text-slate-700",
 };
 
 const paymentTone: Record<string, string> = {
-  unpaid: "border-amber-200 bg-amber-50 text-amber-900",
-  paid: "border-emerald-200 bg-emerald-50 text-emerald-900",
-};
-
-const createDateKey = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  UNPAID: "border-amber-200 bg-amber-50 text-amber-900",
+  PAID: "border-emerald-200 bg-emerald-50 text-emerald-900",
 };
 
 const parseDateKey = (key: string) => {
@@ -309,28 +90,18 @@ const addDays = (date: Date, days: number) => {
   return next;
 };
 
-const getWeekStart = (key: string) => {
-  const date = parseDateKey(key);
-  return addDays(date, -((date.getDay() + 6) % 7));
-};
-
 const formatDayMonth = (date: Date) =>
   `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
 
-const formatClock = (value: string) => {
-  const date = new Date(value);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-};
+const weekdayOfDate = (date: Date) => (date.getDay() === 0 ? 7 : date.getDay());
 
-const getServiceNames = (item: NurseAppointment) => {
-  const names = item.appointment_services.map((service) => service.services?.name).filter(Boolean);
-  return names.length > 0 ? names.join(", ") : "Chưa có dịch vụ";
-};
+// Tuần bắt đầu từ thứ Hai, khớp với backend.
+const mondayOf = (date: Date) => addDays(date, -(weekdayOfDate(date) - 1));
 
-// Gom các lịch hẹn đã sắp xếp theo thời gian thành nhóm theo ngày.
-const groupByDate = <T extends { scheduled_at: string }>(items: T[]) =>
+// Gom lịch hẹn đã sắp xếp theo thời gian thành nhóm theo ngày.
+const groupByDate = <T extends { start_at: string }>(items: T[]) =>
   items.reduce<Array<{ key: string; items: T[] }>>((groups, item) => {
-    const key = createDateKey(new Date(item.scheduled_at));
+    const key = dateKeyOf(item.start_at);
     const lastGroup = groups[groups.length - 1];
     if (lastGroup && lastGroup.key === key) {
       lastGroup.items.push(item);
@@ -356,49 +127,37 @@ export const Route = createFileRoute("/y-ta")({
 
 function AppointmentCard({
   appointment,
-  checkingIn,
+  busy,
   onCheckIn,
   onPayment,
 }: {
-  appointment: NurseAppointment;
-  checkingIn: boolean;
-  onCheckIn: (appointment: NurseAppointment) => void;
-  onPayment: (appointment: NurseAppointment) => void;
+  appointment: AppointmentRow;
+  busy: boolean;
+  onCheckIn: (appointment: AppointmentRow) => void;
+  onPayment: (appointment: AppointmentRow) => void;
 }) {
-  const canCheckIn = appointment.status === "confirmed";
-  const canPay = appointment.payment_status === "unpaid";
+  const canCheckIn = appointment.status === "BOOKED";
+  const canPay = appointment.payment_status === "UNPAID" && appointment.status !== "CANCELLED";
 
   return (
     <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
       <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-lg font-semibold text-slate-950">
-              {appointment.pets?.name ?? "Chưa có tên"}
-            </p>
-            <Badge
-              variant="outline"
-              className={statusTone[appointment.status] ?? "border-slate-300 text-slate-800"}
-            >
-              {APPOINTMENT_STATUS[appointment.status] ?? appointment.status}
+            <p className="text-lg font-semibold text-slate-950">{appointment.pet_name}</p>
+            <Badge variant="outline" className={statusTone[appointment.status]}>
+              {APPOINTMENT_STATUS_LABEL[appointment.status]}
             </Badge>
-            <Badge
-              variant="outline"
-              className={
-                paymentTone[appointment.payment_status] ?? "border-slate-300 text-slate-800"
-              }
-            >
-              {PAYMENT_STATUS[appointment.payment_status] ?? appointment.payment_status}
+            <Badge variant="outline" className={paymentTone[appointment.payment_status]}>
+              {PAYMENT_STATUS_LABEL[appointment.payment_status]}
             </Badge>
           </div>
           <p className="text-sm text-slate-700">
-            {appointment.profiles?.full_name ?? "Chưa cập nhật"} · BS.{" "}
-            {appointment.doctors?.full_name ?? "Chưa phân công"}
+            {appointment.customer_name} · BS. {appointment.doctor_name}
           </p>
-          <p className="text-sm text-slate-800">{getServiceNames(appointment)}</p>
           <p className="flex items-center gap-2 text-xs text-slate-700">
             <Clock3 className="size-3.5 text-teal-700" />
-            {formatDateTime(appointment.scheduled_at)} · Tổng tiền:{" "}
+            {formatDateTimeVi(appointment.start_at)} · Tổng tiền:{" "}
             {formatVND(appointment.total_amount)}
           </p>
         </div>
@@ -408,12 +167,12 @@ function AppointmentCard({
             <Button
               type="button"
               variant="secondary"
-              disabled={checkingIn}
+              disabled={busy}
               onClick={() => onCheckIn(appointment)}
               className="min-h-11 rounded-xl border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100"
             >
               <LogIn className="mr-2 size-4" />
-              {checkingIn ? "Đang check-in..." : "Check-in"}
+              {busy ? "Đang check-in..." : "Check-in"}
             </Button>
           )}
           {canPay && (
@@ -434,10 +193,11 @@ function AppointmentCard({
 }
 
 function NursePortalPage() {
-  const { user, profile, loading, hasRole, signOut } = useAuth();
+  const session = useBackendSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabKey>("home");
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [appointmentSearch, setAppointmentSearch] = useState("");
   const [appointmentFrom, setAppointmentFrom] = useState("");
   const [appointmentTo, setAppointmentTo] = useState("");
@@ -445,48 +205,45 @@ function NursePortalPage() {
   const [paymentSearch, setPaymentSearch] = useState("");
   const [recordSearch, setRecordSearch] = useState("");
   const [recordDoctor, setRecordDoctor] = useState("all");
-  const [selectedWeekDate, setSelectedWeekDate] = useState(() => createDateKey(new Date()));
-  const [checkingInId, setCheckingInId] = useState<string | null>(null);
-  const [paymentTarget, setPaymentTarget] = useState<NurseAppointment | null>(null);
+  const [recordPayment, setRecordPayment] = useState("all");
+  const [selectedWeekDate, setSelectedWeekDate] = useState(() => toDateKey(new Date()));
+  const [checkingInId, setCheckingInId] = useState<number | null>(null);
+  const [paymentTarget, setPaymentTarget] = useState<AppointmentRow | null>(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
-  const [paymentSaving, setPaymentSaving] = useState(false);
+
+  const isStaff = session.user?.role === "NURSE" || session.user?.role === "ADMIN";
 
   const {
     data: appointments = [],
     isLoading: appointmentsLoading,
     isError: appointmentsError,
   } = useQuery({
-    queryKey: ["nurse-appointments"],
-    enabled: USE_FAKE_DATA || Boolean(user),
-    staleTime: USE_FAKE_DATA ? Number.POSITIVE_INFINITY : 0,
-    queryFn: async () => {
-      if (USE_FAKE_DATA) return fakeAppointments;
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(
-          "id,scheduled_at,status,payment_status,total_amount,note,doctor_id,pet_id,pets(name,species),doctors(full_name),profiles:owner_id(full_name,phone,email),appointment_services(id,is_done,price,services(name))",
-        )
-        .neq("status", "cancelled")
-        .order("scheduled_at", { ascending: true });
-      if (error) throw error;
-      return data as unknown as NurseAppointment[];
-    },
+    queryKey: ["staff-appointments"],
+    enabled: isStaff,
+    queryFn: () => api.get<AppointmentRow[]>("/staff/appointments"),
   });
 
-  const { data: doctors = [], isError: doctorsError } = useQuery({
-    queryKey: ["nurse-doctors"],
-    enabled: USE_FAKE_DATA || Boolean(user),
-    staleTime: USE_FAKE_DATA ? Number.POSITIVE_INFINITY : 0,
-    queryFn: async () => {
-      if (USE_FAKE_DATA) return fakeDoctors;
-      const { data, error } = await supabase
-        .from("doctors")
-        .select("id,full_name,is_active")
-        .eq("is_active", true)
-        .order("full_name", { ascending: true });
-      if (error) throw error;
-      return data as DoctorRow[];
-    },
+  const weekStart = mondayOf(parseDateKey(selectedWeekDate));
+  const weekEnd = addDays(weekStart, 6);
+  const weekStartKey = toDateKey(weekStart);
+  const weekEndKey = toDateKey(weekEnd);
+
+  const {
+    data: week,
+    isLoading: scheduleLoading,
+    isError: scheduleError,
+  } = useQuery({
+    queryKey: ["staff-week", weekStartKey],
+    enabled: isStaff,
+    queryFn: () =>
+      api.get<StaffWeekSchedule>("/staff/doctor-schedules", { weekStart: weekStartKey }),
+  });
+
+  const { data: weekAppointments = [] } = useQuery({
+    queryKey: ["staff-week-appointments", weekStartKey],
+    enabled: isStaff,
+    queryFn: () =>
+      api.get<AppointmentRow[]>("/staff/appointments", { from: weekStartKey, to: weekEndKey }),
   });
 
   const {
@@ -494,29 +251,65 @@ function NursePortalPage() {
     isLoading: recordsLoading,
     isError: recordsError,
   } = useQuery({
-    queryKey: ["nurse-medical-records"],
-    enabled: USE_FAKE_DATA || Boolean(user),
-    staleTime: USE_FAKE_DATA ? Number.POSITIVE_INFINITY : 0,
-    queryFn: async () => {
-      if (USE_FAKE_DATA) return fakeRecords;
-      const { data, error } = await supabase
-        .from("medical_records")
-        .select(
-          "id,appointment_id,doctor_id,diagnosis,prescription,doctor_note,is_completed,created_at,pets(name,species),doctors(full_name),appointments(scheduled_at)",
-        )
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as unknown as NurseRecord[];
-    },
+    queryKey: ["staff-records", recordSearch.trim(), recordDoctor, recordPayment],
+    enabled: isStaff,
+    queryFn: () =>
+      api.get<MedicalRecordRow[]>("/staff/records", {
+        keyword: recordSearch.trim() || undefined,
+        doctorId: recordDoctor === "all" ? undefined : recordDoctor,
+        paymentStatus: recordPayment === "all" ? undefined : recordPayment,
+      }),
   });
 
-  if (loading && user) {
+  const checkInMutation = useMutation({
+    mutationFn: (appointment: AppointmentRow) =>
+      api.post(`/staff/appointments/${appointment.id}/check-in`),
+    onMutate: (appointment) => setCheckingInId(appointment.id),
+    onSettled: () => setCheckingInId(null),
+    onSuccess: async (_data, appointment) => {
+      await queryClient.invalidateQueries({ queryKey: ["staff-appointments"] });
+      await queryClient.invalidateQueries({ queryKey: ["staff-week-appointments"] });
+      toast.success(`Đã check-in cho ${appointment.pet_name}.`);
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Check-in thất bại, vui lòng thử lại."),
+  });
+
+  const confirmPaymentMutation = useMutation({
+    mutationFn: (appointment: AppointmentRow) =>
+      api.post(`/staff/appointments/${appointment.id}/confirm-payment`),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["staff-appointments"] });
+      await queryClient.invalidateQueries({ queryKey: ["staff-week-appointments"] });
+      setPaymentTarget(null);
+      toast.success("Đã ghi nhận thanh toán tại quầy.");
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Không cập nhật được thanh toán, vui lòng thử lại.",
+      ),
+  });
+
+  if (session.isLoading) {
     return <div className="px-4 py-24 text-center text-slate-700">Đang tải workspace y tá…</div>;
   }
 
-  const canPreview = !user || hasRole("nurse") || hasRole("admin");
+  if (!session.user) {
+    return (
+      <BackendLoginCard
+        title="Khu vực y tá"
+        error={loginError}
+        onCredential={(token) => {
+          setLoginError(null);
+          session.signInWithGoogle(token).catch((error: Error) => setLoginError(error.message));
+        }}
+      />
+    );
+  }
 
-  if (user && !canPreview) {
+  if (!isStaff) {
     return (
       <div className="mx-auto max-w-lg px-4 py-24 text-center">
         <h1 className="text-3xl font-bold text-slate-950">Không có quyền truy cập</h1>
@@ -528,44 +321,54 @@ function NursePortalPage() {
             <Link to="/">Về trang chủ</Link>
           </Button>
           <Button
-            asChild
+            type="button"
             variant="secondary"
             className="min-h-11 border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
+            onClick={() => void session.signOut()}
           >
-            <Link to="/quan-tri">Khu vực nhân viên</Link>
+            Đăng xuất
           </Button>
         </div>
       </div>
     );
   }
 
-  const todayKey = createDateKey(new Date());
-  const tomorrowKey = createDateKey(addDays(parseDateKey(todayKey), 1));
-  const dateKeyOf = (value: string) => createDateKey(new Date(value));
+  const nurseName = session.user.fullName?.trim() ?? "";
+  const nurseDisplayName = nurseName ? `Y tá ${nurseName}` : "Y tá";
+  const nurseInitials =
+    nurseName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(-2)
+      .map((word) => word[0]?.toUpperCase() ?? "")
+      .join("") || "YT";
+
+  const todayKey = toDateKey(new Date());
+  const tomorrowKey = toDateKey(addDays(parseDateKey(todayKey), 1));
+  const sortedAppointments = [...appointments].sort((a, b) => a.start_at.localeCompare(b.start_at));
+  const todayAppointments = sortedAppointments.filter(
+    (item) => dateKeyOf(item.start_at) === todayKey && item.status !== "CANCELLED",
+  );
+  const checkInWaitingCount = todayAppointments.filter((item) => item.status === "BOOKED").length;
+  const unpaidAppointments = sortedAppointments.filter(
+    (item) => item.payment_status === "UNPAID" && item.status !== "CANCELLED",
+  );
+  const unpaidTotal = unpaidAppointments.reduce((sum, item) => sum + item.total_amount, 0);
 
   const formatGroupLabel = (key: string) => {
     if (key === todayKey) return "Hôm nay";
     if (key === tomorrowKey) return "Ngày mai";
     const date = parseDateKey(key);
-    return `${weekdayLabels[(date.getDay() + 6) % 7]}, ${formatDayMonth(date)}/${date.getFullYear()}`;
+    return `${WEEKDAY_LABEL[weekdayOfDate(date)]}, ${formatDayMonth(date)}/${date.getFullYear()}`;
   };
 
-  const todayAppointments = appointments.filter(
-    (item) => dateKeyOf(item.scheduled_at) === todayKey,
-  );
-  const waitingCheckInCount = todayAppointments.filter(
-    (item) => item.status === "confirmed",
-  ).length;
-  const unpaidAppointments = appointments.filter((item) => item.payment_status === "unpaid");
-  const unpaidTotal = unpaidAppointments.reduce((sum, item) => sum + item.total_amount, 0);
-
   const appointmentKeyword = appointmentSearch.trim().toLowerCase();
-  const filteredAppointments = appointments.filter((item) => {
+  const filteredAppointments = sortedAppointments.filter((item) => {
     const matchesKeyword =
       !appointmentKeyword ||
-      (item.pets?.name ?? "").toLowerCase().includes(appointmentKeyword) ||
-      (item.profiles?.full_name ?? "").toLowerCase().includes(appointmentKeyword);
-    const dateKey = dateKeyOf(item.scheduled_at);
+      item.pet_name.toLowerCase().includes(appointmentKeyword) ||
+      item.customer_name.toLowerCase().includes(appointmentKeyword);
+    const dateKey = dateKeyOf(item.start_at);
     const matchesFrom = !appointmentFrom || dateKey >= appointmentFrom;
     const matchesTo = !appointmentTo || dateKey <= appointmentTo;
     const matchesStatus = appointmentStatus === "all" || item.status === appointmentStatus;
@@ -577,115 +380,26 @@ function NursePortalPage() {
   const filteredUnpaid = unpaidAppointments.filter(
     (item) =>
       !paymentKeyword ||
-      (item.pets?.name ?? "").toLowerCase().includes(paymentKeyword) ||
-      (item.profiles?.full_name ?? "").toLowerCase().includes(paymentKeyword),
+      item.pet_name.toLowerCase().includes(paymentKeyword) ||
+      item.customer_name.toLowerCase().includes(paymentKeyword),
   );
 
-  const recordKeyword = recordSearch.trim().toLowerCase();
-  const filteredRecords = records.filter((record) => {
-    const matchesName =
-      !recordKeyword || (record.pets?.name ?? "").toLowerCase().includes(recordKeyword);
-    const matchesDoctor = recordDoctor === "all" || record.doctor_id === recordDoctor;
-    return matchesName && matchesDoctor;
-  });
-
-  const weekStart = getWeekStart(selectedWeekDate);
   const weekDates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const weekKeys = weekDates.map((date) => createDateKey(date));
-  const weekRangeLabel = `${formatDayMonth(weekStart)} - ${formatDayMonth(addDays(weekStart, 6))}`;
-  const weekAppointments = appointments.filter((item) =>
-    weekKeys.includes(dateKeyOf(item.scheduled_at)),
-  );
-  const hasUnassignedInWeek = weekAppointments.some((item) => !item.doctor_id);
-  const scheduleRows = [
-    ...doctors.map((doctor) => ({ id: doctor.id, name: doctor.full_name })),
-    ...(hasUnassignedInWeek ? [{ id: UNASSIGNED_ROW, name: "Chưa phân công" }] : []),
-  ];
+  const weekRangeLabel = `${formatDayMonth(weekStart)} - ${formatDayMonth(weekEnd)}`;
 
   const shiftWeek = (weeks: number) => {
-    setSelectedWeekDate(createDateKey(addDays(weekStart, weeks * 7)));
+    setSelectedWeekDate(toDateKey(addDays(weekStart, weeks * 7)));
   };
 
-  const handleCheckIn = async (appointment: NurseAppointment) => {
-    if (USE_FAKE_DATA) {
-      queryClient.setQueryData<NurseAppointment[]>(["nurse-appointments"], (previous = []) =>
-        previous.map((item) =>
-          item.id === appointment.id && item.status === "confirmed"
-            ? { ...item, status: "in_progress" }
-            : item,
-        ),
-      );
-      toast.success(`Đã check-in cho ${appointment.pets?.name ?? "bé cưng"}.`);
-      return;
-    }
-    setCheckingInId(appointment.id);
-    // TODO: thay bằng trạng thái check-in riêng (hoặc cột checked_in_at) khi có quyết định về schema. Hiện tạm dùng in_progress.
-    const { data, error } = await supabase
-      .from("appointments")
-      .update({ status: "in_progress" })
-      .eq("id", appointment.id)
-      .eq("status", "confirmed")
-      .select("id");
-    setCheckingInId(null);
-    if (error || !data?.length) {
-      toast.error("Check-in thất bại, vui lòng thử lại.");
-      return;
-    }
-    await queryClient.invalidateQueries({ queryKey: ["nurse-appointments"] });
-    toast.success(`Đã check-in cho ${appointment.pets?.name ?? "bé cưng"}.`);
-  };
-
-  const openPayment = (appointment: NurseAppointment) => {
+  const openPayment = (appointment: AppointmentRow) => {
     setPaymentConfirmed(false);
     setPaymentTarget(appointment);
   };
 
-  const confirmPayment = async () => {
-    if (!paymentTarget) return;
-    if (USE_FAKE_DATA) {
-      const paidId = paymentTarget.id;
-      queryClient.setQueryData<NurseAppointment[]>(["nurse-appointments"], (previous = []) =>
-        previous.map((item) => (item.id === paidId ? { ...item, payment_status: "paid" } : item)),
-      );
-      setPaymentTarget(null);
-      toast.success("Đã ghi nhận thanh toán tại quầy.");
-      return;
-    }
-    setPaymentSaving(true);
-    const { data, error } = await supabase
-      .from("appointments")
-      .update({ payment_status: "paid" })
-      .eq("id", paymentTarget.id)
-      .eq("payment_status", "unpaid")
-      .select("id");
-    setPaymentSaving(false);
-    if (error || !data?.length) {
-      toast.error("Không cập nhật được thanh toán, vui lòng thử lại.");
-      return;
-    }
-    // TODO: gửi email thông tin lịch hẹn cho khách sau khi thanh toán. Repo chưa có hạ tầng gửi email; cần Edge Function hoặc trigger trên appointments.payment_status.
-    await queryClient.invalidateQueries({ queryKey: ["nurse-appointments"] });
-    setPaymentTarget(null);
-    toast.success("Đã ghi nhận thanh toán tại quầy.");
-  };
-
-  const nurseFullName = profile?.full_name?.trim() ?? "";
-  const nurseDisplayName = nurseFullName ? `Y tá ${nurseFullName}` : "Y tá";
-  const nurseAvatarUrl = profile?.avatar_url || "";
-  const nurseInitials =
-    nurseFullName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(-2)
-      .map((word) => word[0]?.toUpperCase() ?? "")
-      .join("") || "YT";
-
   const handleSignOut = async () => {
-    await signOut();
+    await session.signOut();
     void navigate({ to: "/" });
   };
-
-  const paymentTargetServices = paymentTarget ? getServiceNames(paymentTarget) : "";
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_12%_0%,_rgba(13,148,136,0.09),_transparent_24%),linear-gradient(to_bottom,_#f7faf9,_#f1f7f5_52%,_#f8faf9)] text-slate-900">
@@ -706,7 +420,7 @@ function NursePortalPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* TODO: nối thông báo thật (lịch hẹn mới, thanh toán) khi có API. Hiện chưa có dữ liệu nên danh sách rỗng. */}
+            {/* TODO: nối thông báo cho y tá (lịch hẹn mới, thanh toán) khi backend có API. Hiện danh sách rỗng. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -726,40 +440,35 @@ function NursePortalPage() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {user && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Mở menu tài khoản y tá"
-                    className="flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                  >
-                    {nurseAvatarUrl ? (
-                      <img
-                        src={nurseAvatarUrl}
-                        alt=""
-                        className="size-10 rounded-full object-cover shadow-sm"
-                      />
-                    ) : (
-                      <span className="flex size-10 items-center justify-center rounded-full bg-teal-800 text-sm font-semibold text-white shadow-sm">
-                        {nurseInitials}
-                      </span>
-                    )}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="truncate">{nurseDisplayName}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onSelect={() => void handleSignOut()}
-                  >
-                    <LogOut className="mr-2 size-4" />
-                    Đăng xuất
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Mở menu tài khoản y tá"
+                  className="flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+                >
+                  {session.user.avatarUrl ? (
+                    <img
+                      src={session.user.avatarUrl}
+                      alt=""
+                      className="size-10 rounded-full object-cover shadow-sm"
+                    />
+                  ) : (
+                    <span className="flex size-10 items-center justify-center rounded-full bg-teal-800 text-sm font-semibold text-white shadow-sm">
+                      {nurseInitials}
+                    </span>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate">{nurseDisplayName}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleSignOut()}>
+                  <LogOut className="mr-2 size-4" />
+                  Đăng xuất
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
@@ -809,7 +518,7 @@ function NursePortalPage() {
                     <CardTitle className="text-sm text-slate-700">Chờ check-in hôm nay</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-3xl font-bold text-teal-800">{waitingCheckInCount}</p>
+                    <p className="text-3xl font-bold text-teal-800">{checkInWaitingCount}</p>
                   </CardContent>
                 </Card>
                 <Card className="rounded-[24px] border-amber-100 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)]">
@@ -822,83 +531,72 @@ function NursePortalPage() {
                 </Card>
                 <Card className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_20px_rgba(15,23,42,0.03)]">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-slate-700">Hồ sơ bệnh án</CardTitle>
+                    <CardTitle className="text-sm text-slate-700">Bác sĩ đang làm việc</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-3xl font-bold text-slate-950">{records.length}</p>
+                    <p className="text-3xl font-bold text-slate-950">{week?.doctors.length ?? 0}</p>
                   </CardContent>
                 </Card>
               </div>
 
               <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-                <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
-                      <BriefcaseMedical className="size-5 text-teal-700" />
-                      Lịch hẹn hôm nay
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {appointmentsLoading && (
-                      <p className="py-6 text-center text-sm text-slate-700">Đang tải lịch hẹn…</p>
-                    )}
-                    {!appointmentsLoading && todayAppointments.length === 0 && (
-                      <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                        Hôm nay chưa có lịch hẹn nào.
-                      </p>
-                    )}
-                    {todayAppointments.map((item) => (
-                      <AppointmentCard
-                        key={item.id}
-                        appointment={item}
-                        checkingIn={checkingInId === item.id}
-                        onCheckIn={(target) => void handleCheckIn(target)}
-                        onPayment={openPayment}
-                      />
-                    ))}
-                  </CardContent>
-                </Card>
+                <div className="space-y-3">
+                  {appointmentsLoading && (
+                    <p className="py-6 text-center text-sm text-slate-700">Đang tải lịch hẹn…</p>
+                  )}
+                  {!appointmentsLoading && appointmentsError && (
+                    <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
+                      Không tải được lịch hẹn. Vui lòng thử lại sau.
+                    </p>
+                  )}
+                  {!appointmentsLoading && !appointmentsError && todayAppointments.length === 0 && (
+                    <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
+                      Hôm nay chưa có lịch hẹn nào.
+                    </p>
+                  )}
+                  {todayAppointments.map((item) => (
+                    <AppointmentCard
+                      key={item.id}
+                      appointment={item}
+                      busy={checkingInId === item.id}
+                      onCheckIn={(target) => checkInMutation.mutate(target)}
+                      onPayment={openPayment}
+                    />
+                  ))}
+                </div>
 
                 <Card className="rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-xl text-slate-900">
-                      <CheckCircle2 className="size-5 text-teal-700" />
+                      <CalendarDays className="size-5 text-teal-700" />
                       Thao tác nhanh
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-3">
-                    <Button
-                      variant="secondary"
-                      className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                      onClick={() => setActiveTab("appointments")}
-                    >
-                      <BriefcaseMedical className="mr-2 size-4 text-teal-700" />
-                      Xem lịch hẹn khám bệnh
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                      onClick={() => setActiveTab("schedule")}
-                    >
-                      <CalendarDays className="mr-2 size-4 text-teal-700" />
-                      Xem lịch làm việc bác sĩ
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                      onClick={() => setActiveTab("payment")}
-                    >
-                      <Wallet className="mr-2 size-4 text-teal-700" />
-                      Thanh toán tại quầy
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                      onClick={() => setActiveTab("records")}
-                    >
-                      <PawPrint className="mr-2 size-4 text-teal-700" />
-                      Xem hồ sơ bệnh án
-                    </Button>
+                    {[
+                      {
+                        label: "Xem lịch hẹn khám bệnh",
+                        tab: "appointments" as TabKey,
+                        icon: BriefcaseMedical,
+                      },
+                      {
+                        label: "Xem lịch làm việc bác sĩ",
+                        tab: "schedule" as TabKey,
+                        icon: CalendarDays,
+                      },
+                      { label: "Thanh toán tại quầy", tab: "payment" as TabKey, icon: Wallet },
+                      { label: "Xem hồ sơ bệnh án", tab: "records" as TabKey, icon: PawPrint },
+                    ].map(({ label, tab, icon: Icon }) => (
+                      <Button
+                        key={tab}
+                        variant="secondary"
+                        className="min-h-11 justify-start rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
+                        onClick={() => setActiveTab(tab)}
+                      >
+                        <Icon className="mr-2 size-4 text-teal-700" />
+                        {label}
+                      </Button>
+                    ))}
                   </CardContent>
                 </Card>
               </div>
@@ -939,11 +637,11 @@ function NursePortalPage() {
                     >
                       Từ ngày
                     </label>
-                    <Input
+                    <DateField
                       id="nurse-appointment-from"
-                      type="date"
+                      ariaLabel="Từ ngày"
                       value={appointmentFrom}
-                      onChange={(event) => setAppointmentFrom(event.target.value)}
+                      onChange={setAppointmentFrom}
                       className="border-slate-300 bg-white text-slate-900"
                     />
                   </div>
@@ -954,11 +652,11 @@ function NursePortalPage() {
                     >
                       Đến ngày
                     </label>
-                    <Input
+                    <DateField
                       id="nurse-appointment-to"
-                      type="date"
+                      ariaLabel="Đến ngày"
                       value={appointmentTo}
-                      onChange={(event) => setAppointmentTo(event.target.value)}
+                      onChange={setAppointmentTo}
                       className="border-slate-300 bg-white text-slate-900"
                     />
                   </div>
@@ -976,13 +674,11 @@ function NursePortalPage() {
                       className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                     >
                       <option value="all">Tất cả</option>
-                      {Object.entries(APPOINTMENT_STATUS)
-                        .filter(([key]) => key !== "cancelled")
-                        .map(([key, label]) => (
-                          <option key={key} value={key}>
-                            {label}
-                          </option>
-                        ))}
+                      {(Object.keys(APPOINTMENT_STATUS_LABEL) as AppointmentStatus[]).map((key) => (
+                        <option key={key} value={key}>
+                          {APPOINTMENT_STATUS_LABEL[key]}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1019,9 +715,7 @@ function NursePortalPage() {
 
               {!appointmentsLoading && !appointmentsError && appointmentGroups.length === 0 && (
                 <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  {user
-                    ? "Không có lịch hẹn nào phù hợp."
-                    : "Đăng nhập bằng tài khoản y tá để xem lịch hẹn."}
+                  Không có lịch hẹn nào phù hợp.
                 </p>
               )}
 
@@ -1034,8 +728,8 @@ function NursePortalPage() {
                     <AppointmentCard
                       key={item.id}
                       appointment={item}
-                      checkingIn={checkingInId === item.id}
-                      onCheckIn={(target) => void handleCheckIn(target)}
+                      busy={checkingInId === item.id}
+                      onCheckIn={(target) => checkInMutation.mutate(target)}
                       onPayment={openPayment}
                     />
                   ))}
@@ -1083,94 +777,103 @@ function NursePortalPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => setSelectedWeekDate(createDateKey(new Date()))}
+                      onClick={() => setSelectedWeekDate(todayKey)}
                       className="min-h-11 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
                     >
                       Tuần này
                     </Button>
                   </div>
                 </div>
-
-                {/* TODO: hiển thị ca làm việc và ngày nghỉ của từng bác sĩ khi có bảng lịch làm việc. Hiện chỉ có lịch hẹn đã phân công. */}
               </div>
 
-              <Card className="overflow-hidden rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <div className="grid min-w-[880px] grid-cols-[160px_repeat(7,minmax(0,1fr))] text-sm">
-                      <div className="flex items-center justify-center bg-teal-800 p-3 text-xs font-semibold uppercase tracking-wide text-white">
-                        Bác sĩ
-                      </div>
-                      {weekDates.map((date) => (
-                        <div
-                          key={createDateKey(date)}
-                          className="border-b border-l border-slate-200 bg-slate-50 p-3 text-center"
-                        >
-                          <p className="font-semibold text-slate-950">
-                            {weekdayLabels[(date.getDay() + 6) % 7]}
-                          </p>
-                          <p className="text-xs text-slate-700">{formatDayMonth(date)}</p>
-                        </div>
-                      ))}
+              {scheduleLoading && (
+                <p className="py-10 text-center text-sm text-slate-700">Đang tải lịch làm việc…</p>
+              )}
 
-                      {scheduleRows.map((row) => (
-                        <div key={row.id} className="contents">
-                          <div className="flex items-center border-b border-slate-200 bg-white p-3 font-medium text-slate-950">
-                            {row.name}
+              {!scheduleLoading && scheduleError && (
+                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
+                  Không tải được lịch làm việc. Vui lòng thử lại sau.
+                </p>
+              )}
+
+              {!scheduleLoading && !scheduleError && week && week.doctors.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
+                  Chưa có bác sĩ nào trong hệ thống.
+                </p>
+              )}
+
+              {week && week.doctors.length > 0 && (
+                <Card className="overflow-hidden rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <div className="grid min-w-[880px] grid-cols-[160px_repeat(7,minmax(0,1fr))] text-sm">
+                        <div className="flex items-center justify-center bg-teal-800 p-3 text-xs font-semibold uppercase tracking-wide text-white">
+                          Bác sĩ
+                        </div>
+                        {weekDates.map((date) => (
+                          <div
+                            key={toDateKey(date)}
+                            className="border-b border-l border-slate-200 bg-slate-50 p-3 text-center"
+                          >
+                            <p className="font-semibold text-slate-950">
+                              {WEEKDAY_LABEL[weekdayOfDate(date)]}
+                            </p>
+                            <p className="text-xs text-slate-700">{formatDayMonth(date)}</p>
                           </div>
-                          {weekDates.map((date) => {
-                            const dateKey = createDateKey(date);
-                            const items = weekAppointments.filter(
-                              (item) =>
-                                dateKeyOf(item.scheduled_at) === dateKey &&
-                                (row.id === UNASSIGNED_ROW
-                                  ? !item.doctor_id
-                                  : item.doctor_id === row.id),
-                            );
+                        ))}
 
-                            return (
-                              <div
-                                key={`${row.id}-${dateKey}`}
-                                className="min-h-16 space-y-1 border-b border-l border-slate-200 p-1.5"
-                              >
-                                {items.map((item) => (
-                                  <div
-                                    key={item.id}
-                                    className="rounded-lg border border-teal-200 bg-teal-50 p-2 text-xs text-teal-950"
-                                  >
-                                    <p className="font-semibold">
-                                      {formatClock(item.scheduled_at)} ·{" "}
-                                      {item.pets?.name ?? "Chưa có tên"}
+                        {week.doctors.map((doctor) => (
+                          <div key={doctor.doctorId} className="contents">
+                            <div className="flex items-center border-b border-slate-200 bg-white p-3 font-medium text-slate-950">
+                              BS. {doctor.doctorName}
+                            </div>
+                            {weekDates.map((date) => {
+                              const dateKey = toDateKey(date);
+                              const leaves = doctor.approvedLeaves.filter(
+                                (leave) => leave.leave_date === dateKey,
+                              );
+                              const items = weekAppointments.filter(
+                                (item) =>
+                                  item.doctor_id === doctor.doctorId &&
+                                  dateKeyOf(item.start_at) === dateKey,
+                              );
+                              const workDay = doctor.schedule.some(
+                                (day) => day.weekday === weekdayOfDate(date),
+                              );
+
+                              return (
+                                <div
+                                  key={`${doctor.doctorId}-${dateKey}`}
+                                  className={`min-h-16 space-y-1 border-b border-l border-slate-200 p-1.5 ${leaves.length > 0 ? "bg-emerald-100/80" : ""}`}
+                                >
+                                  {leaves.length > 0 && (
+                                    <p className="text-[11px] font-semibold text-emerald-950">
+                                      Nghỉ phép
                                     </p>
-                                    <p className="mt-0.5 truncate">{getServiceNames(item)}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ))}
+                                  )}
+                                  {leaves.length === 0 && !workDay && (
+                                    <p className="text-[11px] text-slate-500">Không làm việc</p>
+                                  )}
+                                  {items.map((item) => (
+                                    <div
+                                      key={item.id}
+                                      className="rounded-lg border border-teal-200 bg-teal-50 p-2 text-xs text-teal-950"
+                                    >
+                                      <p className="font-semibold">
+                                        {timeOf(item.start_at)} · {item.pet_name}
+                                      </p>
+                                      <p className="mt-0.5 truncate">{item.customer_name}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {doctorsError && (
-                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  Không tải được danh sách bác sĩ. Vui lòng thử lại sau.
-                </p>
-              )}
-
-              {!doctorsError && scheduleRows.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  Chưa có bác sĩ đang hoạt động.
-                </p>
-              )}
-
-              {scheduleRows.length > 0 && weekAppointments.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  Tuần này chưa có lịch hẹn nào.
-                </p>
+                  </CardContent>
+                </Card>
               )}
             </div>
           )}
@@ -1230,8 +933,8 @@ function NursePortalPage() {
                 <AppointmentCard
                   key={item.id}
                   appointment={item}
-                  checkingIn={checkingInId === item.id}
-                  onCheckIn={(target) => void handleCheckIn(target)}
+                  busy={checkingInId === item.id}
+                  onCheckIn={(target) => checkInMutation.mutate(target)}
                   onPayment={openPayment}
                 />
               ))}
@@ -1248,13 +951,13 @@ function NursePortalPage() {
                   Hồ sơ bệnh án
                 </h2>
 
-                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div className="mt-5 grid gap-4 md:grid-cols-3">
                   <div>
                     <label
                       htmlFor="nurse-record-search"
                       className="mb-2 block text-sm font-medium text-slate-800"
                     >
-                      Tìm theo tên thú cưng
+                      Tìm theo tên thú cưng, chủ hoặc mã hồ sơ
                     </label>
                     <Input
                       id="nurse-record-search"
@@ -1279,28 +982,32 @@ function NursePortalPage() {
                       className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                     >
                       <option value="all">Tất cả bác sĩ</option>
-                      {doctors.map((doctor) => (
-                        <option key={doctor.id} value={doctor.id}>
-                          BS. {doctor.full_name}
+                      {week?.doctors.map((doctor) => (
+                        <option key={doctor.doctorId} value={doctor.doctorId}>
+                          BS. {doctor.doctorName}
                         </option>
                       ))}
                     </select>
                   </div>
+                  <div>
+                    <label
+                      htmlFor="nurse-record-payment"
+                      className="mb-2 block text-sm font-medium text-slate-800"
+                    >
+                      Thanh toán
+                    </label>
+                    <select
+                      id="nurse-record-payment"
+                      value={recordPayment}
+                      onChange={(event) => setRecordPayment(event.target.value)}
+                      className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                    >
+                      <option value="all">Tất cả</option>
+                      <option value="UNPAID">Chưa thanh toán</option>
+                      <option value="PAID">Đã thanh toán</option>
+                    </select>
+                  </div>
                 </div>
-
-                {(recordSearch || recordDoctor !== "all") && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setRecordSearch("");
-                      setRecordDoctor("all");
-                    }}
-                    className="mt-3 min-h-11 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-                  >
-                    Xóa bộ lọc
-                  </Button>
-                )}
               </div>
 
               {recordsLoading && (
@@ -1313,50 +1020,41 @@ function NursePortalPage() {
                 </p>
               )}
 
-              {!recordsLoading && !recordsError && filteredRecords.length === 0 && (
+              {!recordsLoading && !recordsError && records.length === 0 && (
                 <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  {user
-                    ? "Không có hồ sơ bệnh án nào phù hợp."
-                    : "Đăng nhập bằng tài khoản y tá để xem hồ sơ bệnh án."}
+                  Không có hồ sơ bệnh án nào phù hợp.
                 </p>
               )}
 
-              {filteredRecords.map((record) => (
+              {records.map((record) => (
                 <Card
                   key={record.id}
                   className="rounded-[24px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]"
                 >
                   <CardContent className="space-y-3 p-5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-lg font-semibold text-slate-950">
-                        {record.pets?.name ?? "Chưa có tên"}
-                      </p>
-                      {record.pets?.species && (
-                        <span className="text-sm text-slate-700">{record.pets.species}</span>
-                      )}
-                      <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
-                        {record.is_completed ? "Hoàn tất" : "Đang theo dõi"}
+                      <p className="text-lg font-semibold text-slate-950">{record.pet_name}</p>
+                      <Badge variant="outline" className={paymentTone[record.payment_status]}>
+                        {PAYMENT_STATUS_LABEL[record.payment_status]}
                       </Badge>
                     </div>
                     <p className="flex items-center gap-2 text-xs text-slate-700">
                       <Clock3 className="size-3.5 text-teal-700" />
-                      {record.appointments
-                        ? formatDateTime(record.appointments.scheduled_at)
-                        : "Không rõ ngày khám"}
-                      {" · "}BS. {record.doctors?.full_name ?? "Chưa phân công"}
+                      {formatDateTimeVi(record.start_at)} · Chủ: {record.owner_name} · BS.{" "}
+                      {record.doctor_name}
                     </p>
                     <div className="grid gap-3 text-sm text-slate-800 sm:grid-cols-2">
                       <p>
-                        <span className="font-medium">Chẩn đoán:</span>{" "}
-                        {record.diagnosis || "Chưa ghi"}
+                        <span className="font-medium">Tình trạng:</span>{" "}
+                        {record.health_status || "Chưa ghi"}
                       </p>
                       <p>
-                        <span className="font-medium">Kê đơn:</span>{" "}
-                        {record.prescription || "Chưa ghi"}
+                        <span className="font-medium">Cân nặng:</span>{" "}
+                        {record.weight_kg ? `${record.weight_kg} kg` : "Chưa ghi"}
                       </p>
-                      <p className="sm:col-span-2">
+                      <p className="whitespace-pre-line sm:col-span-2">
                         <span className="font-medium">Ghi chú bác sĩ:</span>{" "}
-                        {record.doctor_note || "Chưa ghi"}
+                        {record.notes || "Chưa ghi"}
                       </p>
                     </div>
                   </CardContent>
@@ -1383,14 +1081,9 @@ function NursePortalPage() {
 
               <div className="grid gap-4 py-2">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800">
-                  <p className="text-lg font-semibold text-slate-950">
-                    {paymentTarget.pets?.name ?? "Chưa có tên"}
-                  </p>
-                  <p className="mt-1">
-                    Chủ: {paymentTarget.profiles?.full_name ?? "Chưa cập nhật"}
-                  </p>
-                  <p className="mt-1">Dịch vụ: {paymentTargetServices}</p>
-                  <p className="mt-1">Thời gian: {formatDateTime(paymentTarget.scheduled_at)}</p>
+                  <p className="text-lg font-semibold text-slate-950">{paymentTarget.pet_name}</p>
+                  <p className="mt-1">Chủ: {paymentTarget.customer_name}</p>
+                  <p className="mt-1">Thời gian: {formatDateTimeVi(paymentTarget.start_at)}</p>
                   <p className="mt-3 text-2xl font-bold text-slate-950">
                     {formatVND(paymentTarget.total_amount)}
                   </p>
@@ -1400,11 +1093,12 @@ function NursePortalPage() {
                   htmlFor="nurse-payment-confirm"
                   className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-slate-800"
                 >
-                  <Checkbox
+                  <input
                     id="nurse-payment-confirm"
+                    type="checkbox"
                     checked={paymentConfirmed}
-                    onCheckedChange={(checked) => setPaymentConfirmed(checked === true)}
-                    className="mt-0.5 border-slate-400"
+                    onChange={(event) => setPaymentConfirmed(event.target.checked)}
+                    className="mt-1 size-5 shrink-0 cursor-pointer accent-teal-700"
                   />
                   Khách đã thanh toán đủ {formatVND(paymentTarget.total_amount)} tại quầy.
                 </label>
@@ -1421,11 +1115,11 @@ function NursePortalPage() {
                 </Button>
                 <Button
                   type="button"
-                  disabled={!paymentConfirmed || paymentSaving}
-                  onClick={() => void confirmPayment()}
+                  disabled={!paymentConfirmed || confirmPaymentMutation.isPending}
+                  onClick={() => confirmPaymentMutation.mutate(paymentTarget)}
                   className="min-h-11 bg-teal-800 text-white hover:bg-teal-900 disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-100"
                 >
-                  {paymentSaving ? "Đang lưu..." : "Xác nhận đã thanh toán"}
+                  {confirmPaymentMutation.isPending ? "Đang lưu..." : "Xác nhận đã thanh toán"}
                 </Button>
               </DialogFooter>
             </>

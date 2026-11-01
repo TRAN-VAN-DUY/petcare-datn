@@ -1,0 +1,63 @@
+import { query, queryOne } from '../config/db.js';
+
+const CONV_SELECT = `SELECT c.id, c.user_id, c.guest_key, c.guest_name, c.guest_phone, c.status, c.assigned_staff_id,
+  s.full_name AS staff_name, c.handover_reason, c.bot_fail_count, c.waiting_since, c.created_at, c.updated_at, c.closed_at,
+  u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone
+  FROM conversations c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN users s ON s.id = c.assigned_staff_id`;
+
+export const ChatModel = {
+  findConversation: (id) => queryOne(`${CONV_SELECT} WHERE c.id = ?`, [id]),
+
+  findOpenForUser: (userId) =>
+    queryOne(`${CONV_SELECT} WHERE c.user_id = ? AND c.status <> 'CLOSED' ORDER BY c.id DESC LIMIT 1`, [userId]),
+
+  findOpenForGuest: (guestKey) =>
+    queryOne(`${CONV_SELECT} WHERE c.guest_key = ? AND c.user_id IS NULL AND c.status <> 'CLOSED' ORDER BY c.id DESC LIMIT 1`, [
+      guestKey,
+    ]),
+
+  async createConversation({ userId, guestKey }) {
+    const r = await query('INSERT INTO conversations (user_id, guest_key) VALUES (?, ?)', [userId || null, userId ? null : guestKey]);
+    return ChatModel.findConversation(r.insertId);
+  },
+
+  update: (id, fields) => {
+    const keys = Object.keys(fields);
+    return query(`UPDATE conversations SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => fields[k]), id]);
+  },
+
+  // Nhận hội thoại: chỉ một nhân viên nhận được (cập nhật có điều kiện).
+  claim: (id, staffId) =>
+    query(
+      "UPDATE conversations SET status = 'WITH_STAFF', assigned_staff_id = ? WHERE id = ? AND status = 'WAITING_STAFF'",
+      [staffId, id],
+    ).then((r) => r.affectedRows === 1),
+
+  listForStaff: ({ status }) =>
+    query(
+      `${CONV_SELECT.replace(
+        'FROM conversations c',
+        `, (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message
+         FROM conversations c`,
+      )} WHERE c.status ${status ? '= ?' : "<> 'BOT'"} ORDER BY c.updated_at DESC LIMIT 100`,
+      status ? [status] : [],
+    ),
+
+  async addMessage({ conversationId, senderType, senderId, content, meta }) {
+    const r = await query('INSERT INTO messages (conversation_id, sender_type, sender_id, content, meta) VALUES (?, ?, ?, ?, ?)', [
+      conversationId,
+      senderType,
+      senderId || null,
+      content,
+      meta ? JSON.stringify(meta) : null,
+    ]);
+    await query('UPDATE conversations SET updated_at = NOW() WHERE id = ?', [conversationId]);
+    return queryOne('SELECT * FROM messages WHERE id = ?', [r.insertId]);
+  },
+
+  messages: (conversationId, limit = 200) =>
+    query('SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?) t ORDER BY id', [
+      conversationId,
+      limit,
+    ]),
+};
