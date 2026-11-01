@@ -1,13 +1,13 @@
 // Tạo bảng và dữ liệu mẫu: npm run db:init
-import fs from 'node:fs/promises';
 import mysql from 'mysql2/promise';
-import { dbSslOption } from '../src/config/dbSsl.js';
+import fs from 'node:fs/promises';
 import { addMissingColumns } from '../database/migrations.js';
+import { dbSslOption } from '../src/config/dbSsl.js';
 
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'sangbx',
+  user: process.env.DB_USER || 'thu_cung_user',
   password: process.env.DB_PASSWORD || '',
   ssl: dbSslOption(),
   multipleStatements: true,

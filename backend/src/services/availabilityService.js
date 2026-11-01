@@ -1,10 +1,10 @@
-import { UserModel } from '../models/userModel.js';
-import { ScheduleModel } from '../models/scheduleModel.js';
-import { LeaveModel } from '../models/leaveModel.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
-import { SESSION_RANGES, minutesToTime, timeToMinutes, weekdayOf, todayStr } from '../utils/time.js';
+import { LeaveModel } from '../models/leaveModel.js';
+import { ScheduleModel } from '../models/scheduleModel.js';
+import { UserModel } from '../models/userModel.js';
+import { SESSION_RANGES, minutesToTime, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 
-export const SLOT_STEP_MINUTES = 30;
+export const SLOT_STEP_MINUTES = 15;
 
 const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && bStart < aEnd;
 const minutesOfDateTime = (dt) => timeToMinutes(dt.slice(11, 16));
@@ -61,7 +61,7 @@ export const AvailabilityService = {
     return day.doctors.filter((d) => isFree(day, d.id, date, startMin, duration, excludeAppointmentId));
   },
 
-  // Các giờ bắt đầu (bước 30 phút) có ít nhất một bác sĩ rảnh.
+  // Các giờ bắt đầu (bước 15 phút) có ít nhất một bác sĩ rảnh.
   // petId: bỏ các giờ thú cưng này đã có lịch hẹn khác (một bé không thể khám hai nơi cùng lúc).
   async availableSlots(date, duration, { petId } = {}) {
     const day = await loadDay(date);
@@ -71,7 +71,9 @@ export const AvailabilityService = {
       ])
       : [];
     const slots = [];
-    for (let m = timeToMinutes('08:00'); m + duration <= timeToMinutes('16:00'); m += SLOT_STEP_MINUTES) {
+    const workStart = timeToMinutes('08:00');
+    const workEnd = timeToMinutes('16:00');
+    for (let m = workStart; m + duration <= workEnd; m += SLOT_STEP_MINUTES) {
       if (isPast(date, m)) continue;
       if (petBusy.some(([s, e]) => overlaps(m, m + duration, s, e))) continue;
       const count = day.doctors.filter((d) => isFree(day, d.id, date, m, duration)).length;

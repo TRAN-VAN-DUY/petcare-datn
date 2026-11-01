@@ -1,15 +1,15 @@
 import { Router } from 'express';
-import { asyncHandler as h } from '../utils/asyncHandler.js';
-import { requireAuth, optionalAuth, requireRole } from '../middlewares/auth.js';
+import { AdminController } from '../controllers/adminController.js';
 import { AuthController } from '../controllers/authController.js';
-import { PublicController } from '../controllers/publicController.js';
+import { ChatController } from '../controllers/chatController.js';
 import { CustomerController } from '../controllers/customerController.js';
 import { DoctorController } from '../controllers/doctorController.js';
-import { StaffController } from '../controllers/staffController.js';
-import { AdminController } from '../controllers/adminController.js';
-import { ChatController } from '../controllers/chatController.js';
 import { PaymentController } from '../controllers/paymentController.js';
+import { PublicController } from '../controllers/publicController.js';
+import { StaffController } from '../controllers/staffController.js';
 import { UploadController } from '../controllers/uploadController.js';
+import { optionalAuth, requireAuth, requireRole } from '../middlewares/auth.js';
+import { asyncHandler as h } from '../utils/asyncHandler.js';
 
 const r = Router();
 
@@ -55,6 +55,7 @@ customer.delete('/favorites/:serviceId', h(CustomerController.removeFavorite));
 customer.post('/appointments', h(CustomerController.book));
 customer.get('/appointments', h(CustomerController.myAppointments));
 customer.get('/appointments/:id', h(CustomerController.appointmentDetail));
+customer.put('/appointments/:id/cancel', h(CustomerController.cancelAppointment));
 customer.post('/appointments/:id/payment-qr', h(CustomerController.createPaymentQr));
 customer.get('/appointments/:id/payment-status', h(CustomerController.paymentStatus));
 customer.put('/appointments/:id/reviews', h(CustomerController.saveReviews));

@@ -4,12 +4,12 @@
 process.env.TZ = process.env.CLINIC_TIMEZONE || 'Asia/Ho_Chi_Minh';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
-import { IMG, AVATAR, CATEGORIES, SERVICES, DOCTORS, NURSES, CUSTOMERS, PETS, NOTES, REVIEW_COMMENTS, LEAVES, POSTS } from './demoData.js';
+import { AVATAR, CATEGORIES, CUSTOMERS, DOCTORS, IMG, LEAVES, NOTES, NURSES, PETS, POSTS, REVIEW_COMMENTS, SERVICES } from './demoData.js';
 
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'sangbx',
+  user: process.env.DB_USER || 'thu_cung_user',
   password: process.env.DB_PASSWORD || '',
   ssl: dbSslOption(),
   database: process.env.DB_NAME || 'thu_cung',
