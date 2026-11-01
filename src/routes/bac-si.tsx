@@ -8,8 +8,6 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   FileText,
   House,
@@ -22,8 +20,9 @@ import {
   Stethoscope,
   SunMedium,
   UserRoundCheck,
+  X,
 } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import defaultDoctorAvatar from "@/FE/assets/doctor-minh-anh.jpg";
 import heroPets from "@/FE/assets/hero-pets.jpg";
@@ -50,7 +49,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { Input } from "@/FE/components/ui/input";
 import { Textarea } from "@/FE/components/ui/textarea";
 import { useBackendSession } from "@/FE/hooks/useBackendSession";
 import {
@@ -59,10 +57,13 @@ import {
   api,
   dateKeyOf,
   type DoctorWeekSchedule,
-  timeOf,
 } from "@/FE/lib/backend-api";
 import { formatDateTime, formatVND } from "@/FE/lib/format";
 import { DateField } from "@/FE/components/DateField";
+import { AdminButton, Panel, SearchBox, fieldClass } from "@/FE/components/admin/admin-ui";
+import { Timetable, WeekPicker } from "@/FE/components/admin/timetable";
+import { mondayOf } from "@/FE/lib/admin-api";
+import { cn } from "@/FE/lib/utils";
 import { formatDateTimeVi, PAYMENT_STATUS_LABEL } from "@/FE/lib/backend-api";
 import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 
@@ -250,29 +251,6 @@ const navItems: { key: TabKey; label: string; icon: typeof House }[] = [
 ];
 
 const weekdayLabels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
-
-const timeSlots = [
-  "08:00",
-  "09:00",
-  "10:00",
-  "11:00",
-  "12:00",
-  "12:30",
-  "13:00",
-  "14:00",
-  "15:00",
-  "16:00",
-];
-
-// Mốc giờ của lịch hẹn: lấy mốc lớn nhất không vượt quá giờ bắt đầu (08:30 -> 08:00, 12:45 -> 12:30).
-// Giờ trước 08:00 và sau 16:00 được gộp vào mốc đầu và mốc cuối.
-const slotForTime = (time: string) => {
-  let slot = timeSlots[0] ?? "08:00";
-  timeSlots.forEach((candidate) => {
-    if (candidate <= time) slot = candidate;
-  });
-  return slot;
-};
 
 const shiftLabels: Record<LeaveFormState["shift"], string> = {
   sang: "Sáng",
@@ -552,16 +530,15 @@ function DoctorPortalPage() {
   };
 
   const weekStart = getWeekStart(selectedScheduleDate);
+  // Thứ Hai của tuần đang xem (YYYY-MM-DD) cho WeekPicker và Timetable dùng chung với admin
+  const scheduleMonday = mondayOf(selectedScheduleDate);
+  const setScheduleMonday = (next: (monday: string) => string) =>
+    setSelectedScheduleDate(next(scheduleMonday));
   const weekDates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const weekKeys = weekDates.map((date) => createDateKey(date));
-  const weekRangeLabel = `${formatDayMonth(weekStart)} - ${formatDayMonth(addDays(weekStart, 6))}`;
   const weekHasAppointments = queue.some((item) =>
     weekKeys.includes(item.scheduledAt.slice(0, 10)),
   );
-
-  const shiftWeek = (weeks: number) => {
-    setSelectedScheduleDate(createDateKey(addDays(weekStart, weeks * 7)));
-  };
 
   const handleSignOut = async () => {
     await session.signOut();
@@ -1182,182 +1159,52 @@ function DoctorPortalPage() {
               {!isProfilePage && activeTab === "schedule" && (
                 <div className="space-y-6">
                   <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                      <div>
-                        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">
-                          Lịch làm việc
-                        </p>
-                        <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                          Thời khóa biểu
-                        </h2>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <DateField
-                          ariaLabel="Chọn ngày trong tuần"
-                          value={selectedScheduleDate}
-                          onChange={(value) => {
-                            if (value) setSelectedScheduleDate(value);
-                          }}
-                          className="h-11 w-44 border-slate-300 bg-white text-slate-900"
-                        />
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="icon"
-                          aria-label="Tuần trước"
-                          onClick={() => shiftWeek(-1)}
-                          className="size-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                        >
-                          <ChevronLeft className="size-4" />
-                        </Button>
-                        <span className="min-w-[180px] text-center text-sm font-semibold text-slate-950">
-                          Tuần {weekRangeLabel}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="icon"
-                          aria-label="Tuần sau"
-                          onClick={() => shiftWeek(1)}
-                          className="size-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                        >
-                          <ChevronRight className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => window.print()}
-                          className="min-h-11 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                        >
-                          <Printer className="mr-2 size-4" />
-                          In
-                        </Button>
-                        <Button
-                          onClick={() => setLeaveDialogOpen(true)}
-                          className="min-h-11 rounded-xl bg-teal-800 text-white hover:bg-teal-900"
-                        >
-                          <PlaneTakeoff className="mr-2 size-4" />
-                          Đăng kí lịch nghỉ
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-700">
-                      <span className="flex items-center gap-2">
-                        <span className="size-3 rounded-sm bg-teal-100" />
-                        Giờ khám (ca sáng trước 12:30, ca chiều từ 12:30)
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="size-3 rounded-sm bg-red-100" />
-                        Nghỉ phép
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="size-3 rounded-sm border border-teal-300 bg-teal-50" />
-                        Lịch hẹn
-                      </span>
-                    </div>
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">
+                      Lịch làm việc
+                    </p>
+                    <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                      Thời khóa biểu
+                    </h2>
                   </div>
 
-                  <Card className="overflow-hidden rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift">
-                    <CardContent className="p-0">
-                      <div className="overflow-x-auto">
-                        <div className="grid min-w-[880px] grid-cols-[88px_repeat(7,minmax(0,1fr))] text-sm">
-                          <div className="flex items-center justify-center bg-teal-100 p-3 text-xs font-semibold uppercase tracking-wide text-teal-900">
-                            Giờ
-                          </div>
-                          {weekDates.map((date) => {
-                            const dateKey = createDateKey(date);
-                            const sessions = leaveSessionsByDate.get(dateKey);
-                            const isWorkDay =
-                              week?.schedule.some(
-                                (day) => day.weekday === ((date.getDay() + 6) % 7) + 1,
-                              ) ?? false;
+                  {/* Thanh lọc và thời khoá biểu dùng chung với trang admin */}
+                  <Panel bodyClassName="flex flex-wrap items-center gap-2">
+                    <WeekPicker
+                      monday={scheduleMonday}
+                      setMonday={setScheduleMonday}
+                      className="min-w-0 flex-1 sm:flex-none"
+                    />
+                    <AdminButton
+                      variant="secondary"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => setSelectedScheduleDate(createDateKey(new Date()))}
+                    >
+                      Tuần này
+                    </AdminButton>
+                    <div className="flex flex-wrap gap-2 sm:ml-auto">
+                      <AdminButton
+                        variant="secondary"
+                        icon={Printer}
+                        onClick={() => window.print()}
+                      >
+                        In
+                      </AdminButton>
+                      <AdminButton icon={PlaneTakeoff} onClick={() => setLeaveDialogOpen(true)}>
+                        Đăng kí lịch nghỉ
+                      </AdminButton>
+                    </div>
+                  </Panel>
 
-                            return (
-                              <div
-                                key={dateKey}
-                                className="border-b border-l border-slate-200 bg-slate-50 p-3 text-center"
-                              >
-                                <p className="font-semibold text-slate-950">
-                                  {weekdayLabels[(date.getDay() + 6) % 7]}
-                                </p>
-                                <p className="text-xs text-slate-700">{formatDayMonth(date)}</p>
-                                {sessions && (
-                                  <p className="mt-1 text-[11px] font-semibold text-red-800">
-                                    {sessions.size === 2
-                                      ? "Nghỉ cả ngày"
-                                      : sessions.has("MORNING")
-                                        ? "Nghỉ buổi sáng"
-                                        : "Nghỉ buổi chiều"}
-                                  </p>
-                                )}
-                                {!sessions && (
-                                  <p className="mt-1 text-[11px] font-medium text-slate-600">
-                                    {isWorkDay ? "Làm việc" : "Không làm việc"}
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })}
-
-                          {timeSlots.map((slot) => (
-                            <Fragment key={slot}>
-                              <div
-                                className={`flex items-center justify-center border-b bg-teal-100 p-2 text-sm font-semibold text-teal-900 ${slot === "12:30" ? "border-t-2 border-t-teal-400" : ""}`}
-                              >
-                                {slot}
-                              </div>
-                              {weekDates.map((date) => {
-                                const dateKey = createDateKey(date);
-                                const sessions = leaveSessionsByDate.get(dateKey);
-                                const onLeave =
-                                  (Boolean(sessions?.has("MORNING")) && slot < "12:30") ||
-                                  (Boolean(sessions?.has("AFTERNOON")) && slot >= "12:30");
-                                // Lý do nghỉ hiện ở ô đầu tiên của vùng đỏ: 08:00 nếu nghỉ sáng, 12:30 nếu chỉ nghỉ chiều.
-                                const firstLeaveSlot = sessions?.has("MORNING") ? "08:00" : "12:30";
-                                const reason = leaveReasonByDate.get(dateKey);
-                                // Lịch không đúng mốc giờ (ví dụ 08:30) được xếp vào mốc gần nhất ở phía trước.
-                                const items = sortedRows.filter(
-                                  (row) =>
-                                    dateKeyOf(row.start_at) === dateKey &&
-                                    slotForTime(timeOf(row.start_at)) === slot,
-                                );
-
-                                return (
-                                  <div
-                                    key={`${slot}-${dateKey}`}
-                                    className={`min-h-14 space-y-1 border-b border-l border-slate-200 p-1.5 ${onLeave ? "bg-red-100/70" : ""}`}
-                                  >
-                                    {onLeave && reason && slot === firstLeaveSlot && (
-                                      <p
-                                        className="rounded-md bg-white/70 px-1.5 py-1 text-[11px] font-medium text-red-900"
-                                        title={reason}
-                                      >
-                                        Lý do: {reason}
-                                      </p>
-                                    )}
-                                    {items.map((item) => (
-                                      <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => setSelectedAppointment(item)}
-                                        className="w-full cursor-pointer rounded-lg border border-teal-200 bg-teal-50 p-2 text-left text-xs text-teal-950 transition-colors hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                                      >
-                                        <p className="font-semibold">{item.pet_name}</p>
-                                        <p className="mt-0.5 truncate">
-                                          {timeOf(item.start_at)} · {item.customer_name}
-                                        </p>
-                                      </button>
-                                    ))}
-                                  </div>
-                                );
-                              })}
-                            </Fragment>
-                          ))}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <Timetable
+                    monday={scheduleMonday}
+                    setMonday={setScheduleMonday}
+                    {...(week ? { schedule: week.schedule, leaves: week.approvedLeaves } : {})}
+                    appointments={appointmentRows.filter((row) => row.status !== "CANCELLED")}
+                    loading={!week || appointmentsLoading}
+                    onOpen={(id) =>
+                      setSelectedAppointment(appointmentRows.find((row) => row.id === id) ?? null)
+                    }
+                  />
 
                   {!weekHasAppointments && (
                     <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
@@ -1381,69 +1228,57 @@ function DoctorPortalPage() {
                     <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                       Lịch hẹn sắp tới
                     </h2>
+                  </div>
 
-                    <div className="mt-5 grid gap-4 md:grid-cols-[1fr_200px_200px] md:items-end">
-                      <div>
-                        <label
-                          htmlFor="appointment-search"
-                          className="mb-2 block text-sm font-medium text-slate-800"
-                        >
-                          Tìm theo tên thú cưng
-                        </label>
-                        <Input
-                          id="appointment-search"
-                          type="search"
-                          placeholder="Ví dụ: Milo"
-                          value={appointmentSearch}
-                          onChange={(event) => setAppointmentSearch(event.target.value)}
-                          className="border-slate-300 bg-white text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="appointment-from"
-                          className="mb-2 block text-sm font-medium text-slate-800"
-                        >
-                          Từ ngày
-                        </label>
-                        <DateField
-                          id="appointment-from"
-                          value={appointmentFrom}
-                          onChange={setAppointmentFrom}
-                          className="border-slate-300 bg-white text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="appointment-to"
-                          className="mb-2 block text-sm font-medium text-slate-800"
-                        >
-                          Đến ngày
-                        </label>
-                        <DateField
-                          id="appointment-to"
-                          value={appointmentTo}
-                          onChange={setAppointmentTo}
-                          className="border-slate-300 bg-white text-slate-900"
-                        />
-                      </div>
+                  {/* Thanh lọc cùng kiểu trang admin */}
+                  <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
+                    <div className="flex-1">
+                      <SearchBox
+                        value={appointmentSearch}
+                        onChange={setAppointmentSearch}
+                        label="Tìm lịch hẹn"
+                        placeholder="Tìm theo tên thú cưng"
+                      />
                     </div>
-
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="appointment-from" className="sr-only">
+                        Từ ngày
+                      </label>
+                      <input
+                        id="appointment-from"
+                        type="date"
+                        className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
+                        value={appointmentFrom}
+                        onChange={(event) => setAppointmentFrom(event.target.value)}
+                      />
+                      <span className="text-muted-foreground" aria-hidden>
+                        –
+                      </span>
+                      <label htmlFor="appointment-to" className="sr-only">
+                        Đến ngày
+                      </label>
+                      <input
+                        id="appointment-to"
+                        type="date"
+                        className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
+                        value={appointmentTo}
+                        onChange={(event) => setAppointmentTo(event.target.value)}
+                      />
+                    </div>
                     {(appointmentSearch || appointmentFrom || appointmentTo) && (
-                      <Button
-                        type="button"
+                      <AdminButton
                         variant="ghost"
+                        icon={X}
                         onClick={() => {
                           setAppointmentSearch("");
                           setAppointmentFrom("");
                           setAppointmentTo("");
                         }}
-                        className="mt-3 min-h-11 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                       >
-                        Xóa bộ lọc
-                      </Button>
+                        Bỏ lọc
+                      </AdminButton>
                     )}
-                  </div>
+                  </Panel>
 
                   {appointmentsLoading && (
                     <p className="py-10 text-center text-sm text-slate-700">Đang tải lịch hẹn…</p>
@@ -1516,54 +1351,41 @@ function DoctorPortalPage() {
                     <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                       Hồ sơ bệnh án
                     </h2>
+                  </div>
 
-                    <div className="mt-5 grid gap-4 md:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="pet-record-search"
-                          className="mb-2 block text-sm font-medium text-slate-800"
-                        >
-                          Tìm theo tên thú cưng
-                        </label>
-                        <Input
-                          id="pet-record-search"
-                          type="search"
-                          placeholder="Ví dụ: Milo"
-                          value={petRecordSearch}
-                          onChange={(event) => setPetRecordSearch(event.target.value)}
-                          className="border-slate-300 bg-white text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="pet-record-date"
-                          className="mb-2 block text-sm font-medium text-slate-800"
-                        >
-                          Tìm theo ngày khám
-                        </label>
-                        <DateField
-                          id="pet-record-date"
-                          value={petRecordDate}
-                          onChange={setPetRecordDate}
-                          className="border-slate-300 bg-white text-slate-900"
-                        />
-                      </div>
+                  {/* Thanh lọc cùng kiểu trang admin */}
+                  <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
+                    <div className="flex-1">
+                      <SearchBox
+                        value={petRecordSearch}
+                        onChange={setPetRecordSearch}
+                        label="Tìm hồ sơ bệnh án"
+                        placeholder="Tìm theo tên thú cưng"
+                      />
                     </div>
-
+                    <label htmlFor="pet-record-date" className="sr-only">
+                      Ngày khám
+                    </label>
+                    <input
+                      id="pet-record-date"
+                      type="date"
+                      className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
+                      value={petRecordDate}
+                      onChange={(event) => setPetRecordDate(event.target.value)}
+                    />
                     {(petRecordSearch || petRecordDate) && (
-                      <Button
-                        type="button"
+                      <AdminButton
                         variant="ghost"
+                        icon={X}
                         onClick={() => {
                           setPetRecordSearch("");
                           setPetRecordDate("");
                         }}
-                        className="mt-3 min-h-11 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                       >
-                        Xóa bộ lọc
-                      </Button>
+                        Bỏ lọc
+                      </AdminButton>
                     )}
-                  </div>
+                  </Panel>
 
                   {appointmentsLoading && (
                     <p className="py-10 text-center text-sm text-slate-700">

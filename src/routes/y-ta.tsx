@@ -5,20 +5,19 @@ import {
   Bell,
   BriefcaseMedical,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   House,
   LogIn,
   LogOut,
   PawPrint,
   Stethoscope,
+  UserRoundX,
   Wallet,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BackendLoginCard } from "@/FE/components/BackendLoginCard";
-import { DateField } from "@/FE/components/DateField";
 import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/FE/components/ui/card";
@@ -38,7 +37,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { Input } from "@/FE/components/ui/input";
 import { useBackendSession } from "@/FE/hooks/useBackendSession";
 import {
   api,
@@ -50,11 +48,22 @@ import {
   type MedicalRecordRow,
   PAYMENT_STATUS_LABEL,
   type StaffWeekSchedule,
-  timeOf,
   toDateKey,
   WEEKDAY_LABEL,
 } from "@/FE/lib/backend-api";
 import { formatVND } from "@/FE/lib/format";
+import {
+  AdminButton,
+  EmptyState,
+  ErrorBlock,
+  FilterChips,
+  LoadingBlock,
+  Panel,
+  SearchBox,
+  fieldClass,
+} from "@/FE/components/admin/admin-ui";
+import { DoctorRoster, Timetable, WeekPicker } from "@/FE/components/admin/timetable";
+import { cn } from "@/FE/lib/utils";
 
 type TabKey = "home" | "appointments" | "schedule" | "payment" | "records";
 
@@ -207,6 +216,8 @@ function NursePortalPage() {
   const [recordDoctor, setRecordDoctor] = useState("all");
   const [recordPayment, setRecordPayment] = useState("all");
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => toDateKey(new Date()));
+  // Bảng phân ca: "all" = cả phòng khám, còn lại là id bác sĩ đang xem thời khoá biểu
+  const [rosterDoctor, setRosterDoctor] = useState("all");
   const [checkingInId, setCheckingInId] = useState<number | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<AppointmentRow | null>(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
@@ -226,6 +237,9 @@ function NursePortalPage() {
   const weekStart = mondayOf(parseDateKey(selectedWeekDate));
   const weekEnd = addDays(weekStart, 6);
   const weekStartKey = toDateKey(weekStart);
+  // WeekPicker, DoctorRoster, Timetable của admin đổi tuần bằng hàm nhận Thứ Hai hiện tại
+  const setWeekMonday = (next: (monday: string) => string) =>
+    setSelectedWeekDate(next(weekStartKey));
   const weekEndKey = toDateKey(weekEnd);
 
   const {
@@ -344,6 +358,7 @@ function NursePortalPage() {
       .join("") || "YT";
 
   const todayKey = toDateKey(new Date());
+  const rosterPick = week?.doctors.find((doctor) => String(doctor.doctorId) === rosterDoctor);
   const tomorrowKey = toDateKey(addDays(parseDateKey(todayKey), 1));
   const sortedAppointments = [...appointments].sort((a, b) => a.start_at.localeCompare(b.start_at));
   const todayAppointments = sortedAppointments.filter(
@@ -383,13 +398,6 @@ function NursePortalPage() {
       item.pet_name.toLowerCase().includes(paymentKeyword) ||
       item.customer_name.toLowerCase().includes(paymentKeyword),
   );
-
-  const weekDates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const weekRangeLabel = `${formatDayMonth(weekStart)} - ${formatDayMonth(weekEnd)}`;
-
-  const shiftWeek = (weeks: number) => {
-    setSelectedWeekDate(toDateKey(addDays(weekStart, weeks * 7)));
-  };
 
   const openPayment = (appointment: AppointmentRow) => {
     setPaymentConfirmed(false);
@@ -612,96 +620,77 @@ function NursePortalPage() {
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Lịch hẹn của tất cả bệnh nhân
                 </h2>
+              </div>
 
-                <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1fr] xl:items-end">
-                  <div>
-                    <label
-                      htmlFor="nurse-appointment-search"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
-                      Tìm theo tên thú cưng hoặc chủ
-                    </label>
-                    <Input
-                      id="nurse-appointment-search"
-                      type="search"
-                      placeholder="Ví dụ: Milo"
+              {/* Thanh lọc cùng kiểu trang admin */}
+              <Panel bodyClassName="space-y-4">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                  <div className="flex-1">
+                    <SearchBox
                       value={appointmentSearch}
-                      onChange={(event) => setAppointmentSearch(event.target.value)}
-                      className="border-slate-300 bg-white text-slate-900"
+                      onChange={setAppointmentSearch}
+                      label="Tìm lịch hẹn"
+                      placeholder="Tìm theo tên thú cưng hoặc chủ"
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="nurse-appointment-from"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="nurse-appointment-from" className="sr-only">
                       Từ ngày
                     </label>
-                    <DateField
+                    <input
                       id="nurse-appointment-from"
-                      ariaLabel="Từ ngày"
+                      type="date"
+                      className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
                       value={appointmentFrom}
-                      onChange={setAppointmentFrom}
-                      className="border-slate-300 bg-white text-slate-900"
+                      onChange={(event) => setAppointmentFrom(event.target.value)}
                     />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="nurse-appointment-to"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
+                    <span className="text-muted-foreground" aria-hidden>
+                      –
+                    </span>
+                    <label htmlFor="nurse-appointment-to" className="sr-only">
                       Đến ngày
                     </label>
-                    <DateField
+                    <input
                       id="nurse-appointment-to"
-                      ariaLabel="Đến ngày"
+                      type="date"
+                      className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
                       value={appointmentTo}
-                      onChange={setAppointmentTo}
-                      className="border-slate-300 bg-white text-slate-900"
+                      onChange={(event) => setAppointmentTo(event.target.value)}
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="nurse-appointment-status"
-                      className="mb-2 block text-sm font-medium text-slate-800"
+                  {(appointmentSearch ||
+                    appointmentFrom ||
+                    appointmentTo ||
+                    appointmentStatus !== "all") && (
+                    <AdminButton
+                      variant="ghost"
+                      icon={X}
+                      onClick={() => {
+                        setAppointmentSearch("");
+                        setAppointmentFrom("");
+                        setAppointmentTo("");
+                        setAppointmentStatus("all");
+                      }}
                     >
-                      Trạng thái
-                    </label>
-                    <select
-                      id="nurse-appointment-status"
-                      value={appointmentStatus}
-                      onChange={(event) => setAppointmentStatus(event.target.value)}
-                      className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-                    >
-                      <option value="all">Tất cả</option>
-                      {(Object.keys(APPOINTMENT_STATUS_LABEL) as AppointmentStatus[]).map((key) => (
-                        <option key={key} value={key}>
-                          {APPOINTMENT_STATUS_LABEL[key]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                      Bỏ lọc
+                    </AdminButton>
+                  )}
                 </div>
-
-                {(appointmentSearch ||
-                  appointmentFrom ||
-                  appointmentTo ||
-                  appointmentStatus !== "all") && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setAppointmentSearch("");
-                      setAppointmentFrom("");
-                      setAppointmentTo("");
-                      setAppointmentStatus("all");
-                    }}
-                    className="mt-3 min-h-11 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-                  >
-                    Xóa bộ lọc
-                  </Button>
-                )}
-              </div>
+                <FilterChips
+                  label="Lọc theo trạng thái"
+                  value={appointmentStatus}
+                  onChange={setAppointmentStatus}
+                  options={[
+                    { value: "all", label: "Tất cả" },
+                    ...(Object.keys(APPOINTMENT_STATUS_LABEL) as AppointmentStatus[]).map(
+                      (key) => ({
+                        value: key as string,
+                        label: APPOINTMENT_STATUS_LABEL[key],
+                      }),
+                    ),
+                  ]}
+                />
+              </Panel>
 
               {appointmentsLoading && (
                 <p className="py-10 text-center text-sm text-slate-700">Đang tải lịch hẹn…</p>
@@ -741,139 +730,77 @@ function NursePortalPage() {
           {activeTab === "schedule" && (
             <div className="space-y-6">
               <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">
-                      Lịch làm việc
-                    </p>
-                    <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                      Lịch hẹn theo bác sĩ
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon"
-                      aria-label="Tuần trước"
-                      onClick={() => shiftWeek(-1)}
-                      className="size-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </Button>
-                    <span className="min-w-[180px] text-center text-sm font-semibold text-slate-950">
-                      Tuần {weekRangeLabel}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon"
-                      aria-label="Tuần sau"
-                      onClick={() => shiftWeek(1)}
-                      className="size-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setSelectedWeekDate(todayKey)}
-                      className="min-h-11 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                    >
-                      Tuần này
-                    </Button>
-                  </div>
-                </div>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">
+                  Lịch làm việc
+                </p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  Lịch hẹn theo bác sĩ
+                </h2>
               </div>
 
-              {scheduleLoading && (
-                <p className="py-10 text-center text-sm text-slate-700">Đang tải lịch làm việc…</p>
-              )}
+              {/* Thanh lọc cùng kiểu trang admin: chọn bác sĩ, chọn tuần */}
+              <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
+                <label htmlFor="nurse-roster-doctor" className="sr-only">
+                  Chọn bác sĩ
+                </label>
+                <select
+                  id="nurse-roster-doctor"
+                  value={rosterDoctor}
+                  onChange={(event) => setRosterDoctor(event.target.value)}
+                  className={cn(fieldClass, "lg:w-64")}
+                >
+                  <option value="all">Tất cả bác sĩ</option>
+                  {week?.doctors.map((doctor) => (
+                    <option key={doctor.doctorId} value={doctor.doctorId}>
+                      BS. {doctor.doctorName}
+                    </option>
+                  ))}
+                </select>
+                <WeekPicker
+                  monday={weekStartKey}
+                  setMonday={setWeekMonday}
+                  className="min-w-0 flex-1 lg:flex-none"
+                />
+                <AdminButton
+                  variant="secondary"
+                  className="shrink-0 whitespace-nowrap"
+                  onClick={() => setSelectedWeekDate(todayKey)}
+                >
+                  Tuần này
+                </AdminButton>
+              </Panel>
 
-              {!scheduleLoading && scheduleError && (
-                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  Không tải được lịch làm việc. Vui lòng thử lại sau.
-                </p>
-              )}
-
-              {!scheduleLoading && !scheduleError && week && week.doctors.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-                  Chưa có bác sĩ nào trong hệ thống.
-                </p>
-              )}
-
-              {week && week.doctors.length > 0 && (
-                <Card className="overflow-hidden rounded-[26px] border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.03)]">
-                  <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                      <div className="grid min-w-[880px] grid-cols-[160px_repeat(7,minmax(0,1fr))] text-sm">
-                        <div className="flex items-center justify-center bg-teal-800 p-3 text-xs font-semibold uppercase tracking-wide text-white">
-                          Bác sĩ
-                        </div>
-                        {weekDates.map((date) => (
-                          <div
-                            key={toDateKey(date)}
-                            className="border-b border-l border-slate-200 bg-slate-50 p-3 text-center"
-                          >
-                            <p className="font-semibold text-slate-950">
-                              {WEEKDAY_LABEL[weekdayOfDate(date)]}
-                            </p>
-                            <p className="text-xs text-slate-700">{formatDayMonth(date)}</p>
-                          </div>
-                        ))}
-
-                        {week.doctors.map((doctor) => (
-                          <div key={doctor.doctorId} className="contents">
-                            <div className="flex items-center border-b border-slate-200 bg-white p-3 font-medium text-slate-950">
-                              BS. {doctor.doctorName}
-                            </div>
-                            {weekDates.map((date) => {
-                              const dateKey = toDateKey(date);
-                              const leaves = doctor.approvedLeaves.filter(
-                                (leave) => leave.leave_date === dateKey,
-                              );
-                              const items = weekAppointments.filter(
-                                (item) =>
-                                  item.doctor_id === doctor.doctorId &&
-                                  dateKeyOf(item.start_at) === dateKey,
-                              );
-                              const workDay = doctor.schedule.some(
-                                (day) => day.weekday === weekdayOfDate(date),
-                              );
-
-                              return (
-                                <div
-                                  key={`${doctor.doctorId}-${dateKey}`}
-                                  className={`min-h-16 space-y-1 border-b border-l border-slate-200 p-1.5 ${leaves.length > 0 ? "bg-emerald-100/80" : ""}`}
-                                >
-                                  {leaves.length > 0 && (
-                                    <p className="text-[11px] font-semibold text-emerald-950">
-                                      Nghỉ phép
-                                    </p>
-                                  )}
-                                  {leaves.length === 0 && !workDay && (
-                                    <p className="text-[11px] text-slate-500">Không làm việc</p>
-                                  )}
-                                  {items.map((item) => (
-                                    <div
-                                      key={item.id}
-                                      className="rounded-lg border border-teal-200 bg-teal-50 p-2 text-xs text-teal-950"
-                                    >
-                                      <p className="font-semibold">
-                                        {timeOf(item.start_at)} · {item.pet_name}
-                                      </p>
-                                      <p className="mt-0.5 truncate">{item.customer_name}</p>
-                                    </div>
-                                  ))}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+              {scheduleLoading ? (
+                <Panel>
+                  <LoadingBlock label="Đang tải lịch làm việc…" />
+                </Panel>
+              ) : scheduleError ? (
+                <Panel>
+                  <ErrorBlock />
+                </Panel>
+              ) : !week || week.doctors.length === 0 ? (
+                <Panel>
+                  <EmptyState icon={UserRoundX} title="Chưa có bác sĩ nào trong hệ thống" />
+                </Panel>
+              ) : rosterPick ? (
+                <Timetable
+                  monday={weekStartKey}
+                  setMonday={setWeekMonday}
+                  schedule={rosterPick.schedule}
+                  leaves={rosterPick.approvedLeaves}
+                  appointments={weekAppointments.filter(
+                    (item) => item.doctor_id === rosterPick.doctorId && item.status !== "CANCELLED",
+                  )}
+                  note={`BS. ${rosterPick.doctorName}`}
+                />
+              ) : (
+                <DoctorRoster
+                  monday={weekStartKey}
+                  setMonday={setWeekMonday}
+                  doctors={week.doctors}
+                  appointments={weekAppointments}
+                  onPick={(doctorId) => setRosterDoctor(String(doctorId))}
+                />
               )}
             </div>
           )}
@@ -887,29 +814,36 @@ function NursePortalPage() {
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Chờ thanh toán
                 </h2>
-                <div className="mt-5 grid gap-4 md:grid-cols-[1fr_280px] md:items-end">
-                  <div>
-                    <label
-                      htmlFor="nurse-payment-search"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
-                      Tìm theo tên thú cưng hoặc chủ
-                    </label>
-                    <Input
-                      id="nurse-payment-search"
-                      type="search"
-                      placeholder="Ví dụ: Milo"
-                      value={paymentSearch}
-                      onChange={(event) => setPaymentSearch(event.target.value)}
-                      className="border-slate-300 bg-white text-slate-900"
-                    />
-                  </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-xs text-slate-700">Tổng cần thu</p>
-                    <p className="font-semibold text-slate-950">{formatVND(unpaidTotal)}</p>
-                  </div>
-                </div>
               </div>
+
+              {/* Thanh lọc cùng kiểu trang admin */}
+              <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
+                <div className="flex-1">
+                  <SearchBox
+                    value={paymentSearch}
+                    onChange={setPaymentSearch}
+                    label="Tìm lịch chờ thanh toán"
+                    placeholder="Tìm theo tên thú cưng hoặc chủ"
+                  />
+                </div>
+                <p className="flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-4 text-sm">
+                  <span className="text-muted-foreground">Tổng cần thu</span>
+                  <span className="font-display font-bold tabular-nums">
+                    {formatVND(unpaidTotal)}
+                  </span>
+                </p>
+                {paymentSearch && (
+                  <AdminButton
+                    variant="ghost"
+                    icon={X}
+                    onClick={() => {
+                      setPaymentSearch("");
+                    }}
+                  >
+                    Bỏ lọc
+                  </AdminButton>
+                )}
+              </Panel>
 
               {appointmentsLoading && (
                 <p className="py-10 text-center text-sm text-slate-700">
@@ -950,65 +884,60 @@ function NursePortalPage() {
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Hồ sơ bệnh án
                 </h2>
+              </div>
 
-                <div className="mt-5 grid gap-4 md:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="nurse-record-search"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
-                      Tìm theo tên thú cưng, chủ hoặc mã hồ sơ
-                    </label>
-                    <Input
-                      id="nurse-record-search"
-                      type="search"
-                      placeholder="Ví dụ: Milo"
+              {/* Thanh lọc cùng kiểu trang admin */}
+              <Panel bodyClassName="space-y-4">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                  <div className="flex-1">
+                    <SearchBox
                       value={recordSearch}
-                      onChange={(event) => setRecordSearch(event.target.value)}
-                      className="border-slate-300 bg-white text-slate-900"
+                      onChange={setRecordSearch}
+                      label="Tìm hồ sơ bệnh án"
+                      placeholder="Tìm theo tên thú cưng, chủ hoặc mã hồ sơ"
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="nurse-record-doctor"
-                      className="mb-2 block text-sm font-medium text-slate-800"
+                  <label htmlFor="nurse-record-doctor" className="sr-only">
+                    Bác sĩ phụ trách
+                  </label>
+                  <select
+                    id="nurse-record-doctor"
+                    value={recordDoctor}
+                    onChange={(event) => setRecordDoctor(event.target.value)}
+                    className={cn(fieldClass, "lg:w-60")}
+                  >
+                    <option value="all">Tất cả bác sĩ</option>
+                    {week?.doctors.map((doctor) => (
+                      <option key={doctor.doctorId} value={doctor.doctorId}>
+                        BS. {doctor.doctorName}
+                      </option>
+                    ))}
+                  </select>
+                  {(recordSearch || recordDoctor !== "all" || recordPayment !== "all") && (
+                    <AdminButton
+                      variant="ghost"
+                      icon={X}
+                      onClick={() => {
+                        setRecordSearch("");
+                        setRecordDoctor("all");
+                        setRecordPayment("all");
+                      }}
                     >
-                      Bác sĩ phụ trách
-                    </label>
-                    <select
-                      id="nurse-record-doctor"
-                      value={recordDoctor}
-                      onChange={(event) => setRecordDoctor(event.target.value)}
-                      className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-                    >
-                      <option value="all">Tất cả bác sĩ</option>
-                      {week?.doctors.map((doctor) => (
-                        <option key={doctor.doctorId} value={doctor.doctorId}>
-                          BS. {doctor.doctorName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="nurse-record-payment"
-                      className="mb-2 block text-sm font-medium text-slate-800"
-                    >
-                      Thanh toán
-                    </label>
-                    <select
-                      id="nurse-record-payment"
-                      value={recordPayment}
-                      onChange={(event) => setRecordPayment(event.target.value)}
-                      className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-                    >
-                      <option value="all">Tất cả</option>
-                      <option value="UNPAID">Chưa thanh toán</option>
-                      <option value="PAID">Đã thanh toán</option>
-                    </select>
-                  </div>
+                      Bỏ lọc
+                    </AdminButton>
+                  )}
                 </div>
-              </div>
+                <FilterChips
+                  label="Lọc theo thanh toán"
+                  value={recordPayment}
+                  onChange={setRecordPayment}
+                  options={[
+                    { value: "all", label: "Tất cả" },
+                    { value: "UNPAID", label: "Chưa thanh toán" },
+                    { value: "PAID", label: "Đã thanh toán" },
+                  ]}
+                />
+              </Panel>
 
               {recordsLoading && (
                 <p className="py-10 text-center text-sm text-slate-700">Đang tải hồ sơ bệnh án…</p>

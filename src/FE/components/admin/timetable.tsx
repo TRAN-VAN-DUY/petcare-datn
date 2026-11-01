@@ -31,6 +31,15 @@ const DEFAULT_END = 16 * 60;
 /** Quá số làn này (lịch trùng giờ) thì thời khoá biểu tuần gộp thành một ô */
 const MAX_LANES = 2;
 
+/**
+ * Các trường của lịch hẹn mà lưới giờ dùng tới. Trang admin (api-types) và trang bác sĩ, y tá
+ * (backend-api) có kiểu lịch hẹn khác nhau nhưng đều có đủ các trường này.
+ */
+export type TimetableAppt = Pick<
+  Appointment,
+  "id" | "doctor_id" | "start_at" | "end_at" | "status" | "pet_name" | "doctor_name"
+> & { customer_name?: string | null | undefined };
+
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toHHMM = (min: number) =>
   `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
@@ -38,7 +47,7 @@ const toHHMM = (min: number) =>
 export type WeekProps = { monday: string; setMonday: (fn: (m: string) => string) => void };
 
 type Placed = {
-  a: Appointment;
+  a: TimetableAppt;
   s: number;
   e: number;
   lane: number;
@@ -50,7 +59,7 @@ type Placed = {
 };
 
 /** Xếp các lịch hẹn trùng giờ trong một ngày thành các làn nằm cạnh nhau */
-function placeDay(list: Appointment[]): Placed[] {
+function placeDay(list: TimetableAppt[]): Placed[] {
   const items = list
     .map((a) => ({ a, s: toMin(a.start_at.slice(11, 16)), e: toMin(a.end_at.slice(11, 16)) }))
     .sort((x, y) => x.s - y.s || y.e - x.e);
@@ -103,7 +112,7 @@ export function Timetable({
   /** Giờ làm theo thứ; bỏ trống thì không tô vùng ngoài giờ */
   schedule?: WorkDay[];
   leaves?: ApprovedLeave[];
-  appointments: Appointment[];
+  appointments: TimetableAppt[];
   loading?: boolean;
   note?: string;
   showDoctor?: boolean;
@@ -304,7 +313,7 @@ function ApptBlock({
   onOpen,
   style,
 }: {
-  a: Appointment;
+  a: TimetableAppt;
   s: number;
   e: number;
   /** Khối hẹp (trùng giờ): chỉ hiện tên bé và giờ */
@@ -365,7 +374,7 @@ function ApptBlock({
 }
 
 /** Khung giờ hiển thị cho một ngày: bao trọn các lịch hẹn, mặc định 08:00 – 16:00 */
-function dayFrame(appointments: Appointment[]) {
+function dayFrame(appointments: TimetableAppt[]) {
   const starts = [DEFAULT_START];
   const ends = [DEFAULT_END];
   for (const a of appointments) {
@@ -400,7 +409,7 @@ export function DayTimetable({
   setDate: (fn: (d: string) => string) => void;
   /** Bác sĩ hiện thành cột; bác sĩ có lịch trong ngày mà không có trong danh sách vẫn được thêm vào */
   doctors: { id: number; full_name: string }[];
-  appointments: Appointment[];
+  appointments: TimetableAppt[];
   loading?: boolean;
   onOpen: (id: number) => void;
 }) {
@@ -584,7 +593,7 @@ function Shade({ top, bottom, label }: { top: number; bottom: number; label?: st
 
 /* ======================= Bảng phân ca tuần của tất cả bác sĩ ======================= */
 
-const apptMinutes = (a: Appointment) =>
+const apptMinutes = (a: TimetableAppt) =>
   toMin(a.end_at.slice(11, 16)) - toMin(a.start_at.slice(11, 16));
 
 /**
@@ -600,7 +609,7 @@ export function DoctorRoster({
   onPick,
 }: WeekProps & {
   doctors: DoctorWeekSchedule[];
-  appointments: Appointment[];
+  appointments: TimetableAppt[];
   loading?: boolean;
   onPick: (doctorId: number) => void;
 }) {
@@ -835,7 +844,7 @@ export function MonthCalendar({
   /** Ngày mùng 1 của tháng, YYYY-MM-01 */
   month: string;
   setMonth: (fn: (m: string) => string) => void;
-  appointments: Appointment[];
+  appointments: TimetableAppt[];
   loading?: boolean;
   onOpen: (id: number) => void;
   onPickDay: (date: string) => void;
@@ -844,7 +853,7 @@ export function MonthCalendar({
   const { from, to } = monthRange(month);
   const days: string[] = [];
   for (let d = from; d <= to; d = addDaysIso(d, 1)) days.push(d);
-  const byDay = new Map<string, Appointment[]>();
+  const byDay = new Map<string, TimetableAppt[]>();
   for (const a of [...appointments].sort((x, y) => x.start_at.localeCompare(y.start_at))) {
     const key = a.start_at.slice(0, 10);
     byDay.set(key, [...(byDay.get(key) ?? []), a]);
