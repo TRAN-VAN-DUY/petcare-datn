@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { QrCode } from "lucide-react";
-import { http } from "@/FE/services/http-client";
+import {
+  useConfirmPaymentMutation,
+  useCreatePaymentQrMutation,
+} from "@/FE/hooks/queries/use-admin";
 import { errorMessage } from "@/FE/lib/errors";
 import type { Appointment, PaymentQr } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
@@ -18,34 +21,29 @@ export function CounterPaymentDialog({
 }: {
   appt: Pick<Appointment, "id" | "pet_name" | "customer_name" | "total_amount">;
   onClose: () => void;
-  onPaid: () => void;
+  /** Gọi thêm sau khi thu xong (hook đã tự làm mới danh sách và chi tiết lịch hẹn) */
+  onPaid?: () => void;
 }) {
   const [qr, setQr] = useState<PaymentQr | null>(null);
-  const [loadingQr, setLoadingQr] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const createQrMutation = useCreatePaymentQrMutation();
+  const confirmMutation = useConfirmPaymentMutation();
 
   const createQr = async () => {
-    setLoadingQr(true);
     try {
-      setQr(await http.post<PaymentQr>(`/staff/appointments/${appt.id}/payment-qr`));
+      setQr(await createQrMutation.mutateAsync(appt.id));
     } catch (e) {
       toast.error(errorMessage(e));
-    } finally {
-      setLoadingQr(false);
     }
   };
 
   const confirm = async () => {
-    setConfirming(true);
     try {
-      await http.post(`/staff/appointments/${appt.id}/confirm-payment`);
+      await confirmMutation.mutateAsync(appt.id);
       toast.success("Đã ghi nhận thanh toán");
-      onPaid();
+      onPaid?.();
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));
-    } finally {
-      setConfirming(false);
     }
   };
 
@@ -60,7 +58,7 @@ export function CounterPaymentDialog({
           <AdminButton variant="secondary" onClick={onClose}>
             Đóng
           </AdminButton>
-          <AdminButton loading={confirming} onClick={() => void confirm()}>
+          <AdminButton loading={confirmMutation.isPending} onClick={() => void confirm()}>
             Đã nhận {formatVND(appt.total_amount)}
           </AdminButton>
         </>
@@ -71,7 +69,7 @@ export function CounterPaymentDialog({
           Khách chuyển khoản thì bạn tạo mã QR, hệ thống tự ghi nhận khi tiền vào. Khách trả tiền
           mặt thì bấm “Đã nhận”.
         </p>
-        {loadingQr ? (
+        {createQrMutation.isPending ? (
           <LoadingBlock label="Đang tạo mã QR…" />
         ) : qr ? (
           <div className="flex flex-col items-center gap-4 rounded-2xl border border-border p-4">

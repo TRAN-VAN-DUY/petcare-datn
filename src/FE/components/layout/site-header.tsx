@@ -12,7 +12,7 @@ import {
 } from "@/FE/components/ui/dropdown-menu";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { scrollToTopIfHome } from "@/FE/lib/scroll-home";
-import { NotificationBell } from "@/FE/components/notification-bell";
+import { NotificationBell } from "@/FE/components/customer/notification-bell";
 
 const navItems = [
   { to: "/", label: "Trang chủ" },

@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarCheck,
   CalendarPlus,
@@ -11,9 +10,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Badge } from "@/FE/components/ui/badge";
-import { CancelAppointmentButton, canCancelAppointment } from "@/FE/components/cancel-appointment";
+import {
+  CancelAppointmentButton,
+  canCancelAppointment,
+} from "@/FE/components/customer/cancel-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { http } from "@/FE/services/http-client";
+import { useMyAppointments } from "@/FE/hooks/queries/use-customer";
 import type { Appointment } from "@/FE/types";
 import {
   APPT_STATUS,
@@ -68,16 +70,7 @@ function MyAppointmentsPage() {
   const isCustomer = canUseCustomerPages(user);
   const [tab, setTab] = useState<Tab>("upcoming");
 
-  const {
-    data: appts = [],
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ["my-appointments", user?.id, null, ""],
-    enabled: isCustomer,
-    queryFn: () => http.get<Appointment[]>("/me/appointments"),
-  });
+  const { data: appts = [], isLoading, isError, refetch } = useMyAppointments();
 
   const groups = useMemo(() => {
     const g: Record<Tab, Appointment[]> = { upcoming: [], done: [], cancelled: [] };

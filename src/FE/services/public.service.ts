@@ -16,6 +16,15 @@ export type ServiceFilters = {
   maxPrice?: number | undefined;
 };
 
+export type ServiceReviewPage = { summary: ReviewSummary; items: PublicReview[] };
+
+/** GET /booking/slots: tổng thời lượng, tổng tiền và các giờ còn trống */
+export type BookingSlots = {
+  totalDuration: number;
+  totalAmount: number;
+  slots: { time: string; doctorCount?: number }[];
+};
+
 /** Các API công khai, không cần đăng nhập */
 export const publicService = {
   home: () => http.get<HomeData>("/home"),
@@ -32,8 +41,14 @@ export const publicService = {
     }),
   service: (id: number | string) => http.get<Service>(`/services/${id}`),
   serviceReviews: (id: number | string, limit = 10, offset = 0) =>
-    http.get<{ summary: ReviewSummary; items: PublicReview[] }>(`/services/${id}/reviews`, {
+    http.get<ServiceReviewPage>(`/services/${id}/reviews`, {
       limit,
       offset,
     }),
+  // Đặt lịch: các giờ còn bác sĩ rảnh đủ lâu cho tổng thời lượng dịch vụ
+  bookingSlots: (date: string, serviceIds: string) =>
+    http.get<BookingSlots>("/booking/slots", { date, serviceIds }),
+  // Bác sĩ nhận được toàn bộ khoảng thời gian đã chọn
+  bookingDoctors: (date: string, startTime: string, serviceIds: string) =>
+    http.get<Doctor[]>("/booking/doctors", { date, startTime, serviceIds }),
 };

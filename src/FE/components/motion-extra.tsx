@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/FE/lib/utils";
 
@@ -153,7 +147,9 @@ export function Carousel({
     let nearest = 0;
     let best = Number.POSITIVE_INFINITY;
     Array.from(track.children).forEach((child, i) => {
-      const distance = Math.abs((child as HTMLElement).offsetLeft - track.offsetLeft - track.scrollLeft);
+      const distance = Math.abs(
+        (child as HTMLElement).offsetLeft - track.offsetLeft - track.scrollLeft,
+      );
       if (distance < best) {
         best = distance;
         nearest = i;
@@ -246,7 +242,10 @@ export function AutoTabs({
             {i === active ? (
               <span
                 className="auto-tab-progress"
-                style={{ animationDuration: `${interval}ms`, animationPlayState: paused ? "paused" : "running" }}
+                style={{
+                  animationDuration: `${interval}ms`,
+                  animationPlayState: paused ? "paused" : "running",
+                }}
               />
             ) : null}
           </button>

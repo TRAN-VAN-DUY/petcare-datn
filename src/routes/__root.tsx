@@ -17,7 +17,7 @@ import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
 import { SiteHeader } from "@/FE/components/layout/site-header";
 import { AnnouncementBar } from "@/FE/components/layout/announcement-bar";
 import { SiteFooter } from "@/FE/components/layout/site-footer";
-import { ChatWidget } from "@/FE/components/chat-widget";
+import { ChatWidget } from "@/FE/components/customer/chat-widget";
 import { GutterDoodles } from "@/FE/components/gutter-doodles";
 import { Toaster } from "@/FE/components/ui/sonner";
 import { CursorGlow, ScrollProgress } from "@/FE/components/motion-extra";

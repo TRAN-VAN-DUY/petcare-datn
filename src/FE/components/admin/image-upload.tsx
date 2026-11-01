@@ -1,8 +1,8 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/FE/lib/errors";
-import { uploadImage, type UploadFolder } from "@/FE/services/upload.service";
+import { useUploadImage, type UploadFolder } from "@/FE/hooks/use-upload-image";
 import { AdminButton } from "@/FE/components/admin/admin-ui";
 
 /** Chọn ảnh, tải lên POST /uploads/image và trả URL qua onChange */
@@ -21,17 +21,16 @@ export function ImageUpload({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const upload = useUploadImage();
+  const uploading = upload.isPending;
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
-    setUploading(true);
     try {
-      onChange(await uploadImage(file, folder));
+      onChange(await upload.mutateAsync({ file, folder }));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
-      setUploading(false);
       if (input.current) input.current.value = "";
     }
   };

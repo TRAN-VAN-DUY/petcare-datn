@@ -4,7 +4,7 @@ import { UserModel } from '../models/userModel.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { ChatbotService, isEmergency } from './chatbotService.js';
 import { MailService } from './mailService.js';
-import { emitToConversation, emitToStaff, customerOnline } from '../sockets/index.js';
+import { emitToConversation, emitToStaff, customerOnline, canAccessConversation } from '../sockets/index.js';
 import { PHONE_REGEX } from './appointmentService.js';
 import { badRequest, conflict, forbidden } from '../utils/httpError.js';
 
@@ -49,6 +49,13 @@ export const ChatService = {
   async getOrCreate({ user, guestKey }) {
     const open = user ? await ChatModel.findOpenForUser(user.id) : await ChatModel.findOpenForGuest(guestKey);
     return open || ChatModel.createConversation({ userId: user?.id, guestKey });
+  },
+
+  // Hội thoại phải thuộc về người gọi (tài khoản đăng nhập hoặc mã khách vãng lai); nhân viên xem được mọi hội thoại.
+  async loadOwnConversation(conversationId, { user, guestKey }) {
+    const conv = await ChatModel.findConversation(conversationId);
+    if (!canAccessConversation(conv, { user, guestKey })) throw forbidden();
+    return conv;
   },
 
   messages: async (conversationId) => (await ChatModel.messages(conversationId)).map(toMessage),

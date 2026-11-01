@@ -12,7 +12,8 @@
     "test:e2e": "node --env-file-if-exists=.env scripts/e2eTest.js",
     "db:seed-demo": "node --env-file-if-exists=.env scripts/seedDemo.js",
     "mail:test": "node --env-file-if-exists=.env scripts/testMail.js",
-    "chatbot:test": "node --env-file-if-exists=.env scripts/testChatbot.js"
+    "chatbot:test": "node --env-file-if-exists=.env scripts/testChatbot.js",
+    "check:layers": "node scripts/checkLayers.js"
   },
   "engines": {
     "node": ">=22"

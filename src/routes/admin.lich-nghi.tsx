@@ -2,12 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarOff, Check, X } from "lucide-react";
-import { http } from "@/FE/services/http-client";
 import { errorMessage } from "@/FE/lib/errors";
 import type { LeaveRequest, LeaveStatus } from "@/FE/types";
 import { LEAVE_SESSION, LEAVE_STATE, formatApiDate, formatApiDateTime } from "@/FE/lib/format";
 import { WEEKDAY_LABEL, weekdayOf } from "@/FE/lib/date";
-import { useAdminRefresh, useLeaves } from "@/FE/hooks/queries/use-admin";
+import { useLeaves, useReviewLeaveMutation } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -38,7 +37,7 @@ function LeavesPage() {
   const [status, setStatus] = useState<LeaveStatus | "">("PENDING");
   const [rejecting, setRejecting] = useState<LeaveRequest | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const refresh = useAdminRefresh();
+  const reviewLeave = useReviewLeaveMutation();
   const { data, isLoading, isError, refetch } = useLeaves(status);
   const list = data ?? [];
 
@@ -49,9 +48,12 @@ function LeavesPage() {
   ) => {
     setBusyId(leave.id);
     try {
-      await http.put(`/admin/leaves/${leave.id}`, { status: next, rejectReason });
+      await reviewLeave.mutateAsync({
+        id: leave.id,
+        status: next,
+        rejectReason,
+      });
       toast.success(next === "APPROVED" ? "Đã duyệt đơn nghỉ" : "Đã từ chối đơn nghỉ");
-      refresh("leaves", "schedules");
       setRejecting(null);
     } catch (e) {
       toast.error(errorMessage(e));

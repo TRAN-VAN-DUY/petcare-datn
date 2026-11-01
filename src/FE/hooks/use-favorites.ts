@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { http } from "@/FE/services/http-client";
+import { customerService } from "@/FE/services/customer.service";
+import { customerKeys } from "@/FE/hooks/queries/use-customer";
 import { errorMessage } from "@/FE/lib/errors";
 import type { Service } from "@/FE/types";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
@@ -19,12 +20,12 @@ export function useFavorites() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const isCustomer = canUseCustomerPages(user);
-  const queryKey = ["favorites", user?.id];
+  const queryKey = customerKeys.favorites(user?.id);
 
   const query = useQuery({
     queryKey,
     enabled: isCustomer,
-    queryFn: () => http.get<Service[]>("/me/favorites"),
+    queryFn: customerService.favorites,
   });
   const services = query.data ?? NO_SERVICES;
   const ids = services.map((s) => s.id);
@@ -53,14 +54,14 @@ export function useFavorites() {
       was ? services.filter((s) => s.id !== service.id) : [...services, service],
     );
     try {
-      if (was) await http.del(`/me/favorites/${service.id}`);
-      else await http.post("/me/favorites", { serviceId: service.id });
+      if (was) await customerService.removeFavorite(service.id);
+      else await customerService.addFavorite(service.id);
       toast.success(was ? "Đã bỏ khỏi dịch vụ đã chọn" : "Đã thêm vào dịch vụ đã chọn");
     } catch (error) {
       qc.setQueryData(queryKey, services);
       toast.error(errorMessage(error));
     }
-    void qc.invalidateQueries({ queryKey: ["favorites"] });
+    void qc.invalidateQueries({ queryKey: customerKeys.allFavorites });
   };
 
   /** Bỏ nhiều dịch vụ cùng lúc (nút "Xoá" trên thanh tổng ở trang Dịch vụ đã chọn) */
@@ -71,12 +72,12 @@ export function useFavorites() {
       services.filter((s) => !serviceIds.includes(s.id)),
     );
     const results = await Promise.allSettled(
-      serviceIds.map((id) => http.del(`/me/favorites/${id}`)),
+      serviceIds.map((id) => customerService.removeFavorite(id)),
     );
     const failed = results.filter((r) => r.status === "rejected").length;
     if (failed) toast.error(`Chưa bỏ được ${failed} dịch vụ, bạn thử lại nhé.`);
     else toast.success(`Đã bỏ ${serviceIds.length} dịch vụ khỏi danh sách`);
-    void qc.invalidateQueries({ queryKey: ["favorites"] });
+    void qc.invalidateQueries({ queryKey: customerKeys.allFavorites });
   };
 
   return {

@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import slideExam from "@/FE/assets/slide-exam.jpg";
 import slideVaccine from "@/FE/assets/slide-vaccine.jpg";
 import slideDental from "@/FE/assets/slide-dental.jpg";
@@ -59,13 +67,43 @@ const careItems = [
 
 // Ảnh minh họa cho từng mục, lấy từ ảnh có sẵn của dự án (cùng thứ tự với careItems).
 const careImages = [
-  { src: slideExam, width: 768, height: 960, alt: "Bác sĩ thú y dùng ống nghe khám cho chú chó Golden Retriever" },
-  { src: slideVaccine, width: 768, height: 960, alt: "Bác sĩ thú y tiêm phòng cho chú chó trong phòng khám" },
-  { src: slideDental, width: 768, height: 960, alt: "Bác sĩ thú y kiểm tra cho chú chó dưới đèn phòng thủ thuật" },
-  { src: heroPets, width: 1600, height: 1104, alt: "Chú chó Golden Retriever và chú mèo mướp ngồi cạnh nhau" },
-  { src: petVet, width: 768, height: 512, alt: "Bác sĩ thú y đeo găng tay kiểm tra miệng cho chú chó Golden Retriever con" },
+  {
+    src: slideExam,
+    width: 768,
+    height: 960,
+    alt: "Bác sĩ thú y dùng ống nghe khám cho chú chó Golden Retriever",
+  },
+  {
+    src: slideVaccine,
+    width: 768,
+    height: 960,
+    alt: "Bác sĩ thú y tiêm phòng cho chú chó trong phòng khám",
+  },
+  {
+    src: slideDental,
+    width: 768,
+    height: 960,
+    alt: "Bác sĩ thú y kiểm tra cho chú chó dưới đèn phòng thủ thuật",
+  },
+  {
+    src: heroPets,
+    width: 1600,
+    height: 1104,
+    alt: "Chú chó Golden Retriever và chú mèo mướp ngồi cạnh nhau",
+  },
+  {
+    src: petVet,
+    width: 768,
+    height: 512,
+    alt: "Bác sĩ thú y đeo găng tay kiểm tra miệng cho chú chó Golden Retriever con",
+  },
   { src: petCorgi, width: 768, height: 512, alt: "Chú chó Corgi đang cười" },
-  { src: slideGroom, width: 768, height: 960, alt: "Nhân viên chải lông cho chú mèo lông dài trong bồn tắm" },
+  {
+    src: slideGroom,
+    width: 768,
+    height: 960,
+    alt: "Nhân viên chải lông cho chú mèo lông dài trong bồn tắm",
+  },
 ];
 
 // Token "base": 300ms cubic-bezier(.3,0,.1,1) — dùng cho đổi bước
@@ -132,7 +170,14 @@ export function CareTabs({ title }: { title: string }) {
 
   // Điều hướng bàn phím trong danh sách tab
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const keys: Record<string, number> = { ArrowDown: active + 1, ArrowRight: active + 1, ArrowUp: active - 1, ArrowLeft: active - 1, Home: 0, End: count - 1 };
+    const keys: Record<string, number> = {
+      ArrowDown: active + 1,
+      ArrowRight: active + 1,
+      ArrowUp: active - 1,
+      ArrowLeft: active - 1,
+      Home: 0,
+      End: count - 1,
+    };
     const target = keys[event.key];
     if (target === undefined) return;
     event.preventDefault();
@@ -153,7 +198,10 @@ export function CareTabs({ title }: { title: string }) {
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-12">
       <div>
-        <h2 data-reveal className="text-balance font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl">
+        <h2
+          data-reveal
+          className="text-balance font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl"
+        >
           {title}
         </h2>
         <div
@@ -231,9 +279,14 @@ export function CareTabs({ title }: { title: string }) {
                   className="absolute inset-0 h-full w-full object-cover brightness-[1.35] saturate-[1.1]"
                 />
                 {/* Ảnh gốc tông tối nên tăng sáng; lớp tối chỉ đậm ở đáy để chữ trắng vẫn đọc rõ */}
-                <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent" />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent"
+                />
                 <div className="relative p-6 [text-shadow:0_1px_10px_rgb(0_0_0/0.65)] sm:p-10">
-                  <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-white sm:text-2xl">{item.title}</h3>
+                  <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-white sm:text-2xl">
+                    {item.title}
+                  </h3>
                   <div className="mt-3 max-w-[60ch] space-y-3 text-[15px] leading-[1.65] text-white/90">
                     {item.body.map((paragraph) => (
                       <p key={paragraph.slice(0, 24)}>{paragraph}</p>
@@ -258,7 +311,9 @@ export function CareTabs({ title }: { title: string }) {
             >
               <span
                 className={`block h-2 rounded-full transition-[width,background-color] ${base} ${
-                  index === active ? "w-6 bg-primary" : "w-2 bg-foreground/25 group-hover:bg-foreground/45"
+                  index === active
+                    ? "w-6 bg-primary"
+                    : "w-2 bg-foreground/25 group-hover:bg-foreground/45"
                 }`}
               />
             </button>

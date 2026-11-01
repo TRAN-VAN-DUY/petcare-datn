@@ -1,6 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode } from "react";
 import {
   Bell,
   CalendarCheck,
@@ -14,24 +12,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popover";
-import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { http } from "@/FE/services/http-client";
-import type { Appointment, Notification } from "@/FE/types";
 import { formatApiDateTime, parseApiDate } from "@/FE/lib/format";
-import {
-  customerBellKey,
-  deriveFromAppointments,
-  fromServer,
-  markLocalRead,
-  type BellItem,
-} from "@/FE/lib/appointment-notifications";
+import type { BellItem } from "@/FE/lib/appointment-notifications";
 import { cn } from "@/FE/lib/utils";
 
 // Token "quick": 200ms cubic-bezier(.2,0,.2,1)
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-type NotificationList = { items: Notification[]; unread: number };
 
 // Biểu tượng theo loại thông báo (backend/src/services/notificationService.js và thông báo dựng tại trình duyệt)
 const TYPE_ICON: Record<string, LucideIcon> = {
@@ -176,96 +163,5 @@ export function BellPopover({
         {footer && <div className="border-t border-border p-2">{footer}</div>}
       </PopoverContent>
     </Popover>
-  );
-}
-
-/**
- * Chuông thông báo trên header (tài khoản khách, admin đang xem trang khách).
- * GET /me/notifications trả 20 thông báo mới nhất. Backend còn đẩy thông báo mới qua Socket.IO;
- * ở đây chưa dùng thư viện socket nên hỏi lại định kỳ. Cộng thêm thông báo dựng từ lịch hẹn.
- */
-export function NotificationBell() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const isCustomer = canUseCustomerPages(user);
-  const queryKey = ["notifications", user?.id];
-
-  const { data, isLoading, isError } = useQuery({
-    ...BELL_POLL,
-    enabled: isCustomer,
-    queryKey,
-    queryFn: () => http.get<NotificationList>("/me/notifications"),
-  });
-  // Lịch hẹn của khách để dựng thông báo backend chưa gửi (đặt lịch, thanh toán, hủy, khám xong)
-  const { data: appts } = useQuery({
-    ...BELL_POLL,
-    enabled: isCustomer,
-    queryKey: ["my-appointments", user?.id, "bell"],
-    queryFn: () => http.get<Appointment[]>("/me/appointments"),
-  });
-  const [readVersion, setReadVersion] = useState(0);
-
-  const items = useMemo(() => {
-    if (!user || !data) return [];
-    const local = appts ? deriveFromAppointments(user.id, appts, data.items) : [];
-    return sortBell([...data.items.map(fromServer), ...local]);
-    // readVersion: tính lại sau khi đánh dấu đã đọc thông báo dựng tại trình duyệt
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, data, appts, readVersion]);
-
-  if (!isCustomer || !user) return null;
-  const storeKey = customerBellKey(user.id);
-  const refresh = () => void queryClient.invalidateQueries({ queryKey });
-
-  const readAll = async () => {
-    markLocalRead(
-      storeKey,
-      items.filter((i) => i.serverId === null).map((i) => i.key),
-    );
-    setReadVersion((v) => v + 1);
-    if (!data?.unread) return;
-    try {
-      await http.put("/me/notifications/read-all");
-      refresh();
-    } catch {
-      // thử lại ở lần mở sau
-    }
-  };
-
-  const openItem = async (item: BellItem) => {
-    if (!item.is_read) {
-      if (item.serverId === null) {
-        markLocalRead(storeKey, [item.key]);
-        setReadVersion((v) => v + 1);
-      } else {
-        try {
-          await http.put(`/me/notifications/${item.serverId}/read`);
-          refresh();
-        } catch {
-          // không chặn việc mở thông báo
-        }
-      }
-    }
-    if (item.appointment_id) void navigate({ to: "/lich-hen" });
-  };
-
-  return (
-    <BellPopover
-      items={items}
-      isLoading={isLoading}
-      isError={isError}
-      emptyHint="Đặt lịch, thanh toán hoặc khám xong, thông báo sẽ hiện ở đây."
-      onOpenItem={(item) => void openItem(item)}
-      onReadAll={() => void readAll()}
-      footer={
-        <Link
-          to="/lich-hen"
-          className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 ${focusRing}`}
-        >
-          Xem lịch hẹn của tôi
-        </Link>
-      }
-    />
   );
 }

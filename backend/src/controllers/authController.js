@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { AuthService } from '../services/authService.js';
+import { AuthService, toAuthUser } from '../services/authService.js';
 import { SESSION_COOKIE, getSessionToken } from '../middlewares/auth.js';
 import { ok } from '../utils/response.js';
 
@@ -8,17 +8,6 @@ const cookieOptions = () => ({
   path: '/',
   sameSite: env.cookieSameSite.toLowerCase(),
   secure: env.cookieSecure,
-});
-
-export const toAuthUser = (u) => ({
-  id: u.id,
-  email: u.email,
-  fullName: u.full_name,
-  avatarUrl: u.avatar_url,
-  phone: u.phone,
-  address: u.address,
-  role: u.role,
-  status: u.status,
 });
 
 export const AuthController = {

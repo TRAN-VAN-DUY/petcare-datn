@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BadgeCheck, CircleDollarSign, Hourglass, ReceiptText } from "lucide-react";
 import type { Appointment } from "@/FE/types";
 import { PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
-import { useAdminAppointments, useAdminRefresh } from "@/FE/hooks/queries/use-admin";
+import { useAdminAppointments } from "@/FE/hooks/queries/use-admin";
 import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
@@ -37,7 +37,6 @@ type PayFilter = "all" | "UNPAID" | "PAID";
 type MethodFilter = "all" | "ONLINE" | "COUNTER";
 
 function PaymentsPage() {
-  const refresh = useAdminRefresh();
   const [status, setStatus] = useState<PayFilter>("UNPAID");
   const [method, setMethod] = useState<MethodFilter>("all");
   const [keyword, setKeyword] = useState("");
@@ -193,13 +192,7 @@ function PaymentsPage() {
       </Panel>
 
       {openId !== null && <AppointmentDialog id={openId} onClose={() => setOpenId(null)} />}
-      {paying && (
-        <CounterPaymentDialog
-          appt={paying}
-          onClose={() => setPaying(null)}
-          onPaid={() => refresh("appointments")}
-        />
-      )}
+      {paying && <CounterPaymentDialog appt={paying} onClose={() => setPaying(null)} />}
     </div>
   );
 }

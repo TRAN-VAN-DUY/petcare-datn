@@ -1,31 +1,21 @@
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import * as SliderPrimitive from "@radix-ui/react-slider";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  LayoutGrid,
-  List,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
-import { Checkbox } from "@/FE/components/ui/checkbox";
 import { Input } from "@/FE/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/FE/components/ui/sheet";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/FE/components/ui/select";
 import { useFavorites } from "@/FE/hooks/use-favorites";
-import { cn } from "@/FE/lib/utils";
+import { useDebounced } from "@/FE/hooks/use-debounced";
 import { useCategories, useServices } from "@/FE/hooks/queries/use-public";
-import { ServiceCard } from "@/FE/components/service-card";
+import {
+  PRICE_STEP,
+  durationBuckets,
+  type ServiceView,
+  type SortId,
+} from "@/FE/components/customer/service-list/filter-options";
+import { ServiceFilterPanel } from "@/FE/components/customer/service-list/service-filter-panel";
+import { ServiceToolbar } from "@/FE/components/customer/service-list/service-toolbar";
+import { Pagination, ServiceResults } from "@/FE/components/customer/service-list/service-results";
 
 export const Route = createFileRoute("/dich-vu")({
   head: () => ({
@@ -52,39 +42,9 @@ function ServicesRoute() {
   return pathname === "/dich-vu" ? <ServicesPage /> : <Outlet />;
 }
 
-// Nhóm thời lượng theo dữ liệu thật của dịch vụ (phút)
-const durationBuckets = [
-  { id: "short", label: "Tối đa 30 phút", test: (m: number) => m <= 30 },
-  { id: "medium", label: "31 – 60 phút", test: (m: number) => m > 30 && m <= 60 },
-  { id: "long", label: "Trên 60 phút", test: (m: number) => m > 60 },
-] as const;
-
-const sortOptions = [
-  { id: "default", label: "Theo nhóm dịch vụ" },
-  { id: "price-asc", label: "Giá thấp đến cao" },
-  { id: "price-desc", label: "Giá cao đến thấp" },
-  { id: "duration-asc", label: "Thời gian ngắn nhất" },
-  { id: "name", label: "Tên A – Z" },
-] as const;
-type SortId = (typeof sortOptions)[number]["id"];
-
-const PRICE_STEP = 50000;
-
-/** Giữ giá trị cũ thêm một nhịp: gõ từ khoá hoặc kéo thanh giá xong 300ms mới gọi API */
-function useDebouncedValue<T>(value: T, delay = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
-
 // Số dịch vụ mỗi trang: đủ 2 hàng khi lưới 4 cột trên màn rộng
 const PAGE_SIZE = 8;
 
-// Token "quick": 200ms cubic-bezier(.2,0,.2,1)
-const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
@@ -119,7 +79,7 @@ function ServicesPage() {
   // null = chưa chỉnh, dùng toàn bộ khoảng giá của dữ liệu
   const [priceRange, setPriceRange] = useSessionState<[number, number] | null>("price", null);
   const [sort, setSort] = useSessionState<SortId>("sort", "default");
-  const [view, setView] = useSessionState<"grid" | "list">("view", "grid");
+  const [view, setView] = useSessionState<ServiceView>("view", "grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Toàn bộ dịch vụ: dùng để tính khoảng giá và số dịch vụ của từng loại
@@ -141,8 +101,8 @@ function ServicesPage() {
     priceRange !== null && (priceRange[0] !== bounds[0] || priceRange[1] !== bounds[1]);
 
   // Từ khoá, loại và khoảng giá lọc phía máy chủ: GET /services?keyword&categoryId&minPrice&maxPrice
-  const debouncedSearch = useDebouncedValue(search.trim());
-  const debouncedPrice = useDebouncedValue(priceTouched ? priceRange : null);
+  const debouncedSearch = useDebounced(search.trim());
+  const debouncedPrice = useDebounced(priceTouched ? priceRange : null);
   const filteredQuery = useServices({
     keyword: debouncedSearch || undefined,
     categoryId: categoryId ?? undefined,
@@ -228,81 +188,22 @@ function ServicesPage() {
     if (next[0] > next[1]) next[index === 0 ? 1 : 0] = next[index];
     setPriceRange(next);
   };
-
   const filterPanel = (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between pb-3">
-        <h2 className="font-display text-lg font-bold tracking-[-0.02em]">Bộ lọc</h2>
-        <button
-          type="button"
-          onClick={clearFilters}
-          disabled={activeCount === 0}
-          className={`-mr-2 min-h-11 rounded-lg px-2 text-sm font-semibold text-primary transition-opacity hover:underline disabled:cursor-default disabled:opacity-40 disabled:no-underline ${quick} ${focusRing}`}
-        >
-          Xóa lọc
-        </button>
-      </div>
-
-      <FilterGroup title="Loại dịch vụ">
-        {categoryCounts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có loại dịch vụ.</p>
-        ) : (
-          categoryCounts.map(({ id, name, count }) => (
-            <FilterCheck
-              key={id}
-              id={`cat-${id}`}
-              label={name}
-              count={count}
-              checked={categoryId === id}
-              onChange={() => setCategoryId((current) => (current === id ? null : id))}
-            />
-          ))
-        )}
-      </FilterGroup>
-
-      <FilterGroup title="Khoảng giá">
-        <SliderPrimitive.Root
-          min={bounds[0]}
-          max={bounds[1]}
-          step={PRICE_STEP}
-          minStepsBetweenThumbs={0}
-          value={[priceMin, priceMax]}
-          onValueChange={(v) => setPriceRange([v[0]!, v[1]!])}
-          className="relative mt-2 flex h-6 w-full touch-none select-none items-center"
-        >
-          <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-primary/20">
-            <SliderPrimitive.Range className="absolute h-full bg-primary" />
-          </SliderPrimitive.Track>
-          {(["Giá thấp nhất", "Giá cao nhất"] as const).map((label) => (
-            <SliderPrimitive.Thumb
-              key={label}
-              aria-label={label}
-              className={`block size-5 rounded-full border-2 border-primary bg-background shadow transition-transform hover:scale-110 ${quick} ${focusRing}`}
-            />
-          ))}
-        </SliderPrimitive.Root>
-        <div className="mt-4 flex items-center gap-2">
-          <PriceInput label="Giá từ" value={priceMin} onChange={(v) => setPriceInput(0, v)} />
-          <span className="text-muted-foreground" aria-hidden="true">
-            –
-          </span>
-          <PriceInput label="Giá đến" value={priceMax} onChange={(v) => setPriceInput(1, v)} />
-        </div>
-      </FilterGroup>
-
-      <FilterGroup title="Thời gian thực hiện">
-        {durationBuckets.map((b) => (
-          <FilterCheck
-            key={b.id}
-            id={`dur-${b.id}`}
-            label={b.label}
-            count={all.filter((s) => b.test(s.duration_minutes)).length}
-            checked={durations.includes(b.id)}
-            onChange={() => setDurations((list) => toggleIn(list, b.id))}
-          />
-        ))}
-      </FilterGroup>
-    </div>
+    <ServiceFilterPanel
+      all={all}
+      activeCount={activeCount}
+      onClear={clearFilters}
+      categoryCounts={categoryCounts}
+      categoryId={categoryId}
+      onCategoryToggle={(id) => setCategoryId((current) => (current === id ? null : id))}
+      bounds={bounds}
+      priceMin={priceMin}
+      priceMax={priceMax}
+      onPriceRangeChange={setPriceRange}
+      onPriceInput={setPriceInput}
+      durations={durations}
+      onDurationToggle={(id) => setDurations((list) => toggleIn(list, id))}
+    />
   );
 
   return (
@@ -352,136 +253,27 @@ function ServicesPage() {
         </aside>
 
         <div className="min-w-0">
-          {/* Thanh công cụ: số kết quả, sắp xếp, đổi kiểu hiển thị */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2.5 sm:gap-3 sm:px-4">
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-10 lg:hidden"
-                aria-haspopup="dialog"
-                onClick={() => setFiltersOpen((v) => !v)}
-              >
-                <SlidersHorizontal className="size-4" />
-                Bộ lọc{activeCount > 0 && ` (${activeCount})`}
-              </Button>
-              {/* Ẩn khỏi giao diện, chỉ để trình đọc màn hình báo số kết quả khi lọc */}
-              <p className="sr-only" aria-live="polite">
-                {filtered.length === 0
-                  ? "Không có dịch vụ phù hợp"
-                  : `Tìm thấy ${filtered.length} dịch vụ`}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="hidden text-sm text-muted-foreground sm:inline">Sắp xếp:</span>
-              <Select value={sort} onValueChange={(v) => setSort(v as SortId)}>
-                <SelectTrigger className="h-10 w-[168px] sm:w-[190px]" aria-label="Sắp xếp dịch vụ">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {sortOptions.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div
-                className="flex rounded-lg border border-border/60 p-0.5"
-                role="group"
-                aria-label="Kiểu hiển thị"
-              >
-                {(
-                  [
-                    ["grid", LayoutGrid, "Dạng lưới"],
-                    ["list", List, "Dạng danh sách"],
-                  ] as const
-                ).map(([id, Icon, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={view === id}
-                    onClick={() => setView(id)}
-                    className={cn(
-                      `flex size-10 items-center justify-center rounded-md transition-colors ${quick} ${focusRing}`,
-                      view === id
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="size-4" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <ServiceToolbar
+            activeCount={activeCount}
+            onToggleFilters={() => setFiltersOpen((v) => !v)}
+            resultCount={filtered.length}
+            sort={sort}
+            onSortChange={setSort}
+            view={view}
+            onViewChange={setView}
+          />
 
-          {isLoading ? (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {Array.from({ length: 6 }, (_, i) => (
-                <div
-                  key={i}
-                  className="h-[400px] animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none"
-                />
-              ))}
-            </div>
-          ) : isError ? (
-            <div
-              role="alert"
-              className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"
-            >
-              <p className="font-display text-lg font-bold">Chưa tải được danh sách dịch vụ</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Bạn kiểm tra kết nối mạng rồi thử lại nhé.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-6 h-11"
-                onClick={() => void filteredQuery.refetch()}
-              >
-                Thử lại
-              </Button>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
-              <img
-                src="/petcare-images/png/rong-04-khong-tim-thay.png"
-                alt="Minh họa không tìm thấy kết quả"
-                width={1200}
-                height={900}
-                loading="lazy"
-                className="w-48 rounded-xl"
-              />
-              <p className="mt-5 font-display text-lg font-bold">Không tìm thấy dịch vụ phù hợp</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Bạn thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm.
-              </p>
-              <Button type="button" variant="outline" className="mt-5" onClick={clearFilters}>
-                Xóa tất cả bộ lọc
-              </Button>
-            </div>
-          ) : (
-            <ul
-              className={cn(
-                "mt-5 grid gap-5",
-                view === "grid" ? "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid-cols-1",
-              )}
-            >
-              {pageItems.map((s) => (
-                <li key={s.id}>
-                  <ServiceCard
-                    service={s}
-                    view={view}
-                    isFav={favorites.isFavorite(s.id)}
-                    onToggleFav={() => void favorites.toggle(s)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          <ServiceResults
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void filteredQuery.refetch()}
+            total={filtered.length}
+            onClearFilters={clearFilters}
+            items={pageItems}
+            view={view}
+            isFavorite={favorites.isFavorite}
+            onToggleFav={(s) => void favorites.toggle(s)}
+          />
 
           {totalPages > 1 && (
             <Pagination page={currentPage} total={totalPages} onChange={goToPage} />
@@ -507,142 +299,5 @@ function ServicesPage() {
         </SheetContent>
       </Sheet>
     </div>
-  );
-}
-
-// Thanh phân trang: trang trước, số trang, trang sau (vùng bấm 44px)
-function Pagination({
-  page,
-  total,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  const item = `flex min-w-11 h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold transition-colors ${quick} ${focusRing}`;
-  return (
-    <nav
-      aria-label="Phân trang dịch vụ"
-      className="mt-8 flex flex-wrap items-center justify-center gap-1.5"
-    >
-      <button
-        type="button"
-        onClick={() => onChange(page - 1)}
-        disabled={page === 1}
-        className={`${item} gap-1 border border-border/60 bg-card hover:border-primary/40 hover:text-primary disabled:pointer-events-none disabled:opacity-40`}
-      >
-        <ChevronLeft className="size-4" aria-hidden="true" />
-        Trước
-      </button>
-      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
-        <button
-          key={n}
-          type="button"
-          onClick={() => onChange(n)}
-          aria-label={`Trang ${n}`}
-          aria-current={n === page ? "page" : undefined}
-          className={cn(
-            item,
-            n === page
-              ? "bg-primary text-primary-foreground shadow-[0_8px_20px_-12px_var(--color-primary)]"
-              : "border border-border/60 bg-card text-foreground/80 hover:border-primary/40 hover:text-primary",
-          )}
-        >
-          {n}
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => onChange(page + 1)}
-        disabled={page === total}
-        className={`${item} gap-1 border border-border/60 bg-card hover:border-primary/40 hover:text-primary disabled:pointer-events-none disabled:opacity-40`}
-      >
-        Sau
-        <ChevronRight className="size-4" aria-hidden="true" />
-      </button>
-    </nav>
-  );
-}
-
-// Một nhóm lọc có thể thu gọn
-function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <div className="border-t border-border/60 py-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex min-h-11 w-full items-center justify-between rounded-lg text-left text-sm font-semibold ${focusRing}`}
-      >
-        {title}
-        <ChevronDown
-          className={cn(
-            `size-4 text-muted-foreground transition-transform ${quick}`,
-            open && "rotate-180",
-          )}
-        />
-      </button>
-      {open && <div className="pb-1 pt-1">{children}</div>}
-    </div>
-  );
-}
-
-function FilterCheck({
-  id,
-  label,
-  count,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  count: number;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <label
-      htmlFor={id}
-      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-1 text-sm text-foreground/85 hover:text-foreground"
-    >
-      <Checkbox
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        className="size-[18px] rounded-[5px]"
-      />
-      <span className="flex-1">{label}</span>
-      <span className="text-xs tabular-nums text-muted-foreground">({count})</span>
-    </label>
-  );
-}
-
-function PriceInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (raw: string) => void;
-}) {
-  return (
-    <label className="relative flex-1">
-      <span className="sr-only">{label}</span>
-      <Input
-        inputMode="numeric"
-        value={value.toLocaleString("vi-VN")}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-10 pr-6 text-sm tabular-nums"
-      />
-      <span
-        className="pointer-events-none absolute right-2.5 top-2.5 text-sm text-muted-foreground"
-        aria-hidden="true"
-      >
-        đ
-      </span>
-    </label>
   );
 }

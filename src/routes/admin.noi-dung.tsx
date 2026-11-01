@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { http } from "@/FE/services/http-client";
 import { errorMessage } from "@/FE/lib/errors";
 import type { HomeContent } from "@/FE/types";
 import { useHome } from "@/FE/hooks/queries/use-public";
-import { useAdminRefresh } from "@/FE/hooks/queries/use-admin";
+import { useUpdateContentMutation } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
@@ -66,23 +65,22 @@ function ContentForm({
   block: (typeof BLOCKS)[number];
   content: HomeContent | undefined;
 }) {
-  const refresh = useAdminRefresh();
+  const save = useUpdateContentMutation();
   const [title, setTitle] = useState(content?.title ?? "");
   const [body, setBody] = useState(content?.body ?? "");
-  const [saving, setSaving] = useState(false);
+  const saving = save.isPending;
   const dirty = title !== (content?.title ?? "") || body !== (content?.body ?? "");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
-      await http.put(`/admin/contents/${block.key}`, { title: title.trim(), body: body.trim() });
-      refresh("public-home");
+      await save.mutateAsync({
+        key: block.key,
+        content: { title: title.trim(), body: body.trim() },
+      });
       toast.success(`Đã lưu “${block.title}”`);
     } catch (err) {
       toast.error(errorMessage(err));
-    } finally {
-      setSaving(false);
     }
   };
 

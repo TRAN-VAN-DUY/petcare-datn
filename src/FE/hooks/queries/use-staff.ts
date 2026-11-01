@@ -1,0 +1,166 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  staffService,
+  type StaffChatAction,
+  type StaffConversation,
+} from "@/FE/services/staff.service";
+import type { AppointmentRow, ConversationStatus } from "@/FE/types";
+
+export type { StaffConversation, StaffChatAction };
+
+// Hook dữ liệu của cổng y tá. Toast và điều hướng do component tự xử lý qua callback.
+
+/** Khoá cache của cổng y tá */
+export const staffKeys = {
+  appointments: ["staff-appointments"] as const,
+  appointment: (id: number) => ["staff", "appointment", id] as const,
+  week: (weekStart: string) => ["staff-week", weekStart] as const,
+  weekAppointmentsAll: ["staff-week-appointments"] as const,
+  weekAppointments: (weekStart: string) => ["staff-week-appointments", weekStart] as const,
+  records: (keyword: string, doctor: string, payment: string) =>
+    ["staff-records", keyword, doctor, payment] as const,
+  chatsAll: ["staff", "chats"] as const,
+  chats: (status: ConversationStatus) => ["staff", "chats", status] as const,
+  chatMessages: (id: number | undefined) => ["staff", "chat-messages", id] as const,
+};
+
+/* ---------- Đọc ---------- */
+
+/** Mọi lịch hẹn của phòng khám */
+export function useStaffAppointments(enabled: boolean) {
+  return useQuery({
+    queryKey: staffKeys.appointments,
+    enabled,
+    queryFn: () => staffService.appointments(),
+  });
+}
+
+/** Chi tiết một lịch hẹn */
+export function useStaffAppointment(id: number | null) {
+  return useQuery({
+    queryKey: staffKeys.appointment(id ?? 0),
+    enabled: id !== null,
+    queryFn: () => staffService.appointment(id!),
+  });
+}
+
+/** Lịch làm việc của mọi bác sĩ trong tuần bắt đầu từ weekStart */
+export function useStaffWeek(weekStart: string, enabled: boolean) {
+  return useQuery({
+    queryKey: staffKeys.week(weekStart),
+    enabled,
+    queryFn: () => staffService.doctorSchedules(weekStart),
+  });
+}
+
+/** Lịch hẹn trong một tuần, để vẽ thời khoá biểu */
+export function useStaffWeekAppointments(weekStart: string, weekEnd: string, enabled: boolean) {
+  return useQuery({
+    queryKey: staffKeys.weekAppointments(weekStart),
+    enabled,
+    queryFn: () => staffService.appointments({ from: weekStart, to: weekEnd }),
+  });
+}
+
+/** Hồ sơ bệnh án; doctor, payment là "all" khi không lọc */
+export function useStaffRecords(
+  filters: { keyword: string; doctor: string; payment: string },
+  enabled: boolean,
+) {
+  const keyword = filters.keyword.trim();
+  return useQuery({
+    queryKey: staffKeys.records(keyword, filters.doctor, filters.payment),
+    enabled,
+    queryFn: () =>
+      staffService.records({
+        keyword: keyword || undefined,
+        doctorId: filters.doctor === "all" ? undefined : filters.doctor,
+        paymentStatus: filters.payment === "all" ? undefined : filters.payment,
+      }),
+  });
+}
+
+/** Hội thoại theo trạng thái; không dùng Socket.IO nên gọi lại mỗi 5 giây */
+export function useStaffChats(status: ConversationStatus) {
+  return useQuery({
+    queryKey: staffKeys.chats(status),
+    queryFn: () => staffService.chats(status),
+    refetchInterval: 5000,
+  });
+}
+
+/** Tin nhắn của hội thoại đang mở; hội thoại đã đóng thì thôi gọi lại */
+export function useStaffChatMessages(conversation: StaffConversation | null) {
+  return useQuery({
+    queryKey: staffKeys.chatMessages(conversation?.id),
+    queryFn: () => staffService.chatMessages(conversation!.id),
+    enabled: !!conversation,
+    refetchInterval: conversation?.status === "CLOSED" ? false : 5000,
+  });
+}
+
+/* ---------- Ghi ---------- */
+
+type Callbacks<TVars, TData = unknown> = {
+  onSuccess?: (data: TData, variables: TVars) => void;
+  onError?: (error: Error) => void;
+};
+
+/** Check-in cho lịch hẹn, xong thì làm mới danh sách lịch hẹn */
+export function useCheckInMutation(callbacks: Callbacks<AppointmentRow> = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (appointment: AppointmentRow) => staffService.checkIn(appointment.id),
+    onSuccess: async (data, appointment) => {
+      await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
+      await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      callbacks.onSuccess?.(data, appointment);
+    },
+    onError: (error) => callbacks.onError?.(error),
+  });
+}
+
+/** Ghi nhận khách đã thanh toán tại quầy */
+export function useConfirmPaymentMutation(callbacks: Callbacks<AppointmentRow> = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (appointment: AppointmentRow) => staffService.confirmPayment(appointment.id),
+    onSuccess: async (data, appointment) => {
+      await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
+      await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      callbacks.onSuccess?.(data, appointment);
+    },
+    onError: (error) => callbacks.onError?.(error),
+  });
+}
+
+/** Tạo mã QR chuyển khoản để khách trả tiền tại quầy */
+export function useCreateCounterQrMutation() {
+  return useMutation({
+    mutationFn: (appointmentId: number) => staffService.createPaymentQr(appointmentId),
+  });
+}
+
+/** Nhận, kết thúc hoặc trả hội thoại cho chatbot; xong thì tải lại danh sách hội thoại */
+export function useChatActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: StaffChatAction }) =>
+      staffService.chatAction(id, action),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: staffKeys.chatsAll });
+    },
+  });
+}
+
+/** Nhân viên gửi tin nhắn trả lời khách */
+export function useSendChatMessageMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, content }: { id: number; content: string }) =>
+      staffService.sendChatMessage(id, content),
+    onSuccess: (_data, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: staffKeys.chatMessages(id) });
+    },
+  });
+}

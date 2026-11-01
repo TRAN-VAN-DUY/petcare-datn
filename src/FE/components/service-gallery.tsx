@@ -120,7 +120,9 @@ export function ServiceGallery({ images, name }: { images: string[]; name: strin
                 onClick={() => setActive(index)}
                 className={cn(
                   `relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface-2 transition-[transform,box-shadow] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${base} ${focusRing}`,
-                  selected ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "ring-1 ring-border",
+                  selected
+                    ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                    : "ring-1 ring-border",
                 )}
               >
                 <img

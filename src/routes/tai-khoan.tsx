@@ -6,10 +6,9 @@ import { Button } from "@/FE/components/ui/button";
 import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { http } from "@/FE/services/http-client";
+import { useUpdateProfileMutation } from "@/FE/hooks/queries/use-customer";
+import { useUploadImage } from "@/FE/hooks/use-upload-image";
 import { errorMessage } from "@/FE/lib/errors";
-import { uploadImage } from "@/FE/services/upload.service";
-import type { AuthUser } from "@/FE/types";
 import { ROLE_NAME } from "@/FE/lib/format";
 
 export const Route = createFileRoute("/tai-khoan")({
@@ -38,6 +37,8 @@ function AccountPage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const upload = useUploadImage();
+  const updateProfile = useUpdateProfileMutation();
 
   useEffect(() => {
     if (profile) {
@@ -78,7 +79,7 @@ function AccountPage() {
     if (!file) return;
     setUploading(true);
     try {
-      setAvatarUrl(await uploadImage(file, "avatars"));
+      setAvatarUrl(await upload.mutateAsync({ file, folder: "avatars" }));
       toast.success("Đã tải ảnh lên. Bạn bấm Lưu thay đổi để dùng ảnh này.");
     } catch (e) {
       toast.error(errorMessage(e));
@@ -96,7 +97,7 @@ function AccountPage() {
     }
     setSaving(true);
     try {
-      const updated = await http.put<AuthUser>("/me/profile", {
+      const updated = await updateProfile.mutateAsync({
         fullName: form.full_name.trim(),
         phone: form.phone.trim() || undefined,
         address: form.address.trim() || undefined,

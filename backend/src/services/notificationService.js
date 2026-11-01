@@ -21,6 +21,22 @@ const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
 const safe = (fn) => (...args) => fn(...args).catch((err) => console.error('[notification]', err.message));
 
 export const NotificationService = {
+  // ---- Chuông thông báo của người dùng đang đăng nhập (khách, bác sĩ) ----
+  async inbox(userId) {
+    const [items, unread] = await Promise.all([NotificationModel.listByUser(userId), NotificationModel.unreadCount(userId)]);
+    return { items, unread };
+  },
+
+  async markRead(userId, id) {
+    await NotificationModel.markRead(id, userId);
+    return { unread: await NotificationModel.unreadCount(userId) };
+  },
+
+  async markAllRead(userId) {
+    await NotificationModel.markAllRead(userId);
+    return { unread: 0 };
+  },
+
   // Khách đặt lịch thành công.
   appointmentBooked: safe((a) =>
     notify({

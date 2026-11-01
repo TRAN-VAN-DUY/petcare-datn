@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { BELL_POLL, BellPopover, sortBell } from "@/FE/components/notification-bell";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { http } from "@/FE/services/http-client";
-import type { Appointment, LeaveRequest } from "@/FE/types";
+import { useAdminBellAppointments, useAdminBellLeaves } from "@/FE/hooks/queries/use-admin";
 import { addDaysIso } from "@/FE/lib/date";
 import { todayVN } from "@/FE/lib/format";
 import {
@@ -26,18 +24,8 @@ export function AdminNotificationBell() {
   // Lịch hẹn có ngày khám từ 30 ngày trước trở đi (gồm các lịch vừa đặt cho ngày tới)
   const from = addDaysIso(todayVN(), -30);
 
-  const appts = useQuery({
-    ...BELL_POLL,
-    enabled: isAdmin,
-    queryKey: ["admin", "appointments", "bell", from],
-    queryFn: () => http.get<Appointment[]>("/admin/appointments", { from }),
-  });
-  const leaves = useQuery({
-    ...BELL_POLL,
-    enabled: isAdmin,
-    queryKey: ["admin", "leaves", "PENDING"],
-    queryFn: () => http.get<LeaveRequest[]>("/admin/leaves", { status: "PENDING" }),
-  });
+  const appts = useAdminBellAppointments(from, { ...BELL_POLL, enabled: isAdmin });
+  const leaves = useAdminBellLeaves({ ...BELL_POLL, enabled: isAdmin });
   const [readVersion, setReadVersion] = useState(0);
 
   const items = useMemo(() => {

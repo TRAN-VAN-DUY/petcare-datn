@@ -1,1 +1,1 @@
-export { default } from "./BE/server";
+export { default } from "./ssr/server";

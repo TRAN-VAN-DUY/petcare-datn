@@ -5,7 +5,7 @@ import { Button } from "@/FE/components/ui/button";
 import { CountUp } from "@/FE/components/motion-extra";
 import { HeroGather } from "@/FE/components/hero-gather";
 import { DirectorSlider } from "@/FE/components/director-slider";
-import { ReviewMarquee } from "@/FE/components/review-marquee";
+import { ReviewMarquee } from "@/FE/components/customer/review-marquee";
 import { useCategories, useHome, useServices } from "@/FE/hooks/queries/use-public";
 import { formatApiDate } from "@/FE/lib/format";
 import careDoctor from "@/FE/assets/doctor-lan-chi.jpg";

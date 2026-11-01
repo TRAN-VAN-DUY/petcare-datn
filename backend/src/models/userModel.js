@@ -96,6 +96,12 @@ export const UserModel = {
       [fullName, phone || null, role, experienceYears ?? null, achievements || null, avatarUrl || null, status, id],
     ),
 
+  // Số Admin đang hoạt động, không tính tài khoản id (kiểm tra trước khi hạ quyền hoặc khóa một Admin).
+  async countActiveAdminsExcept(id) {
+    const [{ n }] = await query("SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' AND id <> ?", [id]);
+    return n;
+  },
+
   listDoctors: ({ activeOnly = true } = {}) =>
     query(
       `SELECT id, full_name, avatar_url, experience_years, achievements FROM users

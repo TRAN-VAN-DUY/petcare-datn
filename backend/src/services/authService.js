@@ -44,6 +44,18 @@ async function createSessionForUser(user, { ipAddress, userAgent }) {
   return token;
 }
 
+// Thông tin tài khoản trả về cho frontend sau khi đăng nhập, kiểm tra phiên hoặc sửa hồ sơ.
+export const toAuthUser = (u) => ({
+  id: u.id,
+  email: u.email,
+  fullName: u.full_name,
+  avatarUrl: u.avatar_url,
+  phone: u.phone,
+  address: u.address,
+  role: u.role,
+  status: u.status,
+});
+
 export const AuthService = {
   async loginWithGoogle(idToken, meta) {
     if (!idToken) throw badRequest('Thiếu mã xác thực Google');

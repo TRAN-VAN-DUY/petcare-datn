@@ -1,101 +1,59 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  CalendarClock,
-  CalendarRange,
-  CalendarSearch,
-  Check,
-  List,
-  LogIn,
-  Wallet,
-  X,
-  XCircle,
-} from "lucide-react";
-import { http } from "@/FE/services/http-client";
+import { Check, LogIn, Wallet, XCircle } from "lucide-react";
 import { errorMessage } from "@/FE/lib/errors";
 import type { Appointment, AppointmentStatus } from "@/FE/types";
+import { APPT_STATUS, PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
 import {
-  APPT_STATUS,
-  PAY_METHOD,
-  PAY_STATUS,
-  formatApiDateTime,
-  formatVND,
-  todayVN,
-} from "@/FE/lib/format";
-import { addDaysIso, mondayOf } from "@/FE/lib/date";
-import { useAdminAppointments, useAdminRefresh, useAppointmentDetail, usePublicDoctors } from "@/FE/hooks/queries/use-admin";
-import { useDebounced } from "@/FE/hooks/use-debounced";
+  useAppointmentDetail,
+  useCheckInMutation,
+  useUpdateAppointmentStatusMutation,
+} from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
 import {
   APPOINTMENT_TONE,
   AdminButton,
   AdminDialog,
-  DataTable,
-  Pagination,
-  usePaged,
-  EmptyState,
   ErrorBlock,
   Field,
-  FilterChips,
   InfoRow,
   LoadingBlock,
   PAYMENT_TONE,
-  PageHeader,
-  Panel,
-  SearchBox,
-  Segmented,
   StatusPill,
   fieldClass,
   focusRing,
-  tdClass,
-  thClass,
   trClass,
   rowProps,
 } from "@/FE/components/admin/admin-ui";
 import { CounterPaymentDialog } from "@/FE/components/admin/counter-payment";
-import {
-  DayTimetable,
-  MonthCalendar,
-  Timetable,
-  WeekPicker,
-  monthRange,
-} from "@/FE/components/admin/timetable";
-import { UI_PREVIEW } from "@/FE/components/admin/portal-shell";
 
 /* Hộp thoại chi tiết lịch hẹn: dùng ở trang Lịch hẹn và trang Thanh toán */
 
 const EDITABLE_STATUS: AppointmentStatus[] = ["BOOKED", "CHECKED_IN", "IN_PROGRESS"];
 
 export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => void }) {
-  const refresh = useAdminRefresh();
   const { data: appt, isLoading, isError, refetch } = useAppointmentDetail(id);
-  const [busy, setBusy] = useState(false);
+  const statusMutation = useUpdateAppointmentStatusMutation();
+  const checkInMutation = useCheckInMutation();
+  const busy = statusMutation.isPending || checkInMutation.isPending;
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [paying, setPaying] = useState(false);
 
-  const done = () => {
-    void refetch();
-    refresh("appointments");
-  };
-
+  // Hook ghi tự làm mới chi tiết và danh sách lịch hẹn khi thành công
   const run = async (action: () => Promise<unknown>, success: string) => {
-    setBusy(true);
     try {
       await action();
       toast.success(success);
-      done();
       return true;
     } catch (e) {
       toast.error(errorMessage(e));
       return false;
-    } finally {
-      setBusy(false);
     }
   };
 
   const setStatus = (status: AppointmentStatus) =>
-    run(() => http.put(`/admin/appointments/${id}/status`, { status }), "Đã cập nhật trạng thái");
+    run(() => statusMutation.mutateAsync({ id, status }), "Đã cập nhật trạng thái");
 
   const cancel = async () => {
     if (!cancelReason.trim()) {
@@ -104,7 +62,8 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
     }
     const ok = await run(
       () =>
-        http.put(`/admin/appointments/${id}/status`, {
+        statusMutation.mutateAsync({
+          id,
           status: "CANCELLED",
           cancelReason: cancelReason.trim(),
         }),
@@ -261,9 +220,7 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
                   <AdminButton
                     icon={LogIn}
                     loading={busy}
-                    onClick={() =>
-                      void run(() => http.post(`/staff/appointments/${id}/check-in`), "Đã check-in")
-                    }
+                    onClick={() => void run(() => checkInMutation.mutateAsync(id), "Đã check-in")}
                   >
                     Check-in
                   </AdminButton>
@@ -317,9 +274,7 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
             </AdminButton>
           )}
 
-          {paying && (
-            <CounterPaymentDialog appt={appt} onClose={() => setPaying(false)} onPaid={done} />
-          )}
+          {paying && <CounterPaymentDialog appt={appt} onClose={() => setPaying(false)} />}
         </div>
       )}
     </AdminDialog>

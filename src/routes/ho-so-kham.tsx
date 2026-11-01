@@ -1,14 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, ListFilter, Stethoscope } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
-import { http } from "@/FE/services/http-client";
-import type { Appointment, AppointmentStatus, MedicalRecord, Pet } from "@/FE/types";
+import { useMyAppointments, useMyPetDetail, useMyPets } from "@/FE/hooks/queries/use-customer";
+import type { AppointmentStatus, Pet } from "@/FE/types";
 import { APPT_STATUS } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
-import { AppointmentCard, RecordBody } from "@/FE/components/appointment-history";
+import { AppointmentCard, RecordBody } from "@/FE/components/customer/appointment-history";
 
 export const Route = createFileRoute("/ho-so-kham")({
   head: () => ({
@@ -54,22 +53,9 @@ function RecordsPage() {
   const [status, setStatus] = useState<AppointmentStatus | "">("");
   const [openId, setOpenId] = useState<number | null>(null);
 
-  const { data: pets = [] } = useQuery({
-    queryKey: ["my-pets", user?.id],
-    enabled: isCustomer,
-    queryFn: () => http.get<Pet[]>("/me/pets"),
-  });
+  const { data: pets = [] } = useMyPets();
 
-  const {
-    data: appts = [],
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ["my-appointments", user?.id, petId, status],
-    enabled: isCustomer,
-    queryFn: () => http.get<Appointment[]>("/me/appointments", { petId, status }),
-  });
+  const { data: appts = [], isLoading, isError, refetch } = useMyAppointments({ petId, status });
 
   if (!loading && !user) {
     return (
@@ -268,13 +254,7 @@ function RecordsPage() {
 
 /** Hồ sơ khám của một bé: GET /me/pets/{id} trả bé, lịch hẹn và hồ sơ khám */
 function PetRecords({ pet }: { pet: Pet }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ["my-pet-detail", pet.id],
-    queryFn: () =>
-      http.get<{ pet: Pet; appointments: Appointment[]; records: MedicalRecord[] }>(
-        `/me/pets/${pet.id}`,
-      ),
-  });
+  const { data, isLoading } = useMyPetDetail(pet.id);
   const records = data?.records ?? [];
 
   return (

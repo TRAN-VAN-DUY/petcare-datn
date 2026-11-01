@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, PawPrint } from "lucide-react";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { GoogleSignInButton } from "@/FE/components/google-sign-in";
+import { GoogleSignInButton } from "@/FE/components/customer/google-sign-in";
 import { ApiError, errorMessage } from "@/FE/lib/errors";
 import type { Role } from "@/FE/types";
 

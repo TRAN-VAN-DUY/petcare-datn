@@ -54,7 +54,10 @@ export function FacilityBento() {
     <div>
       <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
         <div className="max-w-2xl">
-          <p data-reveal className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary">
+          <p
+            data-reveal
+            className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary"
+          >
             Đi một vòng phòng khám
           </p>
           {/* Tiêu đề chính của khối: chữ lớn, "Vật Chất" tô màu chủ đạo, gạch chân bên dưới */}
@@ -72,7 +75,13 @@ export function FacilityBento() {
                 preserveAspectRatio="none"
                 className="absolute -bottom-2 left-0 h-3 w-full text-primary"
               >
-                <path d="M2 8 Q 60 2 110 6 T 198 4" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                <path
+                  d="M2 8 Q 60 2 110 6 T 198 4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
               </svg>
             </span>
           </h2>
@@ -81,7 +90,8 @@ export function FacilityBento() {
             style={{ "--reveal-delay": "160ms" } as CSSProperties}
             className="mt-4 max-w-[65ch] text-[15px] leading-[1.65] text-muted-foreground md:text-base"
           >
-            Bốn khu vực khép kín trong cùng một tầng, bé cưng không phải di chuyển ra ngoài giữa các bước điều trị.
+            Bốn khu vực khép kín trong cùng một tầng, bé cưng không phải di chuyển ra ngoài giữa các
+            bước điều trị.
           </p>
         </div>
         <p
@@ -121,14 +131,21 @@ export function FacilityBento() {
                   aria-hidden="true"
                   className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 ${base} bg-[radial-gradient(360px_circle_at_var(--spot-x,50%)_var(--spot-y,50%),rgb(255_255_255/0.16),transparent_60%)]`}
                 />
-                <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/85 from-10% via-black/35 via-45% to-transparent" />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-linear-to-t from-black/85 from-10% via-black/35 via-45% to-transparent"
+                />
 
                 <div className="relative p-6 sm:p-7">
                   <span className="inline-flex size-9 items-center justify-center rounded-full bg-white/15 font-display text-sm font-bold text-white ring-1 ring-white/30 backdrop-blur-sm">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h3 className="mt-3 font-display text-xl font-bold tracking-[-0.02em] text-white sm:text-2xl">{item.title}</h3>
-                  <p className="mt-1.5 max-w-[42ch] text-[15px] leading-[1.6] text-white/85">{item.text}</p>
+                  <h3 className="mt-3 font-display text-xl font-bold tracking-[-0.02em] text-white sm:text-2xl">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 max-w-[42ch] text-[15px] leading-[1.6] text-white/85">
+                    {item.text}
+                  </p>
                 </div>
               </article>
             </li>

@@ -43,6 +43,31 @@ src/
 database/       schema.sql, seed.sql
 ```
 
+## Kiến trúc
+
+Mỗi request đi qua 4 lớp, lớp trên chỉ gọi lớp ngay dưới nó:
+
+| Lớp | Thư mục | Nhiệm vụ |
+| --- | --- | --- |
+| Routes | `src/routes/index.js` | Khai báo đường dẫn, gắn middleware đăng nhập và phân quyền, trỏ tới controller |
+| Controllers | `src/controllers/` | Đọc `req` (params, query, body, user), gọi service, trả `ok(res, …)` / `created(res, …)` |
+| Services | `src/services/` | Toàn bộ nghiệp vụ: kiểm tra dữ liệu, quyền sở hữu, gom dữ liệu; báo lỗi bằng `badRequest`, `notFound`, `forbidden`, `conflict` |
+| Models | `src/models/` | Chỉ chứa câu SQL (mysql2) |
+
+Service chia theo miền nghiệp vụ: `userService` (khách, nhân viên, hồ sơ), `petService`, `catalogService` (dịch vụ khám, loại dịch vụ),
+`appointmentService`, `availabilityService`, `scheduleService` (giờ làm bác sĩ), `leaveService`, `paymentService`, `reviewService`,
+`favoriteService`, `contentService` (bài viết, nội dung trang), `homeService`, `notificationService`, `chatService`, `authService`…
+Service không nhận `req`/`res`, nên gọi lại được từ chỗ khác (socket, script).
+
+Kiểm tra quy tắc phân lớp (không cần MySQL):
+
+```bash
+npm run check:layers
+```
+
+Lệnh báo lỗi (mã thoát 1) nếu controller import `models/`, route import `models/` hoặc `services/`,
+service import `controllers/`, model import `services/` hoặc `controllers/`.
+
 ## Đăng nhập
 
 Theo cơ chế của `wc-vote/voting-backend`:

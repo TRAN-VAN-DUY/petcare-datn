@@ -4,6 +4,7 @@ import { ServiceModel } from '../models/serviceModel.js';
 import { PetModel } from '../models/petModel.js';
 import { UserModel } from '../models/userModel.js';
 import { MedicalRecordModel } from '../models/medicalRecordModel.js';
+import { ReviewModel } from '../models/reviewModel.js';
 import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
 import { AuthService } from './authService.js';
@@ -50,7 +51,70 @@ export async function getPetHistory(petId) {
   }));
 }
 
+// Lịch hẹn phải thuộc về khách đang đăng nhập.
+export async function getOwnAppointment(user, id) {
+  const a = await getAppointmentDetail(id);
+  if (a.user_id !== user.id) throw forbidden();
+  return a;
+}
+
 export const AppointmentService = {
+  // ---- Danh sách lịch hẹn theo từng vai trò ----
+  listForCustomer: (userId, { petId, status, from, to }) => AppointmentModel.list({ userId, petId, status, from, to }),
+
+  listForDoctor: (doctorId, { status, from, to }) => AppointmentModel.list({ doctorId, status, from, to }),
+
+  // Y tá: date lọc đúng một ngày, nếu không thì dùng khoảng from–to.
+  listForStaff: ({ date, from, to, doctorId, status, keyword }) =>
+    AppointmentModel.list({ from: date || from, to: date || to, doctorId, status, keyword }),
+
+  listForAdmin: ({ from, to, doctorId, status, keyword, userId }) => AppointmentModel.list({ from, to, doctorId, status, keyword, userId }),
+
+  // ---- Tìm giờ trống khi đặt lịch ----
+  // Các giờ còn bác sĩ rảnh trong ngày, kèm tổng thời lượng và tổng tiền của các dịch vụ đã chọn.
+  async bookingSlots({ date, serviceIds, petId }) {
+    if (!isValidDateStr(date)) throw badRequest('Ngày không hợp lệ');
+    const { totalDuration, totalAmount } = await loadServices(serviceIds);
+    return { totalDuration, totalAmount, slots: await AvailabilityService.availableSlots(date, totalDuration, { petId }) };
+  },
+
+  // Bác sĩ nhận được toàn bộ khoảng thời gian bắt đầu từ startTime.
+  async bookingDoctors({ date, startTime, serviceIds }) {
+    if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Ngày hoặc giờ không hợp lệ');
+    const { totalDuration } = await loadServices(serviceIds);
+    return AvailabilityService.freeDoctors(date, startTime, totalDuration);
+  },
+
+  // ---- Chi tiết lịch hẹn ----
+  // Khách xem lịch hẹn của mình kèm các đánh giá đã gửi.
+  async customerDetail(user, id) {
+    const a = await getOwnAppointment(user, id);
+    return { ...a, reviews: await ReviewModel.listByAppointment(a.id) };
+  },
+
+  // Bác sĩ xem lịch hẹn được phân công, kèm lịch sử khám trước đó của thú cưng.
+  async doctorDetail(doctor, id) {
+    const a = await getAppointmentDetail(id);
+    if (a.doctor_id !== doctor.id) throw forbidden('Lịch hẹn không thuộc phân công của bạn');
+    const history = (await MedicalRecordModel.listByPet(a.pet_id)).filter((r) => r.appointment_id !== a.id);
+    return { ...a, history };
+  },
+
+  // Hồ sơ khám cho y tá, Admin tra cứu.
+  searchRecords: ({ keyword, doctorId, paymentStatus, from, to }) => MedicalRecordModel.search({ keyword, doctorId, paymentStatus, from, to }),
+
+  // Khách tự hủy lịch: lúc đóng mã QR khi đặt lịch, hoặc trong mục Lịch hẹn của tôi (gửi kèm lý do).
+  // Chỉ lịch chưa khám, chưa thanh toán và chưa tới giờ hẹn.
+  async cancelByCustomer(user, id, body) {
+    const a = await getOwnAppointment(user, id);
+    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa bắt đầu khám');
+    if (a.payment_status === 'PAID') throw badRequest('Lịch hẹn đã thanh toán, vui lòng liên hệ phòng khám để hủy');
+    if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
+    const reason = String(body?.reason ?? '').trim().slice(0, 400);
+    await AppointmentModel.setStatus(a.id, 'CANCELLED', reason ? `Khách hủy: ${reason}` : 'Khách hủy khi đặt lịch');
+    return null;
+  },
+
   // Khách đặt lịch: kiểm tra dữ liệu, khóa lịch bác sĩ trong ngày, kiểm tra lại giờ rảnh rồi mới lưu.
   async book(user, body) {
     const { petId, serviceIds, date, startTime, doctorId, paymentMethod, phone, address, note } = body;

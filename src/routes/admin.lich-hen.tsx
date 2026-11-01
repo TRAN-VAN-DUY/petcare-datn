@@ -1,58 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
-import {
-  CalendarClock,
-  CalendarRange,
-  CalendarSearch,
-  Check,
-  List,
-  LogIn,
-  Wallet,
-  X,
-  XCircle,
-} from "lucide-react";
-import { http } from "@/FE/services/http-client";
-import { errorMessage } from "@/FE/lib/errors";
+import { CalendarClock, CalendarRange, CalendarSearch, List, X } from "lucide-react";
 import type { AppointmentStatus } from "@/FE/types";
-import {
-  APPT_STATUS,
-  PAY_METHOD,
-  PAY_STATUS,
-  formatApiDateTime,
-  formatVND,
-  todayVN,
-} from "@/FE/lib/format";
+import { APPT_STATUS, todayVN } from "@/FE/lib/format";
 import { addDaysIso, mondayOf } from "@/FE/lib/date";
-import { useAdminAppointments, useAdminRefresh, useAppointmentDetail, usePublicDoctors } from "@/FE/hooks/queries/use-admin";
+import { useAdminAppointments, usePublicDoctors } from "@/FE/hooks/queries/use-admin";
 import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
-  APPOINTMENT_TONE,
   AdminButton,
-  AdminDialog,
-  DataTable,
-  Pagination,
   usePaged,
   EmptyState,
   ErrorBlock,
-  Field,
   FilterChips,
-  InfoRow,
   LoadingBlock,
-  PAYMENT_TONE,
   PageHeader,
   Panel,
   SearchBox,
   Segmented,
-  StatusPill,
   fieldClass,
-  tdClass,
-  thClass,
-  trClass,
-  rowProps,
 } from "@/FE/components/admin/admin-ui";
-import { CounterPaymentDialog } from "@/FE/components/admin/counter-payment";
 import {
   DayTimetable,
   MonthCalendar,
@@ -62,6 +29,7 @@ import {
 } from "@/FE/components/admin/timetable";
 import { UI_PREVIEW } from "@/FE/components/admin/portal-shell";
 import { AppointmentDialog } from "@/FE/components/admin/appointment-dialog";
+import { AppointmentListTable } from "@/FE/components/admin/lich-hen/appointment-list-table";
 
 export const Route = createFileRoute("/admin/lich-hen")({
   component: AppointmentsPage,
@@ -294,67 +262,7 @@ function AppointmentsPage() {
               }
             />
           ) : (
-            <div className="px-4 md:px-6">
-              <DataTable minWidth={900} scrollKey={paged.page}>
-                <thead>
-                  <tr>
-                    <th className={thClass}>Mã · thời gian</th>
-                    <th className={thClass}>Bé cưng · chủ nuôi</th>
-                    <th className={thClass}>Bác sĩ</th>
-                    <th className={thClass}>Trạng thái</th>
-                    <th className={thClass}>Thanh toán</th>
-                    <th className={cn(thClass, "text-right")}>Tổng tiền</th>
-                    <th className={thClass}>
-                      <span className="sr-only">Thao tác</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.items.map((a) => (
-                    <tr
-                      key={a.id}
-                      {...rowProps(() => setOpenId(a.id))}
-                      className={cn(trClass, "cursor-pointer")}
-                    >
-                      <td className={cn(tdClass, "whitespace-nowrap tabular-nums")}>
-                        <span className="font-mono text-xs text-muted-foreground">#{a.id}</span>
-                        <span className="block">{formatApiDateTime(a.start_at)}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {a.total_duration} phút
-                        </span>
-                      </td>
-                      <td className={tdClass}>
-                        <span className="font-semibold">{a.pet_name}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {a.customer_name}
-                          {a.customer_phone ? ` · ${a.customer_phone}` : ""}
-                        </span>
-                      </td>
-                      <td className={tdClass}>{a.doctor_name}</td>
-                      <td className={tdClass}>
-                        <StatusPill tone={APPOINTMENT_TONE[a.status] ?? "neutral"}>
-                          {APPT_STATUS[a.status] ?? a.status}
-                        </StatusPill>
-                      </td>
-                      <td className={tdClass}>
-                        <StatusPill tone={PAYMENT_TONE[a.payment_status] ?? "neutral"}>
-                          {PAY_STATUS[a.payment_status] ?? a.payment_status}
-                        </StatusPill>
-                      </td>
-                      <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>
-                        {formatVND(a.total_amount)}
-                      </td>
-                      <td className={cn(tdClass, "text-right")}>
-                        <AdminButton variant="secondary" onClick={() => setOpenId(a.id)}>
-                          Chi tiết
-                        </AdminButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
-              <Pagination {...paged} />
-            </div>
+            <AppointmentListTable paged={paged} onOpen={setOpenId} />
           )}
         </Panel>
       )}

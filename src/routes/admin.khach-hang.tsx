@@ -1,17 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Lock, LockOpen, SearchX, Users } from "lucide-react";
-import { http } from "@/FE/services/http-client";
 import { errorMessage } from "@/FE/lib/errors";
-import type { Appointment, Pet, User } from "@/FE/types";
-import { APPT_STATUS, formatApiDateTime } from "@/FE/lib/format";
-import { useAdminRefresh, useCustomers } from "@/FE/hooks/queries/use-admin";
+import type { User } from "@/FE/types";
+import {
+  useCustomerDetail,
+  useCustomers,
+  useUpdateCustomerStatusMutation,
+} from "@/FE/hooks/queries/use-admin";
 import { useDebounced } from "@/FE/hooks/use-debounced";
 import { cn } from "@/FE/lib/utils";
 import {
-  APPOINTMENT_TONE,
   AdminButton,
   AdminDialog,
   DataTable,
@@ -160,36 +160,22 @@ function Avatar({ user }: { user: Pick<User, "avatar_url" | "full_name" | "email
   );
 }
 
-type CustomerDetail = User & { pets?: Pet[]; appointments?: Appointment[] };
-
 function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
-  const refresh = useAdminRefresh();
-  const {
-    data: c,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ["admin", "customer", id],
-    queryFn: () => http.get<CustomerDetail>(`/admin/customers/${id}`),
-  });
+  const { data: c, isLoading, isError, refetch } = useCustomerDetail(id);
+  const updateStatus = useUpdateCustomerStatusMutation();
+  const saving = updateStatus.isPending;
   const [confirming, setConfirming] = useState(false);
-  const [saving, setSaving] = useState(false);
 
   const toggleLock = async () => {
     if (!c) return;
-    setSaving(true);
     try {
       const next = c.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
-      await http.put(`/admin/customers/${id}/status`, { status: next });
+      // Hook tự làm mới chi tiết khách và danh sách khách
+      await updateStatus.mutateAsync({ id, status: next });
       toast.success(next === "LOCKED" ? "Đã khoá tài khoản" : "Đã mở khoá tài khoản");
       setConfirming(false);
-      void refetch();
-      refresh("customers");
     } catch (e) {
       toast.error(errorMessage(e));
-    } finally {
-      setSaving(false);
     }
   };
 

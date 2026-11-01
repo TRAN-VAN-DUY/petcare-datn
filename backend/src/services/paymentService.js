@@ -4,6 +4,7 @@ import { AppointmentModel } from '../models/appointmentModel.js';
 import { PaymentModel } from '../models/paymentModel.js';
 import { MailService } from './mailService.js';
 import { NotificationService } from './notificationService.js';
+import { getAppointmentDetail, getOwnAppointment } from './appointmentService.js';
 import { badRequest, notFound, unauthorized } from '../utils/httpError.js';
 
 // Hai nhà cung cấp: payOS (tự tạo link + QR, ký HMAC) và SePay (QR VietQR thường + webhook báo biến động số dư).
@@ -172,5 +173,43 @@ export const PaymentService = {
     if (pending) await PaymentModel.markPaid(pending.id, { confirmedBy: staffId });
     else await PaymentModel.recordManual({ appointmentId, orderCode: newOrderCode(), amount: a.total_amount, confirmedBy: staffId });
     await onPaid(appointmentId);
+  },
+
+  // ---- Các bước thanh toán gọi từ API ----
+  // Khách lấy mã QR cho lịch hẹn của mình (chỉ lịch chọn thanh toán online).
+  async createQrForCustomer(user, appointmentId) {
+    const a = await getOwnAppointment(user, appointmentId);
+    if (a.payment_method !== 'ONLINE') throw badRequest('Lịch hẹn này chọn thanh toán tại quầy');
+    return PaymentService.createQr(a, 'ONLINE');
+  },
+
+  // Khách hỏi trạng thái thanh toán; chưa trả thì tra cứu nhà cung cấp trước khi trả lời.
+  async customerPaymentStatus(user, appointmentId) {
+    let a = await getOwnAppointment(user, appointmentId);
+    if (a.payment_status === 'UNPAID') {
+      await PaymentService.syncWithProvider(a.id);
+      a = await getOwnAppointment(user, appointmentId);
+    }
+    return { paymentStatus: a.payment_status };
+  },
+
+  // Chi tiết lịch hẹn cho y tá: khách vừa quét QR tại quầy thì cập nhật ngay.
+  async appointmentDetailForCounter(appointmentId) {
+    const a = await getAppointmentDetail(appointmentId);
+    if (a.payment_status !== 'UNPAID') return a;
+    await PaymentService.syncWithProvider(a.id);
+    return getAppointmentDetail(appointmentId);
+  },
+
+  // Thanh toán tại quầy: sinh QR, sau đó y tá xác nhận đã nhận tiền.
+  async createCounterQr(appointmentId) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    return PaymentService.createQr(a, 'COUNTER');
+  },
+
+  async confirmAtCounter(appointmentId, staffId) {
+    await PaymentService.confirmManually(Number(appointmentId), staffId);
+    return getAppointmentDetail(appointmentId);
   },
 };
