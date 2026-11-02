@@ -4,12 +4,12 @@
 process.env.TZ = process.env.CLINIC_TIMEZONE || 'Asia/Ho_Chi_Minh';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
-import { IMG, AVATAR, CATEGORIES, SERVICES, DOCTORS, NURSES, CUSTOMERS, PETS, NOTES, REVIEW_COMMENTS, LEAVES, POSTS } from './demoData.js';
+import { AVATAR, CATEGORIES, CUSTOMERS, DOCTORS, IMG, doctorPortrait, LEAVES, NOTES, NURSES, PETS, POSTS, REVIEW_COMMENTS, SERVICES } from './demoData.js';
 
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'sangbx',
+  user: process.env.DB_USER || 'thu_cung_user',
   password: process.env.DB_PASSWORD || '',
   ssl: dbSslOption(),
   database: process.env.DB_NAME || 'thu_cung',
@@ -96,10 +96,10 @@ for (const [id, cat, name, desc, steps, prep, price, duration, img, featured, sp
 }
 
 const doctors = [];
-for (const [name, email, phone, exp, ach, av, services] of DOCTORS) {
+for (const [i, [name, email, phone, exp, ach, , services]] of DOCTORS.entries()) {
   const r = await q(
     "INSERT INTO users (email, full_name, phone, role, experience_years, achievements, avatar_url, created_at) VALUES (?, ?, ?, 'DOCTOR', ?, ?, ?, ?)",
-    [email, name, phone, exp, ach, AVATAR(av), dt(addDays(TODAY, -between(250, 400)), 540)],
+    [email, name, phone, exp, ach, doctorPortrait(i), dt(addDays(TODAY, -between(250, 400)), 540)],
   );
   doctors.push({ id: r.insertId, name, services });
 }

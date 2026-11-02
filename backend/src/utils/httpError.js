@@ -1,5 +1,5 @@
 export class HttpError extends Error {
-  // code: mã lỗi để frontend xử lý riêng (ví dụ EXTRA_LEAVE_NEEDS_CONFIRM), trả về cùng message.
+  // code: mã lỗi để frontend xử lý riêng, trả về cùng message.
   constructor(status, message, code) {
     super(message);
     this.status = status;
