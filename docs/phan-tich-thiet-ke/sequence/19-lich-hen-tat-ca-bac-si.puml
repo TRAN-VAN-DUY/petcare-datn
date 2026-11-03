@@ -1,0 +1,75 @@
+' 2.21 Xem danh sách và chi tiết lịch hẹn của tất cả các bác sĩ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.21a-XemLichHenTatCaBacSi
+title Biểu đồ tuần tự: Y tá xem danh sách và chi tiết lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+boundary "Giao diện\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+participant "Cổng thanh toán" as CTT
+
+YT -> GD : Mở tab Lịch hẹn, chọn ngày (mặc định hôm nay),\nbác sĩ, trạng thái, nhập tên khách / bé / số điện thoại
+GD -> DK : Lấy lịch hẹn (ngày, bác sĩ, trạng thái, từ khóa)
+activate DK
+DK -> LH : Tìm lịch hẹn của mọi bác sĩ theo bộ lọc
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+alt Danh sách rỗng
+  GD --> YT : Hiển thị trạng thái rỗng
+else Có lịch hẹn
+  GD --> YT : Hiển thị danh sách nhóm theo ngày, xếp theo giờ
+  YT -> GD : Chọn một lịch hẹn
+  GD -> DK : Lấy chi tiết lịch hẹn (mã)
+  activate DK
+  DK -> LH : Lấy lịch hẹn và dịch vụ
+  LH --> DK : Lịch hẹn, dịch vụ
+  opt Lịch hẹn chưa thanh toán
+    DK -> CTT : Tra cứu giao dịch đang chờ\n(khách có thể vừa quét QR)
+    CTT --> DK : Trạng thái giao dịch
+  end
+  DK -> HS : Lấy hồ sơ khám
+  HS --> DK : Hồ sơ khám (nếu có)
+  DK --> GD : Chi tiết lịch hẹn
+  deactivate DK
+  GD --> YT : Hiển thị chi tiết: khách, bé, bác sĩ, dịch vụ,\ntrạng thái khám, thanh toán, nút Check-in / Thu tiền
+end
+@enduml
+
+
+@startuml SD-2.21b-CheckIn
+title Biểu đồ tuần tự: Y tá check-in khi khách đến phòng khám
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+boundary "Giao diện\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+
+YT -> GD : Chọn lịch hẹn của khách vừa đến, nhấn Check-in
+GD -> DK : Check-in (mã lịch hẹn)
+activate DK
+DK -> LH : Lấy lịch hẹn
+LH --> DK : Lịch hẹn
+alt Trạng thái khác Đã đặt
+  DK --> GD : Lỗi không check-in được
+  GD --> YT : Thông báo lỗi
+else Đã đặt
+  DK -> LH : Cập nhật trạng thái Đã đến
+  DK --> GD : Lịch hẹn đã cập nhật
+  GD --> YT : Thông báo check-in thành công,\nbác sĩ thấy bé đã đến trên danh sách
+end
+deactivate DK
+@enduml

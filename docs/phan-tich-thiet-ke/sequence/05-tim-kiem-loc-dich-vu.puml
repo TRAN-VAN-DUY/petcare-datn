@@ -1,0 +1,54 @@
+' 2.13 Tìm kiếm, lọc dịch vụ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.13-TimKiemLocDichVu
+title Biểu đồ tuần tự: Tìm kiếm, lọc dịch vụ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện\ndanh sách dịch vụ" as GD
+control "Điều khiển\ndịch vụ" as DK
+entity "Loại dịch vụ" as LDV
+entity "Dịch vụ" as DV
+entity "Đánh giá" as DG
+
+ND -> GD : Mở trang dịch vụ
+GD -> DK : Lấy loại dịch vụ
+activate DK
+DK -> LDV : Lấy danh sách loại
+LDV --> DK : Danh sách loại
+DK --> GD : Danh sách loại
+deactivate DK
+GD --> ND : Hiển thị bộ lọc
+
+ND -> GD : Nhập từ khóa, chọn loại dịch vụ, khoảng giá,\nkhoảng thời lượng, cách sắp xếp
+GD -> DK : Tìm dịch vụ (từ khóa, loại, giá thấp nhất, giá cao nhất)
+activate DK
+DK -> DV : Tìm dịch vụ đang cung cấp theo điều kiện
+DV --> DK : Danh sách dịch vụ kèm điểm đánh giá
+DK --> GD : Danh sách dịch vụ
+deactivate DK
+GD -> GD : Lọc theo thời lượng, sắp xếp theo lựa chọn\n(nhóm dịch vụ, giá, thời lượng, tên)
+
+alt Không có dịch vụ phù hợp
+  GD --> ND : Hiển thị trạng thái rỗng, gợi ý xóa bộ lọc
+else Có kết quả
+  GD --> ND : Hiển thị danh sách dịch vụ
+  opt Xem chi tiết một dịch vụ
+    ND -> GD : Chọn dịch vụ
+    GD -> DK : Lấy chi tiết dịch vụ (mã)
+    activate DK
+    DK -> DV : Lấy dịch vụ đang cung cấp
+    DV --> DK : Mô tả, quy trình, lưu ý, giá, thời lượng
+    DK -> DG : Lấy điểm trung bình và nhận xét đang hiện
+    DG --> DK : Đánh giá
+    DK --> GD : Chi tiết dịch vụ
+    deactivate DK
+    GD --> ND : Hiển thị chi tiết, nút Yêu thích và Đặt lịch
+  end
+end
+@enduml

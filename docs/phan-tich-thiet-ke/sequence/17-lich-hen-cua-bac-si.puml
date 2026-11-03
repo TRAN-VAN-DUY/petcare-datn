@@ -1,0 +1,68 @@
+' 2.19 Xem lịch hẹn khám của bản thân bác sĩ + xem chi tiết + cập nhật hồ sơ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Bước cập nhật hồ sơ khám xem SD-2.20
+
+@startuml SD-2.19a-XemLichHenCuaBacSi
+title Biểu đồ tuần tự: Bác sĩ xem danh sách lịch hẹn được phân công
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nlịch hẹn khám" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+
+BS -> GD : Mở tab Lịch hẹn, chọn ngày, trạng thái
+GD -> DK : Lấy lịch hẹn của bác sĩ (trạng thái, khoảng ngày)
+activate DK
+DK -> LH : Tìm lịch hẹn được phân công cho bác sĩ
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+GD -> GD : Đếm số lịch theo trạng thái\n(chờ khám, đã đến, đang khám, hoàn thành)
+alt Danh sách rỗng
+  GD --> BS : Hiển thị trạng thái rỗng
+else Có lịch hẹn
+  GD --> BS : Hiển thị thẻ tổng hợp và danh sách lịch hẹn\ntheo giờ: giờ, bé, chủ, dịch vụ, trạng thái
+end
+@enduml
+
+
+@startuml SD-2.19b-XemChiTietLichHenBacSi
+title Biểu đồ tuần tự: Bác sĩ xem chi tiết lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nchi tiết lịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+
+BS -> GD : Chọn một lịch hẹn
+GD -> DK : Lấy chi tiết lịch hẹn (mã)
+activate DK
+DK -> LH : Lấy lịch hẹn và dịch vụ
+LH --> DK : Lịch hẹn, dịch vụ
+alt Không tìm thấy hoặc không thuộc phân công của bác sĩ
+  DK --> GD : Lỗi
+  GD --> BS : Thông báo lỗi
+else Hợp lệ
+  DK -> HS : Lấy hồ sơ khám của lịch hẹn này
+  HS --> DK : Hồ sơ khám (nếu đã ghi)
+  DK -> HS : Lấy các lần khám trước của thú cưng
+  HS --> DK : Lịch sử khám
+  DK --> GD : Chi tiết lịch hẹn và lịch sử khám
+  GD --> BS : Hiển thị thông tin bé và chủ, dịch vụ,\nghi chú khám hiện tại, các lần khám trước
+  opt Lịch hẹn chưa kết thúc
+    GD --> BS : Hiển thị form cập nhật hồ sơ khám (SD-2.20)
+  end
+end
+deactivate DK
+@enduml

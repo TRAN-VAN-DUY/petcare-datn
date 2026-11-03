@@ -1,0 +1,79 @@
+' 2.14 Đặt lịch hẹn
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.14-DatLichHen
+title Biểu đồ tuần tự: Đặt lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nđặt lịch" as GD
+control "Điều khiển\nđặt lịch" as DK
+entity "Dịch vụ" as DV
+entity "Thú cưng" as TC
+entity "Lịch làm việc\nbác sĩ" as LLV
+entity "Lịch hẹn" as LH
+entity "Tài khoản" as TK
+participant "Hệ thống\nthông báo" as TB
+
+KH -> GD : Chọn thú cưng, dịch vụ, ngày khám
+GD -> DK : Tìm khung giờ trống (ngày, dịch vụ, thú cưng)
+activate DK
+DK -> DV : Lấy giá, thời lượng các dịch vụ đã chọn
+DV --> DK : Thông tin dịch vụ
+DK -> DK : Tính tổng thời lượng, tổng tiền
+DK -> LLV : Lấy giờ làm và lịch nghỉ đã duyệt trong ngày
+LLV --> DK : Lịch làm việc của các bác sĩ
+DK -> LH : Lấy lịch hẹn còn hiệu lực trong ngày
+LH --> DK : Danh sách lịch hẹn
+DK -> DK : Lọc khung giờ có ít nhất một bác sĩ rảnh\nvà thú cưng chưa có lịch trùng
+DK --> GD : Danh sách khung giờ, tổng tiền
+deactivate DK
+
+alt Không còn khung giờ trống
+  GD --> KH : Thông báo hết chỗ, đề nghị chọn ngày khác
+else Còn khung giờ
+  GD --> KH : Hiển thị các khung giờ
+  KH -> GD : Chọn khung giờ
+  GD -> DK : Tìm bác sĩ rảnh (ngày, giờ, dịch vụ)
+  activate DK
+  DK -> LLV : Kiểm tra giờ làm, lịch nghỉ
+  DK -> LH : Kiểm tra lịch hẹn trùng giờ
+  DK --> GD : Danh sách bác sĩ rảnh
+  deactivate DK
+  GD --> KH : Hiển thị bác sĩ
+  KH -> GD : Chọn bác sĩ, nhập số điện thoại, địa chỉ,\nghi chú, phương thức thanh toán và xác nhận
+  GD -> GD : Kiểm tra dữ liệu nhập
+
+  GD -> DK : Đặt lịch (thông tin đặt lịch)
+  activate DK
+  DK -> TC : Kiểm tra thú cưng thuộc khách hàng
+  TC --> DK : Kết quả
+  DK -> LLV : Kiểm tra lại bác sĩ còn trống khung giờ
+  DK -> LH : Kiểm tra thú cưng không trùng lịch hẹn khác
+
+  alt Bác sĩ hết trống hoặc thú cưng trùng lịch
+    DK --> GD : Lỗi trùng lịch
+    GD --> KH : Thông báo, đề nghị chọn giờ hoặc bác sĩ khác
+  else Hợp lệ
+    opt Số điện thoại, địa chỉ thay đổi
+      DK -> TK : Cập nhật thông tin liên hệ
+    end
+    DK -> LH : Tạo lịch hẹn (Đã đặt, Chưa thanh toán)\nkèm dịch vụ, giá và thời lượng tại lúc đặt
+    LH --> DK : Lịch hẹn mới
+
+    alt Thanh toán tại quầy
+      DK -> TB : Gửi email xác nhận cho khách,\nthông báo lịch mới cho bác sĩ
+      DK --> GD : Lịch hẹn đã đặt
+      GD --> KH : Hiển thị đặt lịch thành công
+    else Thanh toán online
+      DK --> GD : Lịch hẹn đang giữ chỗ
+      GD --> KH : Chuyển sang bước thanh toán online\n(xem SD-2.15)
+    end
+  end
+  deactivate DK
+end
+@enduml

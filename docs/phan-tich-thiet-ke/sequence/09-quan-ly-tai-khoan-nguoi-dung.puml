@@ -1,0 +1,116 @@
+' 2.25 Quản lý tài khoản người dùng (khách hàng)
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.25a-XemTaiKhoanNguoiDung
+title Biểu đồ tuần tự: Xem danh sách và chi tiết tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "Tài khoản" as TK
+entity "Thú cưng" as TC
+entity "Lịch hẹn" as LH
+
+QTV -> GD : Mở trang quản lý người dùng,\nnhập từ khóa, chọn trạng thái
+GD -> DK : Lấy danh sách khách hàng (từ khóa, trạng thái)
+activate DK
+DK -> TK : Tìm tài khoản vai trò khách hàng
+TK --> DK : Danh sách tài khoản
+DK --> GD : Danh sách tài khoản
+deactivate DK
+alt Danh sách rỗng
+  GD --> QTV : Thông báo không có tài khoản phù hợp
+else Có kết quả
+  GD --> QTV : Hiển thị danh sách
+  QTV -> GD : Chọn một tài khoản
+  GD -> DK : Lấy chi tiết tài khoản (mã tài khoản)
+  activate DK
+  DK -> TK : Lấy thông tin tài khoản
+  TK --> DK : Thông tin tài khoản
+  DK -> TC : Lấy thú cưng của khách
+  TC --> DK : Danh sách thú cưng
+  DK -> LH : Lấy lịch hẹn gần đây của khách
+  LH --> DK : Danh sách lịch hẹn
+  DK --> GD : Chi tiết tài khoản
+  deactivate DK
+  GD --> QTV : Hiển thị thông tin, thú cưng, lịch hẹn
+end
+@enduml
+
+
+@startuml SD-2.25b-CapNhatTaiKhoanNguoiDung
+title Biểu đồ tuần tự: Cập nhật thông tin tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "Tài khoản" as TK
+
+QTV -> GD : Chọn tài khoản, nhấn Sửa
+GD --> QTV : Hiển thị form với thông tin hiện tại
+QTV -> GD : Sửa họ tên, số điện thoại, địa chỉ, ảnh đại diện\nvà nhấn Lưu
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Cập nhật tài khoản (mã, thông tin mới)
+activate DK
+DK -> TK : Tìm tài khoản khách hàng
+TK --> DK : Tài khoản
+alt Không tìm thấy hoặc không phải khách hàng
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Họ tên trống hoặc số điện thoại sai định dạng
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi tại trường tương ứng
+else Hợp lệ
+  DK -> TK : Lưu thông tin mới
+  TK --> DK : Tài khoản đã cập nhật
+  DK --> GD : Cập nhật thành công
+  GD --> QTV : Thông báo thành công, làm mới danh sách
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.25c-KhoaMoKhoaTaiKhoan
+title Biểu đồ tuần tự: Khóa / mở khóa tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "Tài khoản" as TK
+entity "Phiên đăng nhập" as PDN
+
+QTV -> GD : Chọn tài khoản, nhấn Khóa (hoặc Mở khóa)
+GD --> QTV : Hộp thoại xác nhận
+QTV -> GD : Xác nhận
+GD -> DK : Đổi trạng thái tài khoản (mã, trạng thái)
+activate DK
+DK -> TK : Tìm tài khoản khách hàng
+TK --> DK : Tài khoản
+alt Không tìm thấy
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Tìm thấy
+  DK -> TK : Cập nhật trạng thái (Hoạt động / Bị khóa)
+  opt Khóa tài khoản
+    DK -> PDN : Hủy mọi phiên đăng nhập của tài khoản
+  end
+  DK --> GD : Tài khoản đã cập nhật
+  GD --> QTV : Thông báo thành công, cập nhật trạng thái
+end
+deactivate DK
+@enduml

@@ -1,0 +1,50 @@
+' 2.5 Cập nhật thông tin cá nhân
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.5-CapNhatThongTinCaNhan
+title Biểu đồ tuần tự: Cập nhật thông tin cá nhân
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\ntài khoản" as GD
+control "Điều khiển\ntải ảnh" as DKA
+participant "Kho lưu trữ ảnh" as KLA
+control "Điều khiển\ntài khoản" as DK
+entity "Tài khoản" as TK
+
+KH -> GD : Mở trang tài khoản
+GD --> KH : Hiển thị họ tên, email, số điện thoại,\nđịa chỉ, ảnh đại diện hiện tại
+
+opt Đổi ảnh đại diện
+  KH -> GD : Chọn ảnh mới
+  GD -> GD : Kiểm tra định dạng, dung lượng ảnh
+  GD -> DKA : Tải ảnh lên
+  activate DKA
+  DKA -> DKA : Kiểm tra đúng là file ảnh
+  DKA -> KLA : Lưu ảnh
+  KLA --> DKA : Đường dẫn ảnh
+  DKA --> GD : Đường dẫn ảnh
+  deactivate DKA
+  GD --> KH : Hiển thị ảnh xem trước
+end
+
+KH -> GD : Sửa họ tên, số điện thoại, địa chỉ và nhấn Lưu
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Cập nhật thông tin cá nhân (thông tin mới)
+activate DK
+DK -> DK : Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng
+alt Không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> KH : Thông báo lỗi tại trường tương ứng
+else Hợp lệ
+  DK -> TK : Lưu thông tin mới
+  TK --> DK : Tài khoản đã cập nhật
+  DK --> GD : Thông tin tài khoản mới
+  GD --> KH : Thông báo đã lưu, cập nhật tên và ảnh trên đầu trang
+end
+deactivate DK
+@enduml

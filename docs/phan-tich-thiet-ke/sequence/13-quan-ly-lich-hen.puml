@@ -1,0 +1,128 @@
+' 2.29 Quản lý lịch hẹn
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.29a-XemLichHen
+title Biểu đồ tuần tự: Xem và tìm kiếm lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+
+QTV -> GD : Chọn khoảng ngày, bác sĩ, trạng thái, nhập từ khóa
+GD -> DK : Lấy danh sách lịch hẹn (bộ lọc)
+activate DK
+DK -> LH : Tìm lịch hẹn theo bộ lọc
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+alt Danh sách rỗng
+  GD --> QTV : Thông báo không có lịch hẹn phù hợp
+else Có kết quả
+  GD --> QTV : Hiển thị dạng bảng hoặc thời khóa biểu
+  QTV -> GD : Chọn một lịch hẹn
+  GD -> DK : Lấy chi tiết lịch hẹn (mã)
+  activate DK
+  DK -> LH : Lấy lịch hẹn và dịch vụ trong lịch hẹn
+  LH --> DK : Lịch hẹn, dịch vụ
+  DK -> HS : Lấy hồ sơ khám của lịch hẹn
+  HS --> DK : Hồ sơ khám (nếu có)
+  DK --> GD : Chi tiết lịch hẹn
+  deactivate DK
+  GD --> QTV : Hiển thị chi tiết
+end
+@enduml
+
+
+@startuml SD-2.29b-DoiLichHen
+title Biểu đồ tuần tự: Đổi ngày giờ / bác sĩ của lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+entity "Lịch làm việc\nbác sĩ" as LLV
+participant "Hệ thống\nthông báo" as TB
+
+QTV -> GD : Chọn lịch hẹn, nhấn Đổi lịch,\nchọn ngày, giờ, bác sĩ mới và nhấn Lưu
+GD -> DK : Đổi lịch (mã, ngày, giờ, bác sĩ)
+activate DK
+DK -> LH : Lấy lịch hẹn
+LH --> DK : Lịch hẹn, tổng thời lượng
+alt Lịch hẹn đã bắt đầu khám, hoàn thành hoặc đã hủy
+  DK --> GD : Lỗi không đổi được
+  GD --> QTV : Thông báo chỉ đổi được lịch chưa khám
+else Lịch hẹn chưa khám
+  DK -> DK : Tính giờ kết thúc theo tổng thời lượng
+  DK -> LLV : Kiểm tra bác sĩ làm việc, không nghỉ
+  LLV --> DK : Kết quả
+  DK -> LH : Kiểm tra bác sĩ và thú cưng không trùng lịch\n(bỏ qua chính lịch hẹn này)
+  LH --> DK : Kết quả
+  alt Bác sĩ bận hoặc thú cưng trùng lịch
+    DK --> GD : Lỗi trùng lịch
+    GD --> QTV : Thông báo chọn giờ hoặc bác sĩ khác
+  else Hợp lệ
+    DK -> LH : Cập nhật ngày giờ, bác sĩ
+    DK -> TB : Thông báo đổi lịch cho khách và bác sĩ
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD --> QTV : Thông báo đổi lịch thành công
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.29c-CapNhatTrangThaiHuyLichHen
+title Biểu đồ tuần tự: Cập nhật trạng thái / hủy lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+participant "Hệ thống\nthông báo" as TB
+
+QTV -> GD : Chọn lịch hẹn, chọn trạng thái mới\n(Đã đặt, Đã đến, Đang khám, Đã hủy)
+opt Chọn Đã hủy
+  GD --> QTV : Yêu cầu nhập lý do hủy
+  QTV -> GD : Nhập lý do hủy
+end
+GD -> DK : Cập nhật trạng thái (mã, trạng thái, lý do hủy)
+activate DK
+DK -> LH : Lấy lịch hẹn
+LH --> DK : Lịch hẹn
+alt Lịch hẹn đã hoàn thành
+  DK --> GD : Lỗi không thể thay đổi
+  GD --> QTV : Thông báo lỗi
+else Hủy mà không có lý do
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo nhập lý do hủy
+else Hợp lệ
+  DK -> LH : Cập nhật trạng thái (và lý do hủy)
+  opt Trạng thái mới là Đã hủy
+    note right of LH
+      Lịch đã hủy không còn chiếm giờ
+      của bác sĩ khi khách đặt lịch.
+    end note
+    DK -> TB : Thông báo hủy lịch cho khách
+  end
+  DK --> GD : Lịch hẹn đã cập nhật
+  GD --> QTV : Thông báo thành công
+end
+deactivate DK
+@enduml

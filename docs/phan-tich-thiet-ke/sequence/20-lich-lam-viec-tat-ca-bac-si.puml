@@ -1,0 +1,53 @@
+' 2.22 Xem lịch làm việc và lịch nghỉ của tất cả các bác sĩ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.22-XemLichLamViecTatCaBacSi
+title Biểu đồ tuần tự: Y tá xem lịch làm việc và lịch nghỉ của các bác sĩ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+boundary "Giao diện\nlịch bác sĩ" as GD
+control "Điều khiển\nlịch làm việc" as DK
+entity "Tài khoản\n(bác sĩ)" as BS
+entity "Lịch làm việc" as LLV
+entity "Lịch nghỉ" as LN
+entity "Lịch hẹn" as LH
+
+YT -> GD : Mở tab Lịch bác sĩ, chọn tuần\n(mặc định tuần này)
+GD -> DK : Lấy lịch tuần của các bác sĩ (tuần)
+activate DK
+DK -> BS : Lấy danh sách bác sĩ đang hoạt động
+BS --> DK : Danh sách bác sĩ
+DK -> LLV : Lấy giờ làm theo thứ của các bác sĩ
+LLV --> DK : Giờ làm
+DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
+LN --> DK : Buổi nghỉ
+DK -> DK : Ghép giờ làm, buổi nghỉ và tên từng bác sĩ
+DK --> GD : Lịch tuần của các bác sĩ
+deactivate DK
+GD -> DK : Lấy lịch hẹn trong tuần
+activate DK
+DK -> LH : Tìm lịch hẹn trong khoảng ngày
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+
+alt Chưa có bác sĩ nào
+  GD --> YT : Hiển thị trạng thái rỗng
+else Chọn Tất cả bác sĩ
+  GD --> YT : Hiển thị bảng tổng hợp tuần: mỗi bác sĩ một hàng,\nngày làm, buổi nghỉ, số lịch hẹn
+else Chọn một bác sĩ (từ ô chọn hoặc nhấn vào hàng)
+  YT -> GD : Chọn bác sĩ
+  GD -> GD : Lọc giờ làm, buổi nghỉ, lịch hẹn (bỏ lịch đã hủy)\ncủa bác sĩ đó
+  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ
+end
+opt Chuyển tuần
+  YT -> GD : Nhấn tuần trước / tuần sau / Tuần này
+  GD -> DK : Lấy lịch tuần (tuần mới)
+  note right: Lặp lại từ bước 2
+end
+@enduml

@@ -1,0 +1,54 @@
+' 2.20 Cập nhật thông tin hồ sơ bệnh án
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.20-CapNhatHoSoBenhAn
+title Biểu đồ tuần tự: Cập nhật hồ sơ bệnh án
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nchi tiết lịch hẹn" as GD
+control "Điều khiển\nhồ sơ khám" as DK
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+participant "Hệ thống\nthông báo" as TB
+
+BS -> GD : Nhập ghi chú khám, tình trạng sức khỏe, cân nặng,\nđánh dấu dịch vụ đã làm xong, nhấn Lưu hoặc Hoàn thành
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Cập nhật hồ sơ (lịch hẹn, ghi chú, tình trạng,\ncân nặng, dịch vụ đã xong, hoàn thành?)
+activate DK
+DK -> LH : Lấy lịch hẹn và dịch vụ
+LH --> DK : Lịch hẹn, dịch vụ
+alt Không thuộc phân công của bác sĩ
+  DK --> GD : Lỗi không có quyền
+  GD --> BS : Thông báo lỗi
+else Lịch hẹn đã hoàn thành hoặc đã hủy
+  DK --> GD : Lỗi đã kết thúc
+  GD --> BS : Thông báo không thể cập nhật
+else Ghi chú trống hoặc cân nặng không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> BS : Thông báo lỗi tại trường tương ứng
+else Hoàn thành khi còn dịch vụ chưa xong
+  DK --> GD : Lỗi chưa xong dịch vụ
+  GD --> BS : Thông báo cần hoàn thành mọi dịch vụ
+else Hợp lệ
+  DK -> HS : Lưu hồ sơ khám (tạo mới hoặc ghi đè)
+  DK -> LH : Đánh dấu các dịch vụ đã xong
+  alt Hoàn thành
+    DK -> LH : Cập nhật trạng thái Hoàn thành
+    DK -> TB : Gửi email kết quả khám cho khách,\nthông báo mời đánh giá dịch vụ
+    DK --> GD : Lịch hẹn đã hoàn thành
+    GD --> BS : Thông báo đã hoàn thành hồ sơ khám
+  else Chỉ lưu
+    opt Lịch hẹn đang ở Đã đặt hoặc Đã đến
+      DK -> LH : Cập nhật trạng thái Đang khám
+    end
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD --> BS : Thông báo đã lưu hồ sơ bệnh án
+  end
+end
+deactivate DK
+@enduml

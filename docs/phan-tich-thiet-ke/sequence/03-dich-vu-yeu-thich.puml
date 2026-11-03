@@ -1,0 +1,87 @@
+' 2.9 Trang dịch vụ yêu thích
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.9a-ThemDichVuYeuThich
+title Biểu đồ tuần tự: Thêm / bỏ dịch vụ yêu thích
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\ndịch vụ" as GD
+control "Điều khiển\nyêu thích" as DK
+entity "Dịch vụ" as DV
+entity "Dịch vụ yêu thích" as YT
+
+KH -> GD : Nhấn biểu tượng yêu thích trên một dịch vụ
+alt Chưa đăng nhập
+  GD --> KH : Chuyển tới trang đăng nhập (SD-01a)
+else Dịch vụ chưa có trong danh sách yêu thích
+  GD -> DK : Thêm yêu thích (dịch vụ)
+  activate DK
+  DK -> DV : Kiểm tra dịch vụ đang cung cấp
+  DV --> DK : Kết quả
+  alt Dịch vụ không tồn tại hoặc đã ngừng
+    DK --> GD : Lỗi không tìm thấy
+    GD --> KH : Thông báo lỗi
+  else Hợp lệ
+    DK -> YT : Thêm dịch vụ vào danh sách (trùng thì bỏ qua)
+    DK --> GD : Đã thêm
+    GD --> KH : Đổi biểu tượng sang đã yêu thích
+  end
+  deactivate DK
+else Dịch vụ đã có trong danh sách yêu thích
+  GD -> DK : Bỏ yêu thích (dịch vụ)
+  activate DK
+  DK -> YT : Xóa dịch vụ khỏi danh sách
+  DK --> GD : Đã bỏ
+  deactivate DK
+  GD --> KH : Đổi biểu tượng sang chưa yêu thích
+end
+@enduml
+
+
+@startuml SD-2.9b-XemDichVuYeuThich
+title Biểu đồ tuần tự: Xem danh sách dịch vụ yêu thích và đặt lịch
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nyêu thích" as GD
+control "Điều khiển\nyêu thích" as DK
+entity "Dịch vụ yêu thích" as YT
+boundary "Giao diện\nđặt lịch" as GDL
+
+KH -> GD : Mở trang dịch vụ yêu thích
+GD -> DK : Lấy danh sách yêu thích
+activate DK
+DK -> YT : Lấy dịch vụ yêu thích của khách (kèm giá, thời lượng)
+YT --> DK : Danh sách dịch vụ
+DK --> GD : Danh sách dịch vụ
+deactivate DK
+
+alt Danh sách rỗng
+  GD --> KH : Hiển thị trạng thái rỗng, gợi ý xem các dịch vụ
+else Có dịch vụ
+  GD --> KH : Hiển thị danh sách, tổng tiền và thời lượng dự kiến
+  opt Bỏ một hoặc nhiều dịch vụ
+    KH -> GD : Chọn dịch vụ, nhấn Bỏ
+    GD -> DK : Bỏ yêu thích (các dịch vụ)
+    activate DK
+    DK -> YT : Xóa các dịch vụ khỏi danh sách
+    DK --> GD : Đã bỏ
+    deactivate DK
+    GD --> KH : Cập nhật danh sách
+  end
+  opt Đặt lịch với các dịch vụ đã chọn
+    KH -> GD : Chọn dịch vụ, nhấn Đặt lịch
+    GD -> GDL : Mở trang đặt lịch, chọn sẵn các dịch vụ
+    GDL --> KH : Tiếp tục đặt lịch (SD-2.14)
+  end
+end
+@enduml

@@ -1,0 +1,121 @@
+' 2.27 Quản lý dịch vụ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.27a-ThemDichVu
+title Biểu đồ tuần tự: Thêm dịch vụ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ndịch vụ" as GD
+control "Điều khiển\ndịch vụ" as DK
+entity "Loại dịch vụ" as LDV
+entity "Dịch vụ" as DV
+
+QTV -> GD : Nhấn Thêm dịch vụ
+GD -> DK : Lấy danh sách loại dịch vụ
+activate DK
+DK -> LDV : Lấy tất cả loại dịch vụ
+LDV --> DK : Danh sách loại
+DK --> GD : Danh sách loại
+deactivate DK
+GD --> QTV : Hiển thị form thêm dịch vụ
+QTV -> GD : Nhập tên, loại, giá, thời lượng, mô tả,\nquy trình, lưu ý, ảnh, trạng thái và nhấn Lưu
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Thêm dịch vụ (thông tin)
+activate DK
+DK -> DK : Kiểm tra tên, loại, giá >= 0,\nthời lượng 1-480 phút, độ dài mô tả
+alt Không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi tại trường tương ứng
+else Hợp lệ
+  DK -> DV : Lưu dịch vụ mới
+  DV --> DK : Dịch vụ mới
+  DK --> GD : Thêm thành công
+  GD --> QTV : Thông báo thành công, làm mới danh sách
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.27b-SuaNgungDichVu
+title Biểu đồ tuần tự: Sửa / ngừng cung cấp dịch vụ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ndịch vụ" as GD
+control "Điều khiển\ndịch vụ" as DK
+entity "Dịch vụ" as DV
+
+QTV -> GD : Tìm kiếm theo từ khóa, loại dịch vụ
+GD -> DK : Tìm dịch vụ (kể cả đã ngừng)
+activate DK
+DK -> DV : Tìm dịch vụ
+DV --> DK : Danh sách dịch vụ
+DK --> GD : Danh sách dịch vụ
+deactivate DK
+GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng)
+QTV -> GD : Chọn dịch vụ, sửa thông tin hoặc chuyển\ntrạng thái Ngừng cung cấp, nhấn Lưu
+GD -> DK : Cập nhật dịch vụ (mã, thông tin)
+activate DK
+DK -> DV : Tìm dịch vụ theo mã
+DV --> DK : Dịch vụ
+alt Không tìm thấy
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Dữ liệu không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi
+else Hợp lệ
+  DK -> DV : Lưu thông tin mới
+  note right of DV
+    Dịch vụ ngừng cung cấp không hiện
+    với khách và không đặt lịch được.
+    Lịch hẹn cũ giữ nguyên giá đã chốt.
+  end note
+  DK --> GD : Cập nhật thành công
+  GD --> QTV : Thông báo thành công
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.27c-QuanLyLoaiDichVu
+title Biểu đồ tuần tự: Thêm / đổi tên loại dịch vụ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nloại dịch vụ" as GD
+control "Điều khiển\ndịch vụ" as DK
+entity "Loại dịch vụ" as LDV
+
+QTV -> GD : Nhập tên loại dịch vụ (mới hoặc đổi tên) và nhấn Lưu
+GD -> DK : Lưu loại dịch vụ (mã nếu đổi tên, tên)
+activate DK
+alt Tên trống
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo nhập tên loại dịch vụ
+else Thêm mới
+  DK -> LDV : Tạo loại dịch vụ
+else Đổi tên
+  DK -> LDV : Cập nhật tên loại dịch vụ
+end
+opt Tên hợp lệ
+  DK -> LDV : Lấy danh sách loại dịch vụ
+  LDV --> DK : Danh sách loại
+  DK --> GD : Danh sách mới
+  GD --> QTV : Thông báo thành công, cập nhật danh sách
+end
+deactivate DK
+@enduml

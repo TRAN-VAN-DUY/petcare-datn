@@ -1,0 +1,79 @@
+' 2.15 Thanh toán online
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.15-ThanhToanOnline
+title Biểu đồ tuần tự: Thanh toán online
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthanh toán" as GD
+control "Điều khiển\nthanh toán" as DK
+entity "Lịch hẹn" as LH
+entity "Giao dịch\nthanh toán" as GTT
+participant "Cổng thanh toán" as CTT
+participant "Hệ thống\nthông báo" as TB
+
+note over KH, GD
+  Bắt đầu ngay sau khi đặt lịch (SD-2.14),
+  hoặc khi khách nhấn Thanh toán trên một lịch hẹn
+  chưa thanh toán trong mục Lịch hẹn của tôi.
+end note
+
+GD -> DK : Tạo mã QR (lịch hẹn)
+activate DK
+DK -> LH : Lấy lịch hẹn
+LH --> DK : Lịch hẹn, tổng tiền
+alt Không thuộc khách, chọn trả tại quầy, đã hủy hoặc đã thanh toán
+  DK --> GD : Lỗi
+  GD --> KH : Thông báo lỗi
+else Hợp lệ
+  DK -> GTT : Tìm giao dịch đang chờ của lịch hẹn
+  GTT --> DK : Giao dịch (hoặc không có)
+  alt Có giao dịch đang chờ, cùng số tiền
+    DK -> DK : Dùng lại mã QR cũ
+  else Chưa có
+    DK -> GTT : Hủy giao dịch đang chờ cũ (nếu có)
+    DK -> CTT : Tạo yêu cầu thanh toán (mã đơn, số tiền,\nnội dung chứa mã lịch hẹn)
+    CTT --> DK : Mã QR
+    DK -> GTT : Lưu giao dịch (Chờ thanh toán)
+  end
+  DK --> GD : Mã QR, số tiền, thông tin chuyển khoản
+  GD --> KH : Hiển thị mã QR
+end
+deactivate DK
+
+alt Khách chuyển khoản
+  KH -> CTT : Quét mã QR và chuyển khoản
+  CTT -> DK : Báo kết quả giao dịch
+  activate DK
+  DK -> DK : Kiểm tra chữ ký, đối chiếu mã lịch hẹn và số tiền
+  DK -> GTT : Cập nhật giao dịch Đã thanh toán
+  DK -> LH : Cập nhật lịch hẹn Đã thanh toán
+  DK -> TB : Gửi email thanh toán thành công cho khách,\nthông báo lịch mới cho bác sĩ
+  deactivate DK
+  loop Mỗi vài giây, đến khi đã thanh toán
+    GD -> DK : Kiểm tra trạng thái thanh toán
+    activate DK
+    opt Chưa nhận được kết quả từ cổng thanh toán
+      DK -> CTT : Tra cứu trạng thái giao dịch
+      CTT --> DK : Trạng thái
+    end
+    DK -> LH : Lấy trạng thái thanh toán
+    DK --> GD : Trạng thái
+    deactivate DK
+  end
+  GD --> KH : Hiển thị thanh toán thành công
+else Khách đóng mã QR lúc vừa đặt lịch
+  KH -> GD : Đóng mã QR khi chưa thanh toán
+  GD -> DK : Hủy lịch hẹn đang giữ chỗ
+  activate DK
+  DK -> LH : Cập nhật lịch hẹn Đã hủy
+  DK --> GD : Đã hủy
+  deactivate DK
+  GD --> KH : Quay về form đặt lịch, giữ nguyên thông tin đã nhập
+end
+@enduml

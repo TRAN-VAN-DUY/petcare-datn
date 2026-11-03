@@ -1,0 +1,48 @@
+' 2.17 Xem lịch làm việc của bác sĩ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.17-XemLichLamViecBacSi
+title Biểu đồ tuần tự: Bác sĩ xem lịch làm việc
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nlịch làm việc" as GD
+control "Điều khiển\nlịch làm việc" as DK
+entity "Lịch làm việc" as LLV
+entity "Lịch nghỉ" as LN
+entity "Lịch hẹn" as LH
+
+BS -> GD : Mở tab Lịch làm việc, chọn tuần\n(mặc định tuần hiện tại)
+GD -> DK : Lấy lịch tuần của bác sĩ (tuần)
+activate DK
+DK -> DK : Tính ngày thứ Hai và Chủ nhật của tuần
+DK -> LLV : Lấy giờ làm theo thứ của bác sĩ
+LLV --> DK : Giờ làm
+DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
+LN --> DK : Buổi nghỉ đã duyệt
+DK -> LN : Lấy mọi yêu cầu nghỉ đã gửi
+LN --> DK : Yêu cầu nghỉ (chờ duyệt, đã duyệt, từ chối)
+DK --> GD : Lịch tuần, yêu cầu nghỉ
+deactivate DK
+
+GD -> DK : Lấy lịch hẹn của bác sĩ trong tuần
+activate DK
+DK -> LH : Tìm lịch hẹn theo bác sĩ và khoảng ngày
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+GD -> GD : Bỏ lịch hẹn đã hủy, xếp lịch hẹn vào giờ làm
+
+GD --> BS : Hiển thị thời khóa biểu tuần: giờ làm,\nbuổi nghỉ, lịch hẹn, trạng thái các yêu cầu nghỉ
+opt Tuần không có lịch hẹn
+  GD --> BS : Hiển thị thông báo tuần này chưa có lịch hẹn
+end
+opt Chọn một lịch hẹn trên thời khóa biểu
+  BS -> GD : Chọn lịch hẹn
+  GD --> BS : Mở chi tiết lịch hẹn (SD-2.19b)
+end
+@enduml

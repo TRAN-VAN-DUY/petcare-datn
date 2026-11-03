@@ -1,0 +1,80 @@
+' 1. Đăng ký và đăng nhập bằng Google
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-01a-DangKyDangNhapGoogle
+title Biểu đồ tuần tự: Đăng ký và đăng nhập bằng Google
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện\nđăng nhập" as GD
+participant "Google" as GG
+control "Điều khiển\nxác thực" as DK
+entity "Tài khoản" as TK
+entity "Phiên đăng nhập" as PDN
+
+ND -> GD : Nhấn Đăng nhập bằng Google
+GD -> GG : Mở cửa sổ đăng nhập Google
+ND -> GG : Chọn tài khoản Google, đồng ý chia sẻ thông tin
+GG --> GD : Mã xác thực
+GD -> DK : Đăng nhập (mã xác thực)
+activate DK
+DK -> GG : Kiểm tra mã xác thực
+GG --> DK : Email, họ tên, ảnh đại diện, mã Google
+
+alt Mã không hợp lệ, hết hạn hoặc email chưa xác minh
+  DK --> GD : Lỗi xác thực
+  GD --> ND : Thông báo đăng nhập thất bại
+else Mã hợp lệ
+  DK -> TK : Tìm tài khoản theo mã Google hoặc email
+  TK --> DK : Tài khoản (hoặc không có)
+
+  alt Chưa có tài khoản (đăng ký)
+    DK -> TK : Tạo tài khoản mới, vai trò Khách hàng,\nlấy họ tên, ảnh từ Google
+    TK --> DK : Tài khoản mới
+  else Tài khoản bị khóa
+    DK --> GD : Lỗi tài khoản bị khóa
+    GD --> ND : Thông báo liên hệ quản trị viên
+  else Tài khoản đang hoạt động
+    opt Thiếu mã Google, họ tên hoặc ảnh đại diện
+      DK -> TK : Bổ sung thông tin từ Google
+    end
+  end
+
+  opt Tài khoản hợp lệ
+    DK -> PDN : Hủy các phiên đăng nhập cũ của tài khoản
+    DK -> PDN : Tạo phiên đăng nhập mới (thời hạn)
+    PDN --> DK : Phiên đăng nhập
+    DK --> GD : Phiên đăng nhập, thông tin tài khoản, vai trò
+    GD --> ND : Chuyển tới trang theo vai trò\n(Khách hàng: trang đang xem; Bác sĩ, Y tá, Quản trị viên: cổng riêng)
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-01b-DangXuat
+title Biểu đồ tuần tự: Đăng xuất
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện\ntrang web" as GD
+control "Điều khiển\nxác thực" as DK
+entity "Phiên đăng nhập" as PDN
+
+ND -> GD : Nhấn Đăng xuất
+GD -> DK : Đăng xuất (phiên hiện tại)
+activate DK
+DK -> PDN : Vô hiệu hóa phiên đăng nhập
+DK --> GD : Đã đăng xuất
+deactivate DK
+GD -> GD : Xóa thông tin đăng nhập trên trình duyệt
+GD --> ND : Chuyển về trang chủ
+@enduml

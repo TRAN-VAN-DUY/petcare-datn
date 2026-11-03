@@ -1,0 +1,42 @@
+' 2.18 Đăng ký lịch nghỉ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.18-DangKyLichNghi
+title Biểu đồ tuần tự: Bác sĩ đăng ký lịch nghỉ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nlịch làm việc" as GD
+control "Điều khiển\nlịch nghỉ" as DK
+entity "Lịch làm việc" as LLV
+entity "Lịch nghỉ" as LN
+entity "Lịch hẹn" as LH
+
+BS -> GD : Nhấn Đăng ký lịch nghỉ
+GD --> BS : Hiển thị form đăng ký nghỉ
+BS -> GD : Chọn ngày, buổi (sáng/chiều),\nnhập lý do, ghi chú và gửi
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Đăng ký nghỉ (ngày, buổi, lý do, ghi chú)
+activate DK
+DK -> DK : Kiểm tra lý do không trống, tối đa 500 ký tự,\nngày thuộc tuần sau tuần hiện tại
+DK -> LLV : Kiểm tra ngày nghỉ là ngày làm việc
+LLV --> DK : Kết quả
+DK -> LN : Kiểm tra đã đăng ký buổi này chưa
+LN --> DK : Kết quả
+alt Không hợp lệ hoặc đã đăng ký
+  DK --> GD : Lỗi kèm lý do
+  GD --> BS : Thông báo lỗi
+else Hợp lệ
+  DK -> LN : Tạo yêu cầu nghỉ (Chờ duyệt)
+  LN --> DK : Yêu cầu nghỉ
+  DK -> LH : Kiểm tra có lịch hẹn trong buổi nghỉ
+  LH --> DK : Kết quả
+  DK --> GD : Yêu cầu nghỉ kèm cảnh báo (nếu có lịch hẹn)
+  GD --> BS : Thông báo đã gửi, chờ quản trị viên duyệt\n(SD-2.28b)
+end
+deactivate DK
+@enduml

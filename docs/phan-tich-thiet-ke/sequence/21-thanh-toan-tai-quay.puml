@@ -1,0 +1,81 @@
+' 2.23 Tiếp nhận thanh toán tại quầy
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.23-ThanhToanTaiQuay
+title Biểu đồ tuần tự: Tiếp nhận thanh toán tại quầy
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+actor "Khách hàng" as KH
+boundary "Giao diện\nthanh toán tại quầy" as GD
+control "Điều khiển\nthanh toán" as DK
+entity "Lịch hẹn" as LH
+entity "Giao dịch\nthanh toán" as GTT
+participant "Cổng thanh toán" as CTT
+participant "Hệ thống\nthông báo" as TB
+
+YT -> GD : Mở tab Thanh toán, tìm lịch hẹn chưa thanh toán
+GD -> DK : Lấy lịch hẹn chưa thanh toán
+activate DK
+DK -> LH : Tìm lịch hẹn chưa thanh toán
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+GD --> YT : Hiển thị danh sách (hoặc trạng thái rỗng)
+YT -> GD : Chọn lịch hẹn của khách
+GD --> YT : Hiển thị dịch vụ và tổng tiền
+
+alt Khách chuyển khoản
+  YT -> GD : Nhấn Tạo mã QR chuyển khoản
+  GD -> DK : Tạo mã QR tại quầy (lịch hẹn)
+  activate DK
+  DK -> LH : Kiểm tra lịch hẹn chưa thanh toán, chưa hủy
+  LH --> DK : Lịch hẹn, tổng tiền
+  DK -> CTT : Tạo yêu cầu thanh toán (mã đơn, số tiền,\nnội dung chứa mã lịch hẹn)
+  CTT --> DK : Mã QR
+  DK -> GTT : Lưu giao dịch (Tại quầy, Chờ thanh toán)
+  DK --> GD : Mã QR, thông tin chuyển khoản
+  deactivate DK
+  GD --> YT : Hiển thị mã QR cho khách quét
+  KH -> CTT : Quét mã QR và chuyển khoản
+  CTT -> DK : Báo kết quả giao dịch
+  activate DK
+  DK -> DK : Đối chiếu mã lịch hẹn và số tiền
+  DK -> GTT : Cập nhật giao dịch Đã thanh toán
+  DK -> LH : Cập nhật lịch hẹn Đã thanh toán
+  DK -> TB : Gửi email thanh toán thành công cho khách
+  deactivate DK
+  GD -> DK : Lấy lại chi tiết lịch hẹn
+  DK --> GD : Trạng thái Đã thanh toán
+  GD --> YT : Hiển thị đã thanh toán
+else Khách trả tiền mặt, hoặc chuyển khoản sai nội dung / số tiền
+  YT -> GD : Nhấn Xác nhận đã nhận tiền
+  GD --> YT : Hộp thoại xác nhận
+  YT -> GD : Xác nhận
+  GD -> DK : Xác nhận thanh toán (lịch hẹn, y tá)
+  activate DK
+  DK -> LH : Lấy lịch hẹn
+  LH --> DK : Lịch hẹn
+  alt Lịch hẹn đã thanh toán
+    DK --> GD : Lỗi đã thanh toán
+    GD --> YT : Thông báo lỗi
+  else Chưa thanh toán
+    DK -> GTT : Tìm giao dịch đang chờ
+    GTT --> DK : Giao dịch (hoặc không có)
+    alt Có giao dịch đang chờ
+      DK -> GTT : Cập nhật Đã thanh toán, ghi người xác nhận
+    else Không có
+      DK -> GTT : Tạo giao dịch Đã thanh toán, ghi người xác nhận
+    end
+    DK -> LH : Cập nhật lịch hẹn Đã thanh toán
+    DK -> TB : Gửi email thanh toán thành công cho khách
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD --> YT : Thông báo đã xác nhận thanh toán
+  end
+  deactivate DK
+end
+@enduml

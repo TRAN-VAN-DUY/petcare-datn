@@ -1,0 +1,109 @@
+' 2.28 Quản lý lịch làm việc của nhân viên
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.28a-CapNhatGioLam
+title Biểu đồ tuần tự: Xem và cập nhật giờ làm việc của bác sĩ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch làm việc" as GD
+control "Điều khiển\nlịch làm việc" as DK
+entity "Tài khoản\n(bác sĩ)" as BS
+entity "Lịch làm việc" as LLV
+entity "Lịch nghỉ" as LN
+entity "Lịch hẹn" as LH
+
+QTV -> GD : Chọn tuần, chọn bác sĩ
+GD -> DK : Lấy lịch tuần (tuần, bác sĩ)
+activate DK
+DK -> BS : Lấy danh sách bác sĩ đang hoạt động
+BS --> DK : Danh sách bác sĩ
+DK -> LLV : Lấy giờ làm theo thứ trong tuần
+LLV --> DK : Giờ làm
+DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
+LN --> DK : Buổi nghỉ
+DK --> GD : Lịch tuần của từng bác sĩ
+deactivate DK
+GD --> QTV : Hiển thị thời khóa biểu tuần
+
+QTV -> GD : Nhấn Sửa giờ làm, chọn các thứ làm việc,\ngiờ bắt đầu, giờ kết thúc và nhấn Lưu
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Cập nhật giờ làm (bác sĩ, danh sách ngày)
+activate DK
+DK -> BS : Kiểm tra là bác sĩ
+BS --> DK : Kết quả
+DK -> DK : Kiểm tra thứ hợp lệ, giờ bắt đầu < giờ kết thúc
+DK -> LH : Lấy lịch hẹn sắp tới của bác sĩ
+LH --> DK : Danh sách lịch hẹn
+DK -> DK : Tìm lịch hẹn nằm ngoài giờ làm mới
+alt Dữ liệu không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi
+else Có lịch hẹn nằm ngoài giờ làm mới
+  DK --> GD : Lỗi kèm danh sách lịch hẹn bị ảnh hưởng
+  GD --> QTV : Thông báo hủy hoặc chuyển các lịch hẹn đó trước
+else Hợp lệ
+  DK -> LLV : Thay toàn bộ giờ làm theo thứ của bác sĩ
+  LLV --> DK : Giờ làm mới
+  DK --> GD : Cập nhật thành công
+  GD --> QTV : Thông báo thành công, vẽ lại thời khóa biểu
+end
+deactivate DK
+@enduml
+
+
+
+@startuml SD-2.28b-DuyetNghi
+title Biểu đồ tuần tự: Duyệt / từ chối yêu cầu nghỉ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện\nduyệt lịch nghỉ" as GD
+control "Điều khiển\nlịch nghỉ" as DK
+entity "Lịch nghỉ" as LN
+entity "Lịch hẹn" as LH
+
+QTV -> GD : Mở danh sách yêu cầu nghỉ, lọc theo trạng thái
+GD -> DK : Lấy yêu cầu nghỉ kèm cảnh báo
+activate DK
+DK -> LN : Lấy danh sách yêu cầu nghỉ
+LN --> DK : Danh sách yêu cầu
+loop Mỗi yêu cầu chưa bị từ chối
+  DK -> LH : Kiểm tra có lịch hẹn trong buổi nghỉ
+  LH --> DK : Kết quả
+  DK -> DK : Kiểm tra vượt 1 buổi nghỉ / tuần
+end
+DK --> GD : Danh sách kèm cảnh báo
+deactivate DK
+GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng)
+
+QTV -> GD : Chọn yêu cầu, chọn Duyệt hoặc Từ chối,\nnhập lý do từ chối / ghi chú
+GD -> DK : Xử lý yêu cầu nghỉ (mã, quyết định, lý do, ghi chú)
+activate DK
+DK -> LN : Lấy yêu cầu nghỉ
+LN --> DK : Yêu cầu nghỉ
+alt Từ chối mà không có lý do
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo nhập lý do từ chối
+else Yêu cầu đã được xử lý trước đó
+  DK --> GD : Lỗi đã xử lý
+  GD --> QTV : Thông báo lỗi
+else Hợp lệ
+  DK -> LN : Cập nhật trạng thái, người duyệt, thời điểm duyệt
+  note right of LN
+    Buổi nghỉ đã duyệt được loại khỏi
+    các khung giờ khách có thể đặt.
+  end note
+  DK --> GD : Cập nhật thành công
+  GD --> QTV : Thông báo thành công, làm mới danh sách
+end
+deactivate DK
+@enduml

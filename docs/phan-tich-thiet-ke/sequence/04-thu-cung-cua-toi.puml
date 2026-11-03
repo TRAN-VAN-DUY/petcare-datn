@@ -1,0 +1,124 @@
+' 2.10 Trang thú cưng của tôi + 2.11 Xem chi tiết thú cưng
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.10a-XemThuCungCuaToi
+title Biểu đồ tuần tự: Xem danh sách thú cưng của tôi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthú cưng của tôi" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "Thú cưng" as TC
+
+KH -> GD : Mở trang Thú cưng của tôi
+GD -> DK : Lấy thú cưng của khách
+activate DK
+DK -> TC : Lấy thú cưng theo chủ
+TC --> DK : Danh sách thú cưng
+DK --> GD : Danh sách thú cưng
+deactivate DK
+alt Chưa có thú cưng
+  GD --> KH : Hiển thị trạng thái rỗng, gợi ý thêm bé cưng đầu tiên
+else Có thú cưng
+  GD --> KH : Hiển thị danh sách kèm số bé theo từng loài
+  opt Tìm theo tên hoặc lọc theo loài
+    KH -> GD : Nhập tên, chọn loài
+    GD -> GD : Lọc danh sách đang hiển thị
+    GD --> KH : Hiển thị kết quả (hoặc trạng thái rỗng)
+  end
+end
+@enduml
+
+
+@startuml SD-2.10b-ThemSuaThuCung
+title Biểu đồ tuần tự: Thêm / sửa thú cưng của tôi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthú cưng của tôi" as GD
+control "Điều khiển\ntải ảnh" as DKA
+participant "Kho lưu trữ ảnh" as KLA
+control "Điều khiển\nthú cưng" as DK
+entity "Thú cưng" as TC
+
+KH -> GD : Nhấn Thêm thú cưng (hoặc Sửa trên một bé)
+GD --> KH : Hiển thị form (trống hoặc thông tin hiện tại)
+opt Chọn ảnh
+  KH -> GD : Chọn ảnh của bé
+  GD -> DKA : Tải ảnh lên
+  activate DKA
+  DKA -> KLA : Lưu ảnh
+  KLA --> DKA : Đường dẫn ảnh
+  DKA --> GD : Đường dẫn ảnh
+  deactivate DKA
+end
+KH -> GD : Nhập tên, loài, giới tính, giống, ngày sinh, cân nặng,\nđặc điểm nhận dạng, triệt sản, ghi chú và nhấn Lưu
+GD -> GD : Kiểm tra dữ liệu nhập
+GD -> DK : Lưu thú cưng (mã nếu sửa, thông tin)
+activate DK
+DK -> DK : Kiểm tra tên, loài, giới tính,\ncân nặng 0-200 kg, ngày sinh không ở tương lai
+opt Sửa thú cưng
+  DK -> TC : Tìm thú cưng, kiểm tra thuộc khách hàng
+  TC --> DK : Thú cưng
+end
+alt Dữ liệu không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> KH : Thông báo lỗi tại trường tương ứng
+else Thú cưng không thuộc khách hàng
+  DK --> GD : Lỗi không có quyền
+  GD --> KH : Thông báo lỗi
+else Thêm mới
+  DK -> TC : Tạo thú cưng, chủ là khách hàng
+  DK --> GD : Thú cưng mới
+  GD --> KH : Thông báo thành công, thêm bé vào danh sách
+else Sửa
+  DK -> TC : Lưu thông tin mới
+  DK --> GD : Thú cưng đã cập nhật
+  GD --> KH : Thông báo thành công
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.11-XemChiTietThuCung
+title Biểu đồ tuần tự: Xem chi tiết thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nchi tiết thú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "Thú cưng" as TC
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+
+KH -> GD : Chọn một bé trong danh sách
+GD -> DK : Lấy chi tiết thú cưng (mã)
+activate DK
+DK -> TC : Lấy thông tin thú cưng
+TC --> DK : Thú cưng
+alt Không tìm thấy hoặc không thuộc khách hàng
+  DK --> GD : Lỗi
+  GD --> KH : Thông báo không tìm thấy bé cưng
+else Hợp lệ
+  DK -> LH : Lấy lịch hẹn và dịch vụ của thú cưng
+  LH --> DK : Danh sách lịch hẹn
+  DK -> HS : Lấy hồ sơ khám của thú cưng
+  HS --> DK : Danh sách hồ sơ khám
+  DK -> DK : Ghép mỗi lịch hẹn với ghi chú khám của bác sĩ
+  DK --> GD : Thông tin bé và lịch sử khám
+  GD --> KH : Hiển thị hồ sơ: tuổi, cân nặng, đặc điểm,\nlịch sử khám (hoặc trạng thái chưa có lần khám nào)
+end
+deactivate DK
+@enduml

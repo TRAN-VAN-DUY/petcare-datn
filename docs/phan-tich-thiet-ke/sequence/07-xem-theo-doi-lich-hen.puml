@@ -1,0 +1,170 @@
+' 2.16 Xem và theo dõi lịch hẹn của người dùng
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.16a-XemLichHenCuaToi
+title Biểu đồ tuần tự: Xem danh sách và chi tiết lịch hẹn của tôi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nlịch hẹn của tôi" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+entity "Hồ sơ khám" as HS
+entity "Đánh giá" as DG
+
+KH -> GD : Mở trang Lịch hẹn của tôi
+GD -> DK : Lấy lịch hẹn của khách
+activate DK
+DK -> LH : Tìm lịch hẹn của khách
+LH --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+GD -> GD : Chia lịch hẹn theo tab Sắp tới, Đã xong, Đã hủy
+KH -> GD : Chọn tab
+alt Tab không có lịch hẹn
+  GD --> KH : Hiển thị trạng thái rỗng, gợi ý đặt lịch
+else Có lịch hẹn
+  GD --> KH : Hiển thị danh sách: ngày giờ, bé, bác sĩ,\ntrạng thái, thanh toán
+  KH -> GD : Chọn một lịch hẹn
+  GD -> DK : Lấy chi tiết lịch hẹn (mã)
+  activate DK
+  DK -> LH : Lấy lịch hẹn và dịch vụ
+  LH --> DK : Lịch hẹn, dịch vụ (đã xong / chưa xong)
+  alt Lịch hẹn không thuộc khách
+    DK --> GD : Lỗi không có quyền
+    GD --> KH : Thông báo không tìm thấy
+  else Hợp lệ
+    DK -> HS : Lấy hồ sơ khám
+    HS --> DK : Ghi chú của bác sĩ (nếu đã khám)
+    DK -> DG : Lấy đánh giá đã gửi
+    DG --> DK : Đánh giá
+    DK --> GD : Chi tiết lịch hẹn
+    GD --> KH : Hiển thị tiến độ dịch vụ, ghi chú khám,\ntrạng thái thanh toán, nút Thanh toán / Hủy / Đánh giá
+  end
+  deactivate DK
+end
+@enduml
+
+
+@startuml SD-2.16b-HuyLichHen
+title Biểu đồ tuần tự: Khách hàng hủy lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nlịch hẹn của tôi" as GD
+control "Điều khiển\nlịch hẹn" as DK
+entity "Lịch hẹn" as LH
+
+KH -> GD : Chọn lịch hẹn, nhấn Hủy lịch
+GD --> KH : Hộp thoại nhập lý do hủy
+KH -> GD : Nhập lý do và xác nhận
+GD -> DK : Hủy lịch hẹn (mã, lý do)
+activate DK
+DK -> LH : Lấy lịch hẹn
+LH --> DK : Lịch hẹn
+alt Không thuộc khách
+  DK --> GD : Lỗi không có quyền
+  GD --> KH : Thông báo lỗi
+else Đã bắt đầu khám, đã thanh toán hoặc đã tới giờ hẹn
+  DK --> GD : Lỗi không hủy được
+  GD --> KH : Thông báo liên hệ phòng khám để hủy
+else Hợp lệ
+  DK -> LH : Cập nhật trạng thái Đã hủy kèm lý do
+  DK --> GD : Đã hủy
+  GD --> KH : Thông báo hủy thành công, cập nhật danh sách
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.16c-DanhGiaDichVu
+title Biểu đồ tuần tự: Đánh giá dịch vụ sau khi khám
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nlịch hẹn của tôi" as GD
+control "Điều khiển\nđánh giá" as DK
+entity "Lịch hẹn" as LH
+entity "Đánh giá" as DG
+entity "Thông báo" as TB
+
+KH -> GD : Mở lịch hẹn đã hoàn thành (từ danh sách\nhoặc từ thông báo mời đánh giá)
+GD --> KH : Hiển thị form đánh giá cho từng dịch vụ
+KH -> GD : Chọn số sao, nhập nhận xét và nhấn Gửi
+GD -> DK : Lưu đánh giá (lịch hẹn, danh sách đánh giá)
+activate DK
+DK -> LH : Lấy lịch hẹn và dịch vụ
+LH --> DK : Lịch hẹn
+alt Lịch hẹn không thuộc khách hoặc chưa hoàn thành
+  DK --> GD : Lỗi
+  GD --> KH : Thông báo chỉ đánh giá được lịch đã khám xong
+else Chưa chọn sao, sao ngoài 1-5, dịch vụ không thuộc lịch hẹn\nhoặc nhận xét quá 1.000 ký tự
+  DK --> GD : Lỗi dữ liệu
+  GD --> KH : Thông báo lỗi
+else Hợp lệ
+  loop Mỗi dịch vụ được đánh giá
+    DK -> DG : Lưu đánh giá (gửi lại thì sửa đánh giá cũ)
+  end
+  DK -> TB : Đánh dấu đã đọc thông báo mời đánh giá
+  DK --> GD : Danh sách đánh giá đã lưu
+  GD --> KH : Cảm ơn bạn đã đánh giá
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.16d-TheoDoiThongBao
+title Biểu đồ tuần tự: Theo dõi thông báo về lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nchuông thông báo" as GD
+control "Điều khiển\nthông báo" as DK
+entity "Thông báo" as TB
+boundary "Giao diện\nchi tiết lịch hẹn" as GDL
+
+note over GD, TB
+  Thông báo được tạo khi lịch hẹn đặt thành công,
+  thanh toán xong, bị đổi lịch, bị hủy, hoặc khám xong (mời đánh giá).
+end note
+
+KH -> GD : Nhấn chuông thông báo
+GD -> DK : Lấy thông báo của khách
+activate DK
+DK -> TB : Lấy thông báo mới nhất và số chưa đọc
+TB --> DK : Danh sách thông báo
+DK --> GD : Danh sách thông báo
+deactivate DK
+alt Chưa có thông báo
+  GD --> KH : Hiển thị trạng thái rỗng
+else Có thông báo
+  GD --> KH : Hiển thị danh sách, đánh dấu thông báo chưa đọc
+  alt Chọn một thông báo
+    KH -> GD : Chọn thông báo
+    GD -> DK : Đánh dấu đã đọc (mã)
+    DK -> TB : Cập nhật đã đọc
+    GD -> GDL : Mở lịch hẹn liên quan
+  else Đánh dấu tất cả đã đọc
+    KH -> GD : Nhấn Đánh dấu tất cả đã đọc
+    GD -> DK : Đánh dấu tất cả đã đọc
+    DK -> TB : Cập nhật mọi thông báo của khách
+    GD --> KH : Xóa số đếm chưa đọc
+  end
+end
+@enduml
