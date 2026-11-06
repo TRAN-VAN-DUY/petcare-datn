@@ -2,22 +2,7 @@
 // Ảnh lấy từ Unsplash (đã kiểm tra mở được và đúng nội dung). Email dùng tên miền example.com nên không gửi tới người thật.
 
 export const IMG = (id, w = 800) => `https://images.unsplash.com/${id}?w=${w}&q=70`;
-export const AVATAR = (n) => {
-  if (typeof n === 'number' && Number.isInteger(n)) return doctorPortrait(n);
-  return `https://i.pravatar.cc/200?img=${n}`;
-};
-export const DOCTOR_AVATARS = [
-  'https://images.unsplash.com/photo-1538108149393-fbbd81895977?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80',
-];
-
-export const doctorPortrait = (index) => DOCTOR_AVATARS[index % DOCTOR_AVATARS.length];
+export const AVATAR = (n) => `https://i.pravatar.cc/200?img=${n}`;
 
 // Ảnh theo nội dung
 export const P = {
@@ -260,26 +245,123 @@ export const SERVICES = [
     200000, 45, P.aussie, 0, 'ALL'],
 ];
 
-// Ca khám thường làm theo bác sĩ
-// [họ tên, email, sđt, năm KN, thành tựu, ảnh, các dịch vụ thường làm]
+// Ảnh bác sĩ, y tá: ảnh chân dung áo blouse hoặc đồng phục y tế (cắt theo khuôn mặt).
+export const PORTRAIT = (id) => `https://images.unsplash.com/${id}?w=400&h=400&fit=crop&crop=faces&q=75`;
+
+// Lịch làm việc: [thứ, giờ bắt đầu, giờ kết thúc] (phút trong ngày). Phòng khám mở 08:00–16:00.
+const FULL = (days) => days.map((w) => [w, 480, 960]);
+const MORNING = (days) => days.map((w) => [w, 480, 720]);
+const AFTERNOON = (days) => days.map((w) => [w, 720, 960]);
+
+// [họ tên, email, sđt, năm KN, thành tựu, ảnh, các dịch vụ thường làm, lịch làm việc, chất lượng (0–1, ảnh hưởng điểm đánh giá)]
 export const DOCTORS = [
-  ['Nguyễn Minh Khoa', 'khoa.nguyen@example.com', '0903112233', 12, 'Thạc sĩ Thú y – chuyên bệnh tiêu hóa, hô hấp, tim mạch cho chó mèo. Từng điều trị hàng nghìn ca bệnh nội khoa cấp tính và mạn tính.', 12, [1, 2, 6, 8, 9, 17, 18, 31, 38]],
-  ['Trần Thu Hà', 'ha.tran@example.com', '0912445566', 8, 'Chuyên da liễu thú y: viêm da, nấm, dị ứng, rụng lông cho mèo và chó. Có kinh nghiệm xử lý các trường hợp da liễu phức tạp.', 47, [3, 5, 22, 37, 34, 35, 36, 1, 4]],
-  ['Lê Hoàng Phúc', 'phuc.le@example.com', '0988776655', 10, 'Bác sĩ thú y ngoại khoa: triệt sản, phẫu thuật mô mềm, nha khoa và xử lý chấn thương cho thú cưng. Đã thực hiện hơn 1.500 ca phẫu thuật.', 33, [26, 27, 28, 29, 30, 32, 33, 7, 9]],
-  ['Phạm Ngọc Ánh', 'anh.pham@example.com', '0936221144', 5, 'Phụ trách tiêm phòng, dinh dưỡng và hành vi thú cưng. Tư vấn chế độ ăn, tiêm chủng và huấn luyện thói quen cho chó mèo.', 45, [10, 11, 12, 13, 14, 15, 16, 38, 39, 36]],
-  ['Đỗ Quang Huy', 'huy.do@example.com', '0977889900', 6, 'Chuyên chẩn đoán hình ảnh thú y: siêu âm, X-quang, xét nghiệm cho chó mèo. Từng công tác tại bệnh viện thú y lớn với nhiều ca bệnh khó.', 59, [23, 24, 25, 17, 18, 19, 20, 21, 4]],
-  ['Võ Thị Tuyết', 'tuyet.vo@example.com', '0908789011', 9, 'Bác sĩ thú y tổng quát, chuyên khám sức khỏe định kỳ, kiểm tra hô hấp và theo dõi bệnh mãn tính ở chó mèo lớn tuổi.', 18, [1, 2, 4, 8, 9, 17, 18, 38]],
-  ['Nguyễn Đức Hưng', 'hung.nguyen@example.com', '0912554433', 11, 'Khoa ngoại thú y: phẫu thuật xương khớp, nội soi, xử lý chấn thương do tai nạn cho chó mèo. Có kinh nghiệm với bệnh nhân thú cưng nặng.', 24, [30, 31, 7, 24, 29, 32, 33, 9]],
-  ['Phan Mai Linh', 'mai.linh@example.com', '0965427788', 7, 'Bác sĩ sát hạch thú y chuyên chăm sóc mèo: bệnh da, mắt, cấp cứu và xử trí sát hạch cho mèo. Theo dõi sát tình trạng bệnh khi thú cưng có dấu hiệu nguy hiểm.', 41, [3, 4, 5, 13, 20, 22, 37, 39]],
+  ['Nguyễn Minh Khoa', 'khoa.nguyen@example.com', '0903112233', 12, 'Thạc sĩ Thú y – ĐH Nông nghiệp Hà Nội. Trưởng khoa Nội, chuyên bệnh tiêu hóa, hô hấp, tim mạch.',
+    'photo-1622902046580-2b47f47f5471', [1, 2, 6, 8, 9, 17, 18, 31, 38], FULL([1, 2, 3, 4, 5, 6]), 0.9],
+  ['Trần Thu Hà', 'ha.tran@example.com', '0912445566', 8, 'Chứng chỉ Da liễu thú nhỏ (Thái Lan, 2021). Điều trị hơn 2.000 ca viêm da, nấm, dị ứng.',
+    'photo-1614608682850-e0d6ed316d47', [3, 5, 22, 37, 34, 35, 36, 1, 4], FULL([1, 2, 3, 4, 5, 6]), 0.85],
+  ['Lê Hoàng Phúc', 'phuc.le@example.com', '0988776655', 10, 'Bác sĩ ngoại khoa, thực hiện hơn 1.500 ca triệt sản, phẫu thuật mô mềm và nha khoa.',
+    'photo-1612349317150-e413f6a5b16d', [26, 27, 28, 29, 30, 32, 33, 7, 9], [...FULL([1, 2, 3, 4, 5]), ...MORNING([6])], 0.8],
+  ['Phạm Ngọc Ánh', 'anh.pham@example.com', '0936221144', 5, 'Phụ trách tiêm phòng, dinh dưỡng và hành vi. Thành viên Hội Thú y Hà Nội.',
+    'photo-1659353888906-adb3e0041693', [10, 11, 12, 13, 14, 15, 16, 38, 39, 36], [...FULL([1, 2, 3, 4, 5]), ...MORNING([6])], 0.75],
+  ['Đỗ Quang Huy', 'huy.do@example.com', '0977889900', 6, 'Chẩn đoán hình ảnh và xét nghiệm: siêu âm, X-quang. Từng công tác tại Bệnh viện Thú y Hà Nội.',
+    'photo-1612531386530-97286d97c2d2', [23, 24, 25, 17, 18, 19, 20, 21, 4], FULL([1, 2, 3, 4, 5]), 0.7],
+  ['Vũ Đức Long', 'long.vu@example.com', '0904556677', 15, 'Tiến sĩ Thú y, nguyên giảng viên Khoa Thú y. Chuyên phẫu thuật chỉnh hình và xương khớp.',
+    'photo-1645066928295-2506defde470', [7, 24, 28, 29, 30, 31, 9], FULL([2, 3, 4, 5, 6]), 0.95],
+  ['Trịnh Văn Nam', 'nam.trinh@example.com', '0915667788', 4, 'Bác sĩ thú y tổng quát, chứng chỉ chăm sóc thú cưng lớn tuổi. Trực ca cuối tuần.',
+    'photo-1622253692010-333f2da6031d', [1, 8, 9, 14, 10, 34, 36], FULL([1, 3, 5, 6]), 0.65],
+  ['Hoàng Mai Lan', 'lan.hoang@example.com', '0926778899', 9, 'Chuyên khoa tim mạch và nội tiết thú nhỏ (chứng chỉ ESAVS 2022). Theo dõi bệnh mạn tính.',
+    'photo-1559839734-2b71ea197ec2', [6, 2, 8, 18, 17, 21, 1], [...AFTERNOON([1, 2, 3, 4, 5]), ...FULL([6])], 0.9],
+  ['Đặng Thu Trang', 'trang.dang@example.com', '0937889900', 3, 'Phụ trách tiêm phòng chó mèo con, tư vấn dinh dưỡng và tẩy giun định kỳ.',
+    'photo-1666214280557-f1b5022eb634', [10, 11, 12, 13, 14, 15, 16, 38], MORNING([1, 2, 3, 4, 5, 6]), 0.7],
+  ['Bùi Minh Thư', 'thu.bui@example.com', '0948990011', 7, 'Chuyên khoa mắt, tai mũi họng và chẩn đoán hình ảnh. Từng làm việc tại phòng khám thú y Singapore.',
+    'photo-1643297654416-05795d62e39c', [4, 5, 23, 24, 17, 20, 22, 3], FULL([1, 2, 3, 4, 5, 6]), 0.85],
 ];
+// [họ tên, email, sđt, ảnh]
 export const NURSES = [
-  ['Vũ Thị Mai', 'mai.vu@example.com', '0965334455', 26],
-  ['Hoàng Thanh Tâm', 'tam.hoang@example.com', '0945667788', 5],
-  ['Bùi Phương Linh', 'linh.bui@example.com', '0917998877', 20],
-  ['Đặng Hồng Nhung', 'nhung.dang@example.com', '0988123456', 28],
-  ['Nguyễn Thảo Vy', 'thao.vy@example.com', '0977665544', 42],
-  ['Lý Minh Anh', 'minh.anh@example.com', '0909123456', 39],
+  ['Vũ Thị Mai', 'mai.vu@example.com', '0965334455', 'photo-1594824476967-48c8b964273f'],
+  ['Hoàng Thanh Tâm', 'tam.hoang@example.com', '0945667788', 'photo-1591604021695-0c69b7c05981'],
+  ['Bùi Phương Linh', 'linh.bui@example.com', '0917998877', 'photo-1584432810601-6c7f27d2362b'],
+  ['Lý Thu Hiền', 'hien.ly@example.com', '0989112244', 'photo-1673865641073-4479f93a7776'],
+  ['Nguyễn Văn Đạt', 'dat.nguyen@example.com', '0978223355', 'photo-1642975967602-653d378f3b5b'],
 ];
+
+// ---------- Sinh thêm khách hàng, thú cưng ----------
+export const HO = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý', 'Đinh', 'Trịnh', 'Mai', 'Cao', 'Tạ', 'Lương', 'Chu', 'Kiều'];
+export const DEM_NAM = ['Văn', 'Minh', 'Đức', 'Quốc', 'Hoàng', 'Thanh', 'Gia', 'Anh', 'Tuấn', 'Hữu', 'Xuân', 'Công', 'Trọng', 'Ngọc', 'Bảo'];
+export const DEM_NU = ['Thị', 'Thu', 'Ngọc', 'Thanh', 'Minh', 'Phương', 'Hồng', 'Mai', 'Khánh', 'Thùy', 'Bích', 'Hải', 'Quỳnh', 'Diệu', 'Kim'];
+export const TEN_NAM = ['An', 'Bình', 'Cường', 'Dũng', 'Duy', 'Đạt', 'Hải', 'Hiếu', 'Hùng', 'Huy', 'Khang', 'Khôi', 'Kiên', 'Lâm', 'Long', 'Minh', 'Nam', 'Nghĩa',
+  'Phong', 'Phúc', 'Quân', 'Quang', 'Sơn', 'Tài', 'Thắng', 'Thành', 'Tiến', 'Toàn', 'Trung', 'Tú', 'Tùng', 'Việt', 'Vinh'];
+export const TEN_NU = ['Anh', 'Châu', 'Chi', 'Diệp', 'Dung', 'Giang', 'Hà', 'Hạnh', 'Hiền', 'Hoa', 'Hương', 'Huyền', 'Lan', 'Linh', 'Loan', 'Ly', 'Mai', 'My',
+  'Nga', 'Ngân', 'Nhung', 'Oanh', 'Phương', 'Quyên', 'Tâm', 'Thảo', 'Trang', 'Trâm', 'Uyên', 'Vân', 'Vy', 'Yến'];
+export const STREETS = ['Nguyễn Trãi', 'Láng Hạ', 'Kim Mã', 'Đội Cấn', 'Hoàng Quốc Việt', 'Trần Duy Hưng', 'Lê Văn Lương', 'Nguyễn Chí Thanh', 'Xuân Thủy', 'Cầu Giấy',
+  'Tây Sơn', 'Thái Hà', 'Chùa Bộc', 'Giải Phóng', 'Minh Khai', 'Bạch Mai', 'Lạc Long Quân', 'Âu Cơ', 'Thụy Khuê', 'Nguyễn Văn Cừ', 'Ngọc Lâm', 'Phạm Văn Đồng',
+  'Hồ Tùng Mậu', 'Trường Chinh', 'Lĩnh Nam', 'Tam Trinh', 'Kim Giang', 'Nguyễn Xiển', 'Tố Hữu', 'Quang Trung'];
+export const DISTRICTS = ['Đống Đa', 'Ba Đình', 'Hoàn Kiếm', 'Hai Bà Trưng', 'Cầu Giấy', 'Thanh Xuân', 'Tây Hồ', 'Hoàng Mai', 'Long Biên', 'Nam Từ Liêm', 'Bắc Từ Liêm', 'Hà Đông'];
+export const BUILDINGS = ['Chung cư Times City', 'Royal City', 'Vinhomes Ocean Park', 'KĐT Linh Đàm', 'Chung cư Mipec', 'Vinhomes Smart City', 'KĐT Ciputra', 'Chung cư Golden Palace'];
+
+export const PET_NAMES = ['Mochi', 'Bơ', 'Sữa', 'Bông', 'Mun', 'Mướp', 'Vàng', 'Đốm', 'Lucky', 'Milo', 'Na', 'Pi', 'Cốm', 'Xù', 'Mập', 'Tôm', 'Bim', 'Gấu',
+  'Kem', 'Su Su', 'Sushi', 'Mây', 'Bull', 'Ruby', 'Hổ', 'Cam', 'Tiêu', 'Lu', 'Kiki', 'Bánh Bao', 'Bắp', 'Đậu', 'Mít', 'Xoài', 'Bin', 'Bo', 'Coca', 'Pepsi',
+  'Lily', 'Max', 'Rocky', 'Luna', 'Nala', 'Simba', 'Oreo', 'Kitty', 'Mimi', 'Tom', 'Jerry', 'Cún', 'Mèo Ú', 'Ú', 'Chíp', 'Bé Bự', 'Nâu', 'Muối', 'Tiểu Hổ',
+  'Cà Phê', 'Kẹo', 'Sóc', 'Bánh Quy', 'Dưa Hấu', 'Gạo', 'Nếp', 'Bột', 'Khoai', 'Ngô', 'Hạt Dẻ', 'Sô-cô-la', 'Caramel', 'Zero', 'Đen', 'Trắng', 'Tuyết'];
+
+// Giống và ảnh tương ứng: [loài, giống, ảnh (nhiều ảnh cùng giống), cân nặng từ, đến, đặc điểm nhận dạng]
+export const BREEDS = [
+  ['Chó', 'Corgi', [P.corgi, P.corgiMix], 9, 14, ['Lông vàng trắng, chân ngắn', 'Tai dựng, đuôi cộc']],
+  ['Chó', 'Husky Siberia', [P.husky, P.husky2], 18, 28, ['Lông xám trắng, mắt xanh', 'Mắt hai màu']],
+  ['Chó', 'Jack Russell Terrier', [P.jackRussell, P.jackPuppy], 5, 8, ['Lông trắng, mảng nâu ở tai', 'Mặt ba màu']],
+  ['Chó', 'Pug', [P.pug, P.pugRaincoat], 7, 10, ['Mặt nhăn, lông đen', 'Mõm ngắn, đuôi xoắn']],
+  ['Chó', 'Chow Chow', [P.chow], 18, 27, ['Lông xù vàng kem, lưỡi tím']],
+  ['Chó', 'Golden Retriever', [P.goldenAdult, P.goldenYoung, P.goldenPuppy, P.goldenPuppyRun, P.goldenPuppyRed, P.labGolden], 25, 34, ['Lông vàng óng', 'Lông vàng nhạt, dày']],
+  ['Chó', 'Cavalier King Charles', [P.cavalier], 6, 8, ['Tai dài xoăn, lông trắng nâu']],
+  ['Chó', 'Chó ta lai', [P.mixBw, P.spaniel, P.tollerSea], 8, 18, ['Lông trắng đốm đen', 'Lông vàng, tai cụp']],
+  ['Chó', 'Samoyed', [P.samoyed], 20, 28, ['Lông trắng muốt']],
+  ['Chó', 'Yorkshire Terrier', [P.yorkie], 1.8, 3.2, ['Lông đen vàng, nhỏ xíu']],
+  ['Chó', 'Beagle', [P.beagle], 9, 13, ['Ba màu đen nâu trắng']],
+  ['Chó', 'Bulldog Pháp', [P.frenchieYellow, P.frenchieHood, P.frenchieGreen, P.frenchiePuppy], 8, 13, ['Tai dơi, lông nâu nhạt', 'Lông xám, ngực trắng']],
+  ['Chó', 'Chó Phú Quốc', [P.blackDog], 12, 18, ['Lông đen, xoáy lưng']],
+  ['Chó', 'Chăn cừu Úc (Aussie)', [P.aussie], 16, 25, ['Lông trắng nâu, mắt nâu']],
+  ['Chó', 'Schnauzer', [P.schnauzer], 6, 9, ['Lông muối tiêu, râu dài']],
+  ['Chó', 'Labrador Retriever', [P.labChoc], 26, 34, ['Lông nâu sô-cô-la']],
+  ['Chó', 'Nova Scotia Duck Tolling', [P.toller, P.tollerBed], 17, 22, ['Lông đỏ cam']],
+  ['Mèo', 'Mèo ta', [P.tuxedo, P.tabby, P.tabbyKitten, P.kittenYawn, P.orangeCat, P.orangeSleep, P.orangeWhite, P.calico], 3, 6, ['Mướp xám vằn', 'Lông vàng cam', 'Đen trắng', 'Tam thể']],
+  ['Mèo', 'Anh lông ngắn', [P.britishGrey, P.britishGold], 4, 7, ['Lông xám xanh, mắt vàng đồng', 'Lông vàng nhạt']],
+  ['Mèo', 'Anh lông dài', [P.whiteLonghair, P.whiteCat, P.longhair], 3.5, 6, ['Lông trắng dài', 'Lông dài nhiều màu']],
+  ['Mèo', 'Mèo Ba Tư', [P.persian], 3, 5.5, ['Mặt tịt, lông dài']],
+  ['Mèo', 'Mèo Xiêm', [P.siamese], 2.8, 4.5, ['Mắt xanh dương, mặt tai sẫm màu']],
+  ['Mèo', 'Scottish tai cụp', [P.scottish], 3, 5, ['Tai cụp, lông xám']],
+  ['Mèo', 'Mèo Bengal', [P.bengal, P.tabbyBengal], 4, 7, ['Lông vằn đốm như báo']],
+  ['Mèo', 'Maine Coon', [P.maineCoon], 6, 10, ['Lông dài, tai có chùm lông']],
+];
+export const PET_NOTES = [null, null, null, 'Nhát người lạ', 'Hay ăn vặt, dễ tăng cân', 'Dị ứng thịt gà', 'Sợ tiếng máy sấy', 'Rất hiếu động', 'Hay say xe',
+  'Đang ăn kiêng theo chỉ định', 'Không thích bị ôm', 'Từng bị viêm da', 'Dễ bị tiêu chảy khi đổi thức ăn'];
+
+// ---------- Nhận xét đánh giá: ghép từ nhiều phần để 10.000+ đánh giá không lặp lại ----------
+export const REVIEW_PARTS = {
+  open5: ['Rất hài lòng', 'Tuyệt vời', 'Dịch vụ rất tốt', 'Quá ổn', 'Cực kỳ hài lòng', 'Không có gì để chê', '10 điểm', 'Lần thứ mấy quay lại rồi, vẫn rất tốt'],
+  open4: ['Khá hài lòng', 'Dịch vụ tốt', 'Nhìn chung ổn', 'Hài lòng', 'Tốt'],
+  open3: ['Tạm ổn', 'Bình thường', 'Cũng được', 'Chưa thật sự hài lòng'],
+  detail: {
+    0: ['bác sĩ khám rất kỹ, giải thích dễ hiểu', 'chẩn đoán nhanh, bé đỡ hẳn sau 2 ngày uống thuốc', 'bác sĩ dặn dò chăm sóc tại nhà rất chi tiết',
+      'bác sĩ nhẹ nhàng nên bé không sợ', 'tư vấn tận tình, không chỉ định thừa xét nghiệm', 'được gọi điện hỏi thăm sau khi khám'],
+    1: ['tiêm nhẹ nhàng, bé không kêu tiếng nào', 'có nhắc lịch tiêm mũi tiếp theo qua email', 'được khám sàng lọc trước khi tiêm nên rất yên tâm',
+      'ghi sổ tiêm đầy đủ, rõ ràng', 'tiêm xong theo dõi 15 phút rất cẩn thận'],
+    2: ['có kết quả nhanh, bác sĩ giải thích từng chỉ số', 'siêu âm xem được hình ảnh luôn', 'lấy máu nhẹ tay, bé không bị bầm',
+      'máy móc hiện đại, kết quả rõ ràng'],
+    3: ['bé hồi phục nhanh, vết mổ đẹp', 'trước mổ được tư vấn kỹ, sau mổ được hướng dẫn chăm sóc chi tiết', 'gây mê an toàn, bé tỉnh nhanh',
+      'tái khám cắt chỉ đúng hẹn, vết mổ lành tốt'],
+    4: ['răng sạch bong, hết hôi miệng', 'cạo vôi xong bé ăn uống bình thường ngay', 'được chụp ảnh răng trước và sau, rất rõ'],
+    5: ['bé thơm tho, lông mượt', 'cắt đúng kiểu mình muốn', 'nhân viên spa kiên nhẫn với bé nhà mình dù bé hơi quậy', 'sấy khô kỹ, không bị ẩm lông',
+      'có gửi ảnh bé trong lúc làm, rất yên tâm'],
+    6: ['bé giảm cân đúng lộ trình', 'khẩu phần được tính rất cụ thể', 'tư vấn hành vi hiệu quả, bé bớt cắn phá hẳn'],
+  },
+  extra: ['nhân viên thân thiện', 'đặt lịch online tiện lợi', 'đúng giờ hẹn, không phải chờ', 'phòng khám sạch sẽ, không có mùi', 'giá hợp lý, rõ ràng như trên web',
+    'thanh toán QR nhanh', 'có chỗ chờ riêng cho mèo', 'y tá hỗ trợ nhiệt tình'],
+  close: ['Sẽ quay lại!', 'Cảm ơn phòng khám.', 'Recommend cho mọi người.', 'Cảm ơn bác sĩ nhiều.', 'Bé nhà mình khỏe re rồi.', ''],
+  minus: ['chỉ là phải chờ thêm khoảng 10 phút', 'giá hơi cao một chút', 'chỗ để xe hơi chật', 'khu chờ đông vào cuối tuần', 'mong có thêm khung giờ buổi tối',
+    'hóa đơn chưa ghi rõ từng loại thuốc'],
+  low: ['Phải chờ khá lâu dù đã đặt lịch trước.', 'Nhân viên hướng dẫn chưa rõ ràng.', 'Giá cao so với mặt bằng chung.', 'Bé về vẫn chưa đỡ, phải quay lại khám tiếp.',
+    'Kết quả xét nghiệm trả chậm hơn hẹn.', 'Thái độ lễ tân chưa thân thiện lắm.'],
+};
 
 // [họ tên, email, sđt, địa chỉ, ảnh]
 export const CUSTOMERS = [
@@ -303,12 +385,6 @@ export const CUSTOMERS = [
   ['Lê Đức Anh', 'ducanh.le@example.com', '0945890345', '9 Tô Hiến Thành, Hai Bà Trưng, Hà Nội', 18],
   ['Phạm Thanh Trúc', 'truc.pham@example.com', '0978901456', 'Chung cư The Manor, Mễ Trì, Nam Từ Liêm, Hà Nội', 29],
   ['Vũ Minh Quân', 'quan.vu@example.com', '0962012567', '140 Lạc Long Quân, Tây Hồ, Hà Nội', 49],
-  ['Nguyễn Thị Hòa', 'hoa.nguyen@example.com', '0907112233', '12 Đường Láng, Đống Đa, Hà Nội', 4],
-  ['Hoàng Văn Nam', 'nam.hoang@example.com', '0988774422', 'Số 8 Kim Mã, Ba Đình, Hà Nội', 27],
-  ['Trương Thị Hạnh', 'hanh.truong@example.com', '0915045666', '38 Trung Kính, Cầu Giấy, Hà Nội', 31],
-  ['Lâm Kiều Anh', 'kieuanh.lam@example.com', '0956337788', 'Bắc Linh Đàm, Hoàng Mai, Hà Nội', 35],
-  ['Đinh Văn Khang', 'khang.dinh@example.com', '0976234567', 'KĐT Văn Quán, Hà Đông, Hà Nội', 43],
-  ['Nguyễn Viết Thu', 'thu.nguyen@example.com', '0935118899', 'Tân Mai, Hoàng Mai, Hà Nội', 55],
 ];
 
 // [chủ (index), tên, loài, giới tính, giống, ngày sinh, cân nặng, đặc điểm nhận dạng, triệt sản, ảnh, ghi chú]
@@ -348,16 +424,6 @@ export const PETS = [
   [19, 'Tiêu', 'Chó', 'FEMALE', 'Pug', '2023-02-14', 8.2, 'Lông đen, mặt nhăn', 1, P.pugRaincoat, null],
   [19, 'Lu', 'Mèo', 'MALE', 'Mèo ta (mướp)', '2025-06-20', 1.8, 'Mèo con mướp nâu', 0, P.tabbyKitten, 'Vừa nhận nuôi'],
   [19, 'Kiki', 'Chó', 'FEMALE', 'Jack Russell Terrier', '2025-04-10', 4.5, 'Chó con trắng, tai nâu', 0, P.jackPuppy, null],
-  [20, 'Dưa', 'Chó', 'FEMALE', 'Corgi', '2024-01-04', 9.1, 'Màu nâu và trắng, chân ngắn, lưng cong', 1, P.corgi, 'Hay không chịu ở yên'],
-  [20, 'An', 'Mèo', 'FEMALE', 'Mèo Anh lông ngắn', '2022-08-18', 4.4, 'Lông xám xanh mềm, mắt nâu', 1, P.britishGrey, 'Thích nằm trên ghế cao'],
-  [21, 'Cà Chua', 'Chó', 'MALE', 'Golden Retriever', '2020-06-09', 29.8, 'Lông ngắn màu vàng, đầu rộng', 1, P.goldenAdult, 'Dễ đau khớp khi trời lạnh'],
-  [21, 'Nấm', 'Mèo', 'FEMALE', 'Mèo tai cụp', '2023-12-21', 2.6, 'Tai cụp, mắt to, lông xám nâu', 1, P.scottish, 'Mèo dễ bị stress khi ra ngoài'],
-  [22, 'Bé Nâu', 'Chó', 'MALE', 'Labrador Retriever', '2021-02-02', 27.5, 'Màu nâu bóng, đầu to, chân chắc', 1, P.labGolden, 'Thích đi bộ buổi sáng'],
-  [22, 'Đom', 'Mèo', 'MALE', 'Mèo lông dài', '2024-07-11', 3.7, 'Bộ lông dài, trắng xám, mắt xanh', 1, P.whiteLonghair, 'Sợ tiếng búa và máy điện'],
-  [23, 'Bé Xíu', 'Chó', 'FEMALE', 'Yorkshire Terrier', '2023-05-10', 2.4, 'Màu đen nâu rất nhỏ', 0, P.yorkie, 'Hay bắt chước tiếng sủa của người'],
-  [23, 'Mít', 'Mèo', 'FEMALE', 'Mèo Ba Tư', '2021-11-07', 5.0, 'Lông dài kem, mặt trắng', 1, P.persian, 'Rất nhạy cảm với nước'],
-  [24, 'Buba', 'Chó', 'MALE', 'Pug', '2019-10-27', 10.7, 'Mặt nhăn, lông đen nâu, chúi mũi', 1, P.pug, 'Hay thở khò khè khi gật đầu'],
-  [24, 'Bé Tía', 'Mèo', 'FEMALE', 'Mèo tam thể', '2022-04-03', 4.9, 'Lông trắng vàng xám', 0, P.calico, 'Có thói quen cào ghế sofa'],
 ];
 
 // Ghi chú khám theo dịch vụ (bác sĩ chọn ngẫu nhiên một câu)
@@ -414,34 +480,14 @@ export const NOTES = {
   39: ['Bé cắn phá đồ khi ở nhà một mình. Hướng dẫn tăng vận động, dùng đồ chơi nhai, tập ở một mình tăng dần thời gian.'],
 };
 
-// Nhận xét đánh giá theo số sao
-export const REVIEW_COMMENTS = {
-  5: ['Bác sĩ rất nhẹ nhàng, bé nhà mình không sợ chút nào. Sẽ quay lại!', 'Dịch vụ chu đáo, đúng giờ hẹn, giải thích kỹ tình trạng của bé.',
-    'Phòng khám sạch sẽ, nhân viên dễ thương. Bé về nhà ăn ngoan hẳn.', 'Rất hài lòng, đặt lịch online tiện, đến là được khám luôn không phải chờ.',
-    'Bác sĩ tư vấn tận tình cả chế độ ăn sau khám. Cảm ơn phòng khám!', 'Lần đầu đưa bé đi mà ai cũng thân thiện, bé không run như mọi lần.',
-    'Thanh toán QR nhanh, có email xác nhận ngay. Bé khỏe hẳn sau 3 ngày uống thuốc.', 'Bác sĩ gọi hỏi thăm tình hình bé sau khi về, rất có tâm.',
-    'Giá rõ ràng như trên web, không phát sinh thêm.', ''],
-  4: ['Dịch vụ tốt, chỉ là hôm đó phải chờ thêm khoảng 10 phút.', 'Bác sĩ có chuyên môn, giá hợp lý. Mong có thêm chỗ để xe.',
-    'Bé được chăm sóc kỹ, nhưng khu chờ hơi đông vào cuối tuần.', 'Khám kỹ, chỉ mong có thêm khung giờ buổi tối cho người đi làm.',
-    'Nhân viên nhiệt tình, phòng chờ cho mèo nên tách riêng với chó thì tốt hơn.', ''],
-  3: ['Tạm ổn, nhưng mình mong được giải thích kỹ hơn về thuốc.', 'Chất lượng được, giá hơi cao so với mặt bằng chung.',
-    'Bác sĩ ổn nhưng phải chờ kết quả xét nghiệm hơi lâu.'],
-  2: ['Phải chờ khá lâu dù đã đặt lịch trước, mong phòng khám cải thiện.'],
-  1: ['Không hài lòng về thái độ khi mình hỏi lại về hóa đơn.'],
-};
-
 // [bác sĩ, tuần lệch so với tuần này, thứ, buổi, lý do, ghi chú, trạng thái, lý do từ chối, ghi chú Admin]
 export const LEAVES = [
   [2, -3, 3, 'AFTERNOON', 'Đi khám sức khỏe định kỳ', null, 'APPROVED', null, null],
-  [1, -2, 5, 'MORNING', 'Tham dự lớp tập huấn da liễu', 'BS. Khoa nhận giúp các ca da liễu nhẹ', 'APPROVED', null, 'Đã báo y tá dời 1 lịch sang buổi chiều'],
+  [1, -2, 5, 'MORNING', 'Đưa con đi tiêm chủng', 'BS. Khoa nhận giúp các ca da liễu nhẹ', 'APPROVED', null, 'Đã báo y tá dời 1 lịch sang buổi chiều'],
   [3, -1, 2, 'AFTERNOON', 'Việc gia đình', null, 'REJECTED', 'Buổi chiều thứ Ba đã kín lịch tiêm phòng, vui lòng chọn ngày khác', null],
+  [1, 0, 6, 'MORNING', 'Tham dự lớp tập huấn da liễu', 'Liên hệ qua Zalo nếu có ca khẩn', 'APPROVED', null, null],
   [0, 1, 2, 'MORNING', 'Tham dự Hội thảo Thú y toàn quốc', 'Có thể trả lời tin nhắn trong giờ nghỉ trưa', 'PENDING', null, null],
   [4, 1, 4, 'AFTERNOON', 'Bảo dưỡng máy siêu âm, hỗ trợ kỹ thuật', 'Ca siêu âm chiều thứ Năm chuyển sang sáng thứ Sáu', 'PENDING', null, null],
-  [5, 2, 1, 'AFTERNOON', 'Đến bệnh viện kiểm tra sức khỏe định kỳ', 'Đã sắp xếp bác sĩ phụ trách thay ca khám trên hệ thống', 'APPROVED', null, 'Lịch đã được điều phối lại cho 3 khách hàng'],
-  [6, 2, 4, 'MORNING', 'Tham dự hội nghị chuyên môn y khoa thú y', null, 'PENDING', null, null],
-  [7, 3, 2, 'AFTERNOON', 'Điều trị cá nhân và theo dõi hồi phục', 'Phòng khám đã chốt lịch dự phòng cho ca mổ', 'APPROVED', null, null],
-  [2, 3, 5, 'MORNING', 'Dự họp nội bộ quản lý ca nhiễm nấm', 'Đã nhờ BS. Ánh hỗ trợ ca da liễu ban sáng', 'APPROVED', null, null],
-  [1, 4, 3, 'AFTERNOON', 'Làm việc với đơn vị nhà nước về chương trình tiêm cộng đồng', 'Lịch khám sẽ được dời sang buổi tối cùng ngày', 'PENDING', null, null],
   // Hai buổi nghỉ trong cùng tuần: Admin thấy cảnh báo vượt quy định một buổi mỗi tuần
   [2, 2, 1, 'AFTERNOON', 'Về quê dự đám cưới em trai', 'Đi xe đêm, sáng thứ Hai vẫn làm', 'PENDING', null, null],
   [2, 2, 4, 'MORNING', 'Đưa bố đi khám bệnh ở bệnh viện', 'Đã nhờ BS. Khoa xem giúp các ca tái khám', 'PENDING', null, null],
@@ -494,14 +540,6 @@ export const POSTS = [
     'Chọn dịch vụ, chọn bác sĩ, đặt lịch và thanh toán ngay trên web. Hệ thống tự xác nhận trong vài giây.',
     'Khách hàng giờ có thể chọn dịch vụ, chọn bác sĩ và đặt lịch ngay trên web. Thanh toán bằng mã QR với mọi ứng dụng ngân hàng, hệ thống tự xác nhận trong vài giây.\n\nSau mỗi lần khám, bạn có thể đánh giá dịch vụ để phòng khám phục vụ tốt hơn.',
     P.vetCat, 0, 'PUBLISHED', 24 * 30, null],
-  ['Khi nào nên kiểm tra sức khỏe định kỳ cho thú cưng lớn tuổi?',
-    'Chó mèo từ 7 tuổi trở lên nên đi khám định kỳ ít nhất 6 tháng/lần để phát hiện sớm bệnh lý mạn tính.',
-    'Thú cưng lớn tuổi dễ mắc các bệnh như tim mạch, gan thận, khớp, sâu răng và tăng cân. Đánh giá thường quy gồm: thể trạng, huyết áp, xét nghiệm máu, siêu âm và kiểm tra răng miệng.\n\nTại phòng khám, bác sĩ sẽ ghi nhận tiến độ, điều chỉnh khẩu phần và nhắc lịch tái khám phù hợp với từng bé.',
-    P.goldenAdult, 0, 'PUBLISHED', 48, null],
-  ['Cách chăm sóc mèo sau phẫu thuật triệt sản đúng chuẩn',
-    'Đeo vòng chống liếm, giữ môi trường yên tĩnh và theo dõi ăn uống trong 7–10 ngày đầu sau mổ.',
-    'Sau triệt sản, mèo thường ngủ nhiều và giảm hoạt động trong 24–48 giờ đầu. Hãy giữ vết mổ khô sạch, không cho cào hoặc liếm, hạn chế chơi nhảy mạnh trong 7 ngày.\n\nNếu thấy sốt, chảy máu, đau nhiều, nôn hoặc ngừng ăn, hãy liên hệ bác sĩ ngay. Đại đa số trường hợp hồi phục ổn định nếu chăm sóc đúng hướng dẫn.',
-    P.whiteCat, 0, 'PUBLISHED', 72, null],
   ['Lịch nghỉ Tết Dương lịch',
     '',
     'Phòng khám nghỉ ngày 01/01. Bản nháp, chưa đăng.',

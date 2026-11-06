@@ -67,7 +67,7 @@ export const UserModel = {
   setStatus: (id, status) => query('UPDATE users SET status = ? WHERE id = ?', [status, id]),
 
   // Danh sách tài khoản cho trang quản trị, kèm số liệu tổng hợp (STATS).
-  list({ roles, keyword, status, limit = 200, offset = 0 }) {
+  list({ roles, keyword, status, limit = 2000, offset = 0 }) {
     const where = ['u.role IN (?)'];
     const params = [roles];
     if (keyword) {

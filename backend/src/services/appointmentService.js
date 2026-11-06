@@ -1,15 +1,15 @@
 import { withTransaction } from '../config/db.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
-import { MedicalRecordModel } from '../models/medicalRecordModel.js';
-import { PetModel } from '../models/petModel.js';
 import { ServiceModel } from '../models/serviceModel.js';
+import { PetModel } from '../models/petModel.js';
 import { UserModel } from '../models/userModel.js';
-import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
-import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
-import { AuthService } from './authService.js';
+import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
+import { AuthService } from './authService.js';
 import { NotificationService } from './notificationService.js';
+import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 
 export const PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
 
@@ -106,18 +106,6 @@ export const AppointmentService = {
     const detail = await getAppointmentDetail(id);
     MailService.appointmentBooked(detail, detail.services);
     return detail;
-  },
-
-  // Khách hủy lịch hẹn trước khi khám bắt đầu.
-  async cancelForCustomer(user, appointmentId, { cancelReason } = {}) {
-    const a = await AppointmentModel.findById(appointmentId);
-    if (!a) throw notFound('Không tìm thấy lịch hẹn');
-    if (a.user_id !== user.id) throw forbidden('Lịch hẹn không thuộc tài khoản của bạn');
-    if (!['BOOKED', 'CHECKED_IN'].includes(a.status)) throw badRequest('Chỉ hủy được lịch hẹn chưa bắt đầu khám');
-    if (!cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
-
-    await AppointmentModel.setStatus(appointmentId, 'CANCELLED', cancelReason.trim());
-    return getAppointmentDetail(appointmentId);
   },
 
   // Bác sĩ ghi hồ sơ và đánh dấu dịch vụ đã xong. complete = true để chuyển lịch hẹn sang COMPLETED.

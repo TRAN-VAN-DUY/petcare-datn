@@ -40,7 +40,7 @@ export const ReviewModel = {
     ),
 
   // Admin: lọc theo dịch vụ, số sao, trạng thái, tìm theo tên khách hoặc nội dung.
-  search({ serviceId, rating, status, keyword, limit = 200 }) {
+  search({ serviceId, rating, status, keyword, limit = 2000 }) {
     const where = [];
     const params = [];
     if (serviceId) {

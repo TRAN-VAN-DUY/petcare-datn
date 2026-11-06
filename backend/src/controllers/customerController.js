@@ -1,19 +1,19 @@
-import { AppointmentModel } from '../models/appointmentModel.js';
-import { FavoriteModel } from '../models/favoriteModel.js';
-import { MedicalRecordModel } from '../models/medicalRecordModel.js';
-import { NotificationModel } from '../models/notificationModel.js';
-import { PetModel } from '../models/petModel.js';
-import { ReviewModel } from '../models/reviewModel.js';
-import { ServiceModel } from '../models/serviceModel.js';
 import { UserModel } from '../models/userModel.js';
-import { AppointmentService, PHONE_REGEX, getAppointmentDetail, getPetHistory } from '../services/appointmentService.js';
-import { AuthService } from '../services/authService.js';
+import { PetModel } from '../models/petModel.js';
+import { FavoriteModel } from '../models/favoriteModel.js';
+import { ServiceModel } from '../models/serviceModel.js';
+import { AppointmentModel } from '../models/appointmentModel.js';
+import { MedicalRecordModel } from '../models/medicalRecordModel.js';
+import { ReviewModel } from '../models/reviewModel.js';
+import { NotificationModel } from '../models/notificationModel.js';
 import { REVIEW_REQUEST } from '../services/notificationService.js';
+import { AppointmentService, PHONE_REGEX, getAppointmentDetail, getPetHistory } from '../services/appointmentService.js';
 import { PaymentService } from '../services/paymentService.js';
-import { badRequest, forbidden, notFound } from '../utils/httpError.js';
-import { created, ok } from '../utils/response.js';
-import { isValidDateStr } from '../utils/time.js';
+import { AuthService } from '../services/authService.js';
 import { toAuthUser } from './authController.js';
+import { badRequest, forbidden, notFound } from '../utils/httpError.js';
+import { isValidDateStr } from '../utils/time.js';
+import { ok, created } from '../utils/response.js';
 
 // Dùng chung cho Admin (adminController).
 export function validatePet(b) {
@@ -102,11 +102,6 @@ export const CustomerController = {
   async appointmentDetail(req, res) {
     const a = await ownAppointment(req.user, req.params.id);
     ok(res, { ...a, reviews: await ReviewModel.listByAppointment(a.id) });
-  },
-
-  async cancelAppointment(req, res) {
-    const a = await AppointmentService.cancelForCustomer(req.user, req.params.id, req.body || {});
-    ok(res, a, 'Đã hủy lịch hẹn');
   },
 
   // ---- Thông báo (chuông) ----
