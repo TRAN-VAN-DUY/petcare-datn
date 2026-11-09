@@ -1,0 +1,48 @@
+' 2.21 Xem danh sách và chi tiết lịch hẹn của tất cả các bác sĩ
+
+@startuml AD-2.21a-XemLichHenTatCaBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá xem danh sách và chi tiết lịch hẹn
+
+|Y tá|
+start
+:Mở tab Lịch hẹn, chọn ngày (mặc định hôm nay),\nbác sĩ, trạng thái, nhập tên khách / bé / số điện thoại;
+|Hệ thống|
+:Tìm lịch hẹn của mọi bác sĩ theo bộ lọc;
+if (Có lịch hẹn?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách nhóm theo ngày, xếp theo giờ;
+|Y tá|
+:Chọn một lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và dịch vụ;
+if (Lịch hẹn chưa thanh toán?) then (có)
+  |Cổng thanh toán|
+  :Tra cứu giao dịch đang chờ\n(khách có thể vừa quét QR);
+endif
+|Hệ thống|
+:Lấy hồ sơ khám (nếu có);
+:Hiển thị chi tiết: khách, bé, bác sĩ, dịch vụ,\ntrạng thái khám, thanh toán, nút Check-in / Thu tiền;
+stop
+@enduml
+
+
+@startuml AD-2.21b-CheckIn
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá check-in khi khách đến phòng khám
+
+|Y tá|
+start
+:Chọn lịch hẹn của khách vừa đến, nhấn Check-in;
+|Hệ thống|
+:Lấy lịch hẹn;
+if (Trạng thái là Đã đặt?) then (không)
+  :Thông báo lỗi không check-in được;
+else (có)
+  :Cập nhật trạng thái Đã đến;
+  :Thông báo check-in thành công,\nbác sĩ thấy bé đã đến trên danh sách;
+endif
+stop
+@enduml

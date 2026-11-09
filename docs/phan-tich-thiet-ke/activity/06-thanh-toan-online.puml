@@ -1,0 +1,60 @@
+' 2.15 Thanh toán online
+
+@startuml AD-2.15a-ThanhToanOnline
+!include _style.iuml
+title Biểu đồ hoạt động: Thanh toán online qua mã QR
+
+|Khách hàng|
+start
+note right
+  Bắt đầu ngay sau khi đặt lịch (AD-2.14),
+  hoặc khi khách nhấn Thanh toán trên một lịch hẹn
+  chưa thanh toán trong mục Lịch hẹn của tôi.
+end note
+:Yêu cầu thanh toán lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và tổng tiền;
+if (Thuộc khách, chọn trả online,\nchưa hủy, chưa thanh toán?) then (không)
+  :Thông báo lỗi;
+  stop
+endif
+:Tìm giao dịch đang chờ của lịch hẹn;
+if (Có giao dịch đang chờ, cùng số tiền?) then (có)
+  :Dùng lại mã QR cũ;
+else (không)
+  :Hủy giao dịch đang chờ cũ (nếu có);
+  :Gửi yêu cầu tạo thanh toán\n(mã đơn, số tiền, nội dung chứa mã lịch hẹn);
+  |Cổng thanh toán|
+  :Tạo yêu cầu thanh toán, trả mã QR;
+  |Hệ thống|
+  :Lưu giao dịch Chờ thanh toán;
+endif
+:Hiển thị mã QR, số tiền,\nthông tin chuyển khoản;
+|Khách hàng|
+:Quét mã QR và chuyển khoản;
+|Cổng thanh toán|
+:Báo kết quả giao dịch về hệ thống;
+|Hệ thống|
+:Kiểm tra chữ ký, đối chiếu\nmã lịch hẹn và số tiền;
+:Cập nhật giao dịch và lịch hẹn Đã thanh toán;
+:Gửi email thanh toán thành công cho khách,\nthông báo lịch mới cho bác sĩ;
+repeat
+  :Giao diện kiểm tra trạng thái thanh toán\n(tra cứu cổng thanh toán nếu chưa nhận kết quả);
+repeat while (Đã thanh toán?) is (chưa, chờ vài giây) not (rồi)
+:Hiển thị thanh toán thành công;
+stop
+@enduml
+
+
+@startuml AD-2.15b-DongMaQR
+!include _style.iuml
+title Biểu đồ hoạt động: Đóng mã QR khi chưa thanh toán lúc vừa đặt lịch
+
+|Khách hàng|
+start
+:Đóng mã QR khi chưa chuyển khoản;
+|Hệ thống|
+:Cập nhật lịch hẹn đang giữ chỗ thành Đã hủy;
+:Quay về form đặt lịch,\ngiữ nguyên thông tin đã nhập;
+stop
+@enduml

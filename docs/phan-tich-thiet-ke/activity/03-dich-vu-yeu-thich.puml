@@ -1,0 +1,55 @@
+' 2.9 Trang dịch vụ yêu thích
+
+@startuml AD-2.9a-ThemDichVuYeuThich
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm / bỏ dịch vụ yêu thích
+
+|Khách hàng|
+start
+:Nhấn biểu tượng yêu thích trên một dịch vụ;
+|Hệ thống|
+if (Đã đăng nhập?) then (chưa)
+  :Chuyển tới trang đăng nhập (AD-01a);
+  stop
+endif
+if (Dịch vụ đã có trong danh sách yêu thích?) then (chưa)
+  :Kiểm tra dịch vụ đang cung cấp;
+  if (Dịch vụ tồn tại và chưa ngừng?) then (không)
+    :Thông báo lỗi không tìm thấy dịch vụ;
+    stop
+  endif
+  :Thêm dịch vụ vào danh sách yêu thích\n(trùng thì bỏ qua);
+  :Đổi biểu tượng sang đã yêu thích;
+else (rồi)
+  :Xóa dịch vụ khỏi danh sách yêu thích;
+  :Đổi biểu tượng sang chưa yêu thích;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.9b-XemDichVuYeuThich
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách dịch vụ yêu thích và đặt lịch
+
+|Khách hàng|
+start
+:Mở trang dịch vụ yêu thích;
+|Hệ thống|
+:Lấy dịch vụ yêu thích của khách\nkèm giá, thời lượng;
+if (Danh sách rỗng?) then (có)
+  :Hiển thị trạng thái rỗng,\ngợi ý xem các dịch vụ;
+  stop
+endif
+:Hiển thị danh sách, tổng tiền\nvà thời lượng dự kiến;
+|Khách hàng|
+:Chọn một hoặc nhiều dịch vụ,\nnhấn Bỏ hoặc Đặt lịch;
+|Hệ thống|
+if (Thao tác?) then (Bỏ)
+  :Xóa các dịch vụ khỏi danh sách;
+  :Cập nhật danh sách;
+else (Đặt lịch)
+  :Mở trang đặt lịch, chọn sẵn các dịch vụ\n(tiếp tục ở AD-2.14);
+endif
+stop
+@enduml

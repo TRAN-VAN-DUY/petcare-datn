@@ -1,0 +1,36 @@
+' 2.20 Cập nhật thông tin hồ sơ bệnh án
+
+@startuml AD-2.20-CapNhatHoSoBenhAn
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật hồ sơ bệnh án
+
+|Bác sĩ|
+start
+repeat
+  :Nhập ghi chú khám, tình trạng sức khỏe, cân nặng,\nđánh dấu dịch vụ đã làm xong,\nnhấn Lưu hoặc Hoàn thành;
+  |Hệ thống|
+  :Lấy lịch hẹn và dịch vụ;
+  if (Thuộc phân công của bác sĩ?) then (không)
+    :Thông báo lỗi không có quyền;
+    stop
+  elseif (Lịch hẹn đã hoàn thành hoặc đã hủy?) then (có)
+    :Thông báo không thể cập nhật;
+    stop
+  endif
+  :Kiểm tra ghi chú không trống, cân nặng hợp lệ,\nnếu Hoàn thành thì mọi dịch vụ phải xong;
+  backward :Thông báo lỗi tại trường tương ứng\nhoặc cần hoàn thành mọi dịch vụ;
+repeat while (Hợp lệ?) is (không) not (có)
+:Lưu hồ sơ khám (tạo mới hoặc ghi đè);
+:Đánh dấu các dịch vụ đã xong;
+if (Nhấn Hoàn thành?) then (có)
+  :Cập nhật trạng thái Hoàn thành;
+  :Gửi email kết quả khám cho khách,\nthông báo mời đánh giá dịch vụ;
+  :Thông báo đã hoàn thành hồ sơ khám;
+else (chỉ Lưu)
+  if (Lịch hẹn đang ở Đã đặt hoặc Đã đến?) then (có)
+    :Cập nhật trạng thái Đang khám;
+  endif
+  :Thông báo đã lưu hồ sơ bệnh án;
+endif
+stop
+@enduml

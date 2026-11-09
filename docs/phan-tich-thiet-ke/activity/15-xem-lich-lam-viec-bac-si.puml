@@ -1,0 +1,27 @@
+' 2.17 Xem lịch làm việc của bác sĩ
+
+@startuml AD-2.17-XemLichLamViecBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Bác sĩ xem lịch làm việc
+
+|Bác sĩ|
+start
+:Mở tab Lịch làm việc, chọn tuần\n(mặc định tuần hiện tại);
+|Hệ thống|
+:Tính ngày thứ Hai và Chủ nhật của tuần;
+:Lấy giờ làm theo thứ của bác sĩ;
+:Lấy buổi nghỉ đã duyệt trong tuần\nvà mọi yêu cầu nghỉ đã gửi;
+:Lấy lịch hẹn của bác sĩ trong tuần;
+:Bỏ lịch hẹn đã hủy, xếp lịch hẹn vào giờ làm;
+:Hiển thị thời khóa biểu tuần: giờ làm, buổi nghỉ,\nlịch hẹn, trạng thái các yêu cầu nghỉ;
+if (Tuần có lịch hẹn?) then (không)
+  :Hiển thị thông báo tuần này chưa có lịch hẹn;
+  stop
+endif
+|Bác sĩ|
+if (Chọn một lịch hẹn trên thời khóa biểu?) then (có)
+  |Hệ thống|
+  :Mở chi tiết lịch hẹn (AD-2.19b);
+endif
+stop
+@enduml

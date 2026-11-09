@@ -1,0 +1,28 @@
+' 2.18 Đăng ký lịch nghỉ
+
+@startuml AD-2.18-DangKyLichNghi
+!include _style.iuml
+title Biểu đồ hoạt động: Bác sĩ đăng ký lịch nghỉ
+
+|Bác sĩ|
+start
+:Nhấn Đăng ký lịch nghỉ;
+|Hệ thống|
+:Hiển thị form đăng ký nghỉ;
+|Bác sĩ|
+repeat
+  :Chọn ngày, buổi (sáng/chiều),\nnhập lý do, ghi chú và gửi;
+  |Hệ thống|
+  :Kiểm tra lý do không trống, tối đa 500 ký tự,\nngày thuộc tuần sau tuần hiện tại;
+  :Kiểm tra ngày nghỉ là ngày làm việc;
+  :Kiểm tra đã đăng ký buổi này chưa;
+  backward :Thông báo lỗi kèm lý do;
+repeat while (Hợp lệ và chưa đăng ký?) is (không) not (có)
+:Tạo yêu cầu nghỉ (Chờ duyệt);
+:Kiểm tra có lịch hẹn trong buổi nghỉ;
+if (Có lịch hẹn trong buổi nghỉ?) then (có)
+  :Kèm cảnh báo có lịch hẹn;
+endif
+:Thông báo đã gửi, chờ quản trị viên duyệt\n(AD-2.28b);
+stop
+@enduml

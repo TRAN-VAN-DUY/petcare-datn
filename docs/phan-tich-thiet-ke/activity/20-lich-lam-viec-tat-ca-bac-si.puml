@@ -1,0 +1,28 @@
+' 2.22 Xem lịch làm việc và lịch nghỉ của tất cả các bác sĩ
+
+@startuml AD-2.22-XemLichLamViecTatCaBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá xem lịch làm việc và lịch nghỉ của các bác sĩ
+
+|Y tá|
+start
+:Mở tab Lịch bác sĩ;
+repeat
+  |Y tá|
+  :Chọn tuần (mặc định tuần này),\nchọn Tất cả bác sĩ hoặc một bác sĩ;
+  |Hệ thống|
+  :Lấy danh sách bác sĩ đang hoạt động;
+  :Lấy giờ làm theo thứ và buổi nghỉ\nđã duyệt trong tuần;
+  :Ghép giờ làm, buổi nghỉ và tên từng bác sĩ;
+  :Lấy lịch hẹn trong tuần;
+  if (Có bác sĩ nào?) then (không)
+    :Hiển thị trạng thái rỗng;
+  elseif (Chế độ xem?) then (Tất cả bác sĩ)
+    :Hiển thị bảng tổng hợp tuần: mỗi bác sĩ\nmột hàng, ngày làm, buổi nghỉ, số lịch hẹn;
+  else (Một bác sĩ)
+    :Lọc giờ làm, buổi nghỉ, lịch hẹn\n(bỏ lịch đã hủy) của bác sĩ đó;
+    :Hiển thị thời khóa biểu tuần của bác sĩ;
+  endif
+repeat while (Y tá chuyển tuần hoặc đổi bác sĩ?) is (có) not (không)
+stop
+@enduml

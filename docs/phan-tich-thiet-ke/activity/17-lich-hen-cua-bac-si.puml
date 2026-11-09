@@ -1,0 +1,43 @@
+' 2.19 Xem lịch hẹn khám của bản thân bác sĩ + xem chi tiết
+' Bước cập nhật hồ sơ khám xem AD-2.20
+
+@startuml AD-2.19a-XemLichHenCuaBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Bác sĩ xem danh sách lịch hẹn được phân công
+
+|Bác sĩ|
+start
+:Mở tab Lịch hẹn, chọn ngày, trạng thái;
+|Hệ thống|
+:Tìm lịch hẹn được phân công cho bác sĩ;
+:Đếm số lịch theo trạng thái\n(chờ khám, đã đến, đang khám, hoàn thành);
+if (Có lịch hẹn?) then (không)
+  :Hiển thị trạng thái rỗng;
+else (có)
+  :Hiển thị thẻ tổng hợp và danh sách theo giờ:\ngiờ, bé, chủ, dịch vụ, trạng thái;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.19b-XemChiTietLichHenBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Bác sĩ xem chi tiết lịch hẹn
+
+|Bác sĩ|
+start
+:Chọn một lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và dịch vụ;
+if (Tìm thấy và thuộc phân công của bác sĩ?) then (không)
+  :Thông báo lỗi;
+  stop
+endif
+:Lấy hồ sơ khám của lịch hẹn này (nếu đã ghi);
+:Lấy các lần khám trước của thú cưng;
+:Hiển thị thông tin bé và chủ, dịch vụ,\nghi chú khám hiện tại, các lần khám trước;
+if (Lịch hẹn chưa kết thúc?) then (có)
+  :Hiển thị form cập nhật hồ sơ khám (AD-2.20);
+endif
+stop
+@enduml

@@ -1,0 +1,33 @@
+' 2.5 Cập nhật thông tin cá nhân
+
+@startuml AD-2.5-CapNhatThongTinCaNhan
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật thông tin cá nhân
+
+|Khách hàng|
+start
+:Mở trang tài khoản;
+|Hệ thống|
+:Hiển thị họ tên, email, số điện thoại,\nđịa chỉ, ảnh đại diện hiện tại;
+|Khách hàng|
+if (Đổi ảnh đại diện?) then (có)
+  :Chọn ảnh mới;
+  |Hệ thống|
+  if (Đúng định dạng, dung lượng\nvà đúng là file ảnh?) then (có)
+    :Lưu ảnh vào kho lưu trữ;
+    :Hiển thị ảnh xem trước;
+  else (không)
+    :Thông báo ảnh không hợp lệ;
+  endif
+endif
+|Khách hàng|
+repeat
+  :Sửa họ tên, số điện thoại, địa chỉ\nvà nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng;
+  backward :Thông báo lỗi tại trường tương ứng;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Lưu thông tin mới vào tài khoản;
+:Thông báo đã lưu, cập nhật tên\nvà ảnh trên đầu trang;
+stop
+@enduml

@@ -1,0 +1,78 @@
+' 2.26 Quản lý tài khoản nhân viên (bác sĩ, y tá, quản trị viên)
+
+@startuml AD-2.26a-ThemNhanVien
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm tài khoản nhân viên
+
+|Quản trị viên|
+start
+:Nhấn Thêm nhân viên, nhập email Google;
+|Hệ thống|
+:Tìm tài khoản theo email;
+if (Email đã có tài khoản?) then (có)
+  :Điền sẵn thông tin, báo số thú cưng\nvà lịch hẹn sắp tới của tài khoản;
+endif
+|Quản trị viên|
+repeat
+  :Nhập họ tên, số điện thoại, vai trò,\nsố năm kinh nghiệm, thành tích và nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra họ tên, email, vai trò, số điện thoại;
+  backward :Thông báo lỗi dữ liệu;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+if (Email đã có tài khoản?) then (chưa)
+  :Tạo tài khoản với vai trò đã chọn;
+  :Thông báo thêm thành công;
+else (có)
+  :Kiểm tra ràng buộc đổi vai trò (AD-2.26b);
+  if (Vi phạm ràng buộc?) then (có)
+    :Thông báo lý do;
+    stop
+  endif
+  :Cập nhật thông tin và vai trò,\ngiữ lịch sử cũ;
+  if (Vai trò thay đổi?) then (có)
+    :Hủy phiên đăng nhập để nhận vai trò mới;
+  endif
+  :Thông báo thành công;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.26b-SuaKhoaNhanVien
+!include _style.iuml
+title Biểu đồ hoạt động: Sửa / khóa tài khoản nhân viên
+
+|Quản trị viên|
+start
+:Chọn nhân viên, nhấn Sửa;
+|Hệ thống|
+:Hiển thị form với thông tin hiện tại;
+|Quản trị viên|
+:Sửa thông tin, vai trò, trạng thái và nhấn Lưu;
+|Hệ thống|
+:Kiểm tra dữ liệu nhập, tìm tài khoản;
+if (Tự đổi vai trò hoặc tự khóa chính mình?) then (có)
+  :Thông báo lỗi không được phép;
+  stop
+endif
+if (Bỏ vai trò hoặc khóa quản trị viên?) then (có)
+  :Đếm quản trị viên đang hoạt động khác;
+  if (Còn quản trị viên khác?) then (không)
+    :Thông báo cần ít nhất một quản trị viên;
+    stop
+  endif
+endif
+if (Bỏ vai trò hoặc khóa bác sĩ?) then (có)
+  :Lấy lịch hẹn chưa khám của bác sĩ;
+  if (Còn lịch hẹn sắp tới?) then (có)
+    :Thông báo còn N lịch hẹn,\ncần hủy hoặc chuyển trước;
+    stop
+  endif
+endif
+:Lưu thông tin, vai trò, trạng thái;
+if (Khóa tài khoản hoặc đổi vai trò?) then (có)
+  :Hủy mọi phiên đăng nhập;
+endif
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml

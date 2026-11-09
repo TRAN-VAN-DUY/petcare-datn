@@ -1,0 +1,81 @@
+' 2.23 Tiếp nhận thanh toán tại quầy
+' Tách hai luồng: khách chuyển khoản qua QR (a) và y tá xác nhận đã nhận tiền (b)
+
+@startuml AD-2.23a-ThanhToanTaiQuayQR
+!include _style.iuml
+title Biểu đồ hoạt động: Thanh toán tại quầy bằng chuyển khoản QR
+
+|Y tá|
+start
+:Mở tab Thanh toán, tìm lịch hẹn chưa thanh toán;
+|Hệ thống|
+:Tìm lịch hẹn chưa thanh toán;
+if (Có lịch hẹn?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách;
+|Y tá|
+:Chọn lịch hẹn của khách;
+|Hệ thống|
+:Hiển thị dịch vụ và tổng tiền;
+|Y tá|
+:Nhấn Tạo mã QR chuyển khoản;
+|Hệ thống|
+:Kiểm tra lịch hẹn chưa thanh toán, chưa hủy;
+:Gửi yêu cầu tạo thanh toán\n(mã đơn, số tiền, nội dung chứa mã lịch hẹn);
+|Cổng thanh toán|
+:Tạo yêu cầu thanh toán, trả mã QR;
+|Hệ thống|
+:Lưu giao dịch (Tại quầy, Chờ thanh toán);
+:Hiển thị mã QR cho khách quét;
+|Khách hàng|
+:Quét mã QR và chuyển khoản;
+|Cổng thanh toán|
+:Báo kết quả giao dịch về hệ thống;
+|Hệ thống|
+:Đối chiếu mã lịch hẹn và số tiền;
+if (Khớp nội dung và số tiền?) then (có)
+  :Cập nhật giao dịch và lịch hẹn Đã thanh toán;
+  :Gửi email thanh toán thành công cho khách;
+  :Hiển thị đã thanh toán;
+else (không)
+  :Giữ lịch hẹn Chưa thanh toán,\ny tá xác nhận thủ công (AD-2.23b);
+endif
+stop
+@enduml
+
+
+@startuml AD-2.23b-XacNhanDaNhanTien
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá xác nhận đã nhận tiền tại quầy
+
+|Y tá|
+start
+note right
+  Dùng khi khách trả tiền mặt, hoặc chuyển khoản
+  sai nội dung / số tiền nên hệ thống không tự khớp.
+end note
+:Chọn lịch hẹn của khách, nhận tiền;
+:Nhấn Xác nhận đã nhận tiền;
+|Hệ thống|
+:Hiển thị hộp thoại xác nhận;
+|Y tá|
+:Xác nhận;
+|Hệ thống|
+:Lấy lịch hẹn;
+if (Đã thanh toán?) then (rồi)
+  :Thông báo lỗi đã thanh toán;
+  stop
+endif
+:Tìm giao dịch đang chờ;
+if (Có giao dịch đang chờ?) then (có)
+  :Cập nhật Đã thanh toán, ghi người xác nhận;
+else (không)
+  :Tạo giao dịch Đã thanh toán, ghi người xác nhận;
+endif
+:Cập nhật lịch hẹn Đã thanh toán;
+:Gửi email thanh toán thành công cho khách;
+:Thông báo đã xác nhận thanh toán;
+stop
+@enduml

@@ -1,0 +1,83 @@
+' 2.29 Quản lý lịch hẹn
+
+@startuml AD-2.29a-XemLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Xem và tìm kiếm lịch hẹn
+
+|Quản trị viên|
+start
+:Chọn khoảng ngày, bác sĩ, trạng thái,\nnhập từ khóa;
+|Hệ thống|
+:Tìm lịch hẹn theo bộ lọc;
+if (Có kết quả?) then (không)
+  :Thông báo không có lịch hẹn phù hợp;
+  stop
+endif
+:Hiển thị dạng bảng hoặc thời khóa biểu;
+|Quản trị viên|
+:Chọn một lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và dịch vụ trong lịch hẹn;
+:Lấy hồ sơ khám của lịch hẹn (nếu có);
+:Hiển thị chi tiết;
+stop
+@enduml
+
+
+@startuml AD-2.29b-DoiLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Đổi ngày giờ / bác sĩ của lịch hẹn
+
+|Quản trị viên|
+start
+:Chọn lịch hẹn, nhấn Đổi lịch;
+|Hệ thống|
+:Lấy lịch hẹn và tổng thời lượng;
+if (Lịch hẹn chưa khám?) then (không)
+  :Thông báo chỉ đổi được lịch chưa khám;
+  stop
+endif
+|Quản trị viên|
+repeat
+  :Chọn ngày, giờ, bác sĩ mới và nhấn Lưu;
+  |Hệ thống|
+  :Tính giờ kết thúc theo tổng thời lượng;
+  :Kiểm tra bác sĩ làm việc, không nghỉ;
+  :Kiểm tra bác sĩ và thú cưng không trùng lịch\n(bỏ qua chính lịch hẹn này);
+  backward :Thông báo chọn giờ hoặc bác sĩ khác;
+repeat while (Bác sĩ rảnh và không trùng lịch?) is (không) not (có)
+:Cập nhật ngày giờ, bác sĩ;
+:Thông báo đổi lịch cho khách và bác sĩ;
+:Thông báo đổi lịch thành công;
+stop
+@enduml
+
+
+@startuml AD-2.29c-CapNhatTrangThaiHuyLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật trạng thái / hủy lịch hẹn
+
+|Quản trị viên|
+start
+:Chọn lịch hẹn, chọn trạng thái mới\n(Đã đặt, Đã đến, Đang khám, Đã hủy);
+if (Chọn Đã hủy?) then (có)
+  :Nhập lý do hủy;
+endif
+|Hệ thống|
+:Lấy lịch hẹn;
+if (Lịch hẹn đã hoàn thành?) then (có)
+  :Thông báo lỗi không thể thay đổi;
+  stop
+elseif (Hủy mà không có lý do?) then (có)
+  :Thông báo nhập lý do hủy;
+  stop
+else (không)
+  :Cập nhật trạng thái (và lý do hủy);
+  if (Trạng thái mới là Đã hủy?) then (có)
+    :Giải phóng giờ của bác sĩ;
+    :Thông báo hủy lịch cho khách;
+  endif
+  :Thông báo thành công;
+endif
+stop
+@enduml

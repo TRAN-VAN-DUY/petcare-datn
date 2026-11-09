@@ -1,0 +1,83 @@
+' 2.27 Quản lý dịch vụ
+
+@startuml AD-2.27a-ThemDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm dịch vụ
+
+|Quản trị viên|
+start
+:Nhấn Thêm dịch vụ;
+|Hệ thống|
+:Lấy danh sách loại dịch vụ;
+:Hiển thị form thêm dịch vụ;
+|Quản trị viên|
+repeat
+  :Nhập tên, loại, giá, thời lượng, mô tả,\nquy trình, lưu ý, ảnh, trạng thái và nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra tên, loại, giá >= 0,\nthời lượng 1-480 phút, độ dài mô tả;
+  backward :Thông báo lỗi tại trường tương ứng;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Lưu dịch vụ mới;
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml
+
+
+@startuml AD-2.27b-SuaNgungDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Sửa / ngừng cung cấp dịch vụ
+
+|Quản trị viên|
+start
+:Tìm kiếm theo từ khóa, loại dịch vụ;
+|Hệ thống|
+:Tìm dịch vụ (kể cả đã ngừng);
+if (Có kết quả?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách dịch vụ;
+|Quản trị viên|
+:Chọn dịch vụ, sửa thông tin hoặc chuyển\ntrạng thái Ngừng cung cấp, nhấn Lưu;
+|Hệ thống|
+:Tìm dịch vụ theo mã;
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+elseif (Dữ liệu hợp lệ?) then (không)
+  :Thông báo lỗi dữ liệu;
+  stop
+else (có)
+  :Lưu thông tin mới;
+  note right
+    Dịch vụ ngừng cung cấp không hiện
+    với khách và không đặt lịch được.
+    Lịch hẹn cũ giữ nguyên giá đã chốt.
+  end note
+  :Thông báo thành công;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.27c-QuanLyLoaiDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm / đổi tên loại dịch vụ
+
+|Quản trị viên|
+start
+repeat
+  :Nhập tên loại dịch vụ (mới hoặc đổi tên)\nvà nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra tên loại dịch vụ;
+  backward :Thông báo nhập tên loại dịch vụ;
+repeat while (Tên trống?) is (có) not (không)
+if (Thêm mới hay đổi tên?) then (thêm mới)
+  :Tạo loại dịch vụ;
+else (đổi tên)
+  :Cập nhật tên loại dịch vụ;
+endif
+:Lấy lại danh sách loại dịch vụ;
+:Thông báo thành công, cập nhật danh sách;
+stop
+@enduml

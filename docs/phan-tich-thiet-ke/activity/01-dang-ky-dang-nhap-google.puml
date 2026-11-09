@@ -1,0 +1,58 @@
+' 1. Đăng ký và đăng nhập bằng Google
+' Biểu đồ hoạt động, làn bơi: Tác nhân - Hệ thống - Hệ thống ngoài
+
+@startuml AD-01a-DangKyDangNhapGoogle
+!include _style.iuml
+title Biểu đồ hoạt động: Đăng ký và đăng nhập bằng Google
+
+|Người dùng|
+start
+:Nhấn Đăng nhập bằng Google;
+|Google|
+:Mở cửa sổ đăng nhập Google;
+|Người dùng|
+:Chọn tài khoản Google,\nđồng ý chia sẻ thông tin;
+|Google|
+:Trả mã xác thực;
+|Hệ thống|
+:Kiểm tra mã xác thực với Google;
+if (Mã hợp lệ và email đã xác minh?) then (không)
+  :Thông báo đăng nhập thất bại;
+  stop
+endif
+:Tìm tài khoản theo mã Google hoặc email;
+if (Đã có tài khoản?) then (chưa)
+  :Tạo tài khoản mới vai trò Khách hàng,\nlấy họ tên, ảnh từ Google;
+else (có)
+  if (Tài khoản bị khóa?) then (có)
+    :Thông báo tài khoản bị khóa,\nđề nghị liên hệ quản trị viên;
+    stop
+  endif
+  if (Thiếu mã Google, họ tên hoặc ảnh?) then (có)
+    :Bổ sung thông tin từ Google;
+  endif
+endif
+:Hủy các phiên đăng nhập cũ;
+:Tạo phiên đăng nhập mới;
+if (Vai trò?) then (Khách hàng)
+  :Chuyển về trang đang xem;
+else (Bác sĩ, Y tá,\nQuản trị viên)
+  :Chuyển tới cổng riêng theo vai trò;
+endif
+stop
+@enduml
+
+
+@startuml AD-01b-DangXuat
+!include _style.iuml
+title Biểu đồ hoạt động: Đăng xuất
+
+|Người dùng|
+start
+:Nhấn Đăng xuất;
+|Hệ thống|
+:Vô hiệu hóa phiên đăng nhập hiện tại;
+:Xóa thông tin đăng nhập trên trình duyệt;
+:Chuyển về trang chủ;
+stop
+@enduml

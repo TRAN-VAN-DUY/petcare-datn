@@ -1,0 +1,72 @@
+' 2.28 Quản lý lịch làm việc của nhân viên
+
+@startuml AD-2.28a-CapNhatGioLam
+!include _style.iuml
+title Biểu đồ hoạt động: Xem và cập nhật giờ làm việc của bác sĩ
+
+|Quản trị viên|
+start
+:Chọn tuần, chọn bác sĩ;
+|Hệ thống|
+:Lấy danh sách bác sĩ đang hoạt động;
+:Lấy giờ làm theo thứ và buổi nghỉ\nđã duyệt trong tuần;
+:Hiển thị thời khóa biểu tuần;
+|Quản trị viên|
+repeat
+  :Nhấn Sửa giờ làm, chọn các thứ làm việc,\ngiờ bắt đầu, giờ kết thúc và nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra là bác sĩ, thứ hợp lệ,\ngiờ bắt đầu < giờ kết thúc;
+  if (Dữ liệu hợp lệ?) then (không)
+    :Thông báo lỗi dữ liệu;
+  else (có)
+    :Lấy lịch hẹn sắp tới của bác sĩ;
+    :Tìm lịch hẹn nằm ngoài giờ làm mới;
+    if (Có lịch hẹn bị ảnh hưởng?) then (có)
+      :Thông báo danh sách lịch hẹn bị ảnh hưởng,\ncần hủy hoặc chuyển trước;
+    endif
+  endif
+repeat while (Lưu được?) is (chưa) not (được)
+:Thay toàn bộ giờ làm theo thứ của bác sĩ;
+:Thông báo thành công, vẽ lại thời khóa biểu;
+stop
+@enduml
+
+
+@startuml AD-2.28b-DuyetNghi
+!include _style.iuml
+title Biểu đồ hoạt động: Duyệt / từ chối yêu cầu nghỉ
+
+|Quản trị viên|
+start
+:Mở danh sách yêu cầu nghỉ, lọc theo trạng thái;
+|Hệ thống|
+:Lấy danh sách yêu cầu nghỉ;
+while (Còn yêu cầu chưa bị từ chối chưa xét?) is (còn)
+  :Kiểm tra có lịch hẹn trong buổi nghỉ;
+  :Kiểm tra vượt 1 buổi nghỉ / tuần;
+endwhile (hết)
+if (Có yêu cầu?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách kèm cảnh báo;
+|Quản trị viên|
+:Chọn yêu cầu, chọn Duyệt hoặc Từ chối,\nnhập lý do từ chối / ghi chú;
+|Hệ thống|
+:Lấy yêu cầu nghỉ;
+if (Từ chối mà không có lý do?) then (có)
+  :Thông báo nhập lý do từ chối;
+  stop
+elseif (Yêu cầu đã được xử lý trước đó?) then (có)
+  :Thông báo lỗi đã xử lý;
+  stop
+else (không)
+  :Cập nhật trạng thái, người duyệt,\nthời điểm duyệt;
+  note right
+    Buổi nghỉ đã duyệt được loại khỏi
+    các khung giờ khách có thể đặt.
+  end note
+  :Thông báo thành công, làm mới danh sách;
+endif
+stop
+@enduml

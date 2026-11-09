@@ -1,0 +1,123 @@
+' 2.16 Xem và theo dõi lịch hẹn của người dùng
+
+@startuml AD-2.16a-XemLichHenCuaToi
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách và chi tiết lịch hẹn của tôi
+
+|Khách hàng|
+start
+:Mở trang Lịch hẹn của tôi;
+|Hệ thống|
+:Tìm lịch hẹn của khách;
+:Chia lịch hẹn theo tab Sắp tới, Đã xong, Đã hủy;
+|Khách hàng|
+:Chọn tab;
+|Hệ thống|
+if (Tab có lịch hẹn?) then (không)
+  :Hiển thị trạng thái rỗng, gợi ý đặt lịch;
+  stop
+endif
+:Hiển thị danh sách: ngày giờ, bé, bác sĩ,\ntrạng thái, thanh toán;
+|Khách hàng|
+:Chọn một lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và dịch vụ;
+if (Lịch hẹn thuộc khách?) then (không)
+  :Thông báo không tìm thấy;
+  stop
+endif
+:Lấy hồ sơ khám (ghi chú của bác sĩ nếu đã khám);
+:Lấy đánh giá đã gửi;
+:Hiển thị tiến độ dịch vụ, ghi chú khám,\ntrạng thái thanh toán, nút Thanh toán / Hủy / Đánh giá;
+stop
+@enduml
+
+
+@startuml AD-2.16b-HuyLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Khách hàng hủy lịch hẹn
+
+|Khách hàng|
+start
+:Chọn lịch hẹn, nhấn Hủy lịch;
+|Hệ thống|
+:Hiển thị hộp thoại nhập lý do hủy;
+|Khách hàng|
+:Nhập lý do và xác nhận;
+|Hệ thống|
+:Lấy lịch hẹn;
+if (Lịch hẹn thuộc khách?) then (không)
+  :Thông báo lỗi không có quyền;
+  stop
+elseif (Đã bắt đầu khám, đã thanh toán\nhoặc đã tới giờ hẹn?) then (có)
+  :Thông báo liên hệ phòng khám để hủy;
+  stop
+else (không)
+  :Cập nhật trạng thái Đã hủy kèm lý do;
+  :Thông báo hủy thành công, cập nhật danh sách;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.16c-DanhGiaDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Đánh giá dịch vụ sau khi khám
+
+|Khách hàng|
+start
+:Mở lịch hẹn đã hoàn thành (từ danh sách\nhoặc từ thông báo mời đánh giá);
+|Hệ thống|
+:Hiển thị form đánh giá cho từng dịch vụ;
+|Khách hàng|
+repeat
+  :Chọn số sao, nhập nhận xét và nhấn Gửi;
+  |Hệ thống|
+  :Lấy lịch hẹn và dịch vụ;
+  if (Thuộc khách và đã hoàn thành?) then (không)
+    :Thông báo chỉ đánh giá được lịch đã khám xong;
+    stop
+  endif
+  :Kiểm tra sao trong 1-5, dịch vụ thuộc lịch hẹn,\nnhận xét tối đa 1.000 ký tự;
+  backward :Thông báo lỗi;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+repeat
+  :Lưu đánh giá của một dịch vụ\n(gửi lại thì sửa đánh giá cũ);
+repeat while (Còn dịch vụ được đánh giá?) is (còn) not (hết)
+:Đánh dấu đã đọc thông báo mời đánh giá;
+:Hiển thị lời cảm ơn;
+stop
+@enduml
+
+
+@startuml AD-2.16d-TheoDoiThongBao
+!include _style.iuml
+title Biểu đồ hoạt động: Theo dõi thông báo về lịch hẹn
+
+|Khách hàng|
+start
+note right
+  Thông báo được tạo khi lịch hẹn đặt thành công,
+  thanh toán xong, bị đổi lịch, bị hủy,
+  hoặc khám xong (mời đánh giá).
+end note
+:Nhấn chuông thông báo;
+|Hệ thống|
+:Lấy thông báo mới nhất và số chưa đọc;
+if (Có thông báo?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách, đánh dấu thông báo chưa đọc;
+|Khách hàng|
+:Chọn một thông báo hoặc nhấn\nĐánh dấu tất cả đã đọc;
+|Hệ thống|
+if (Thao tác?) then (Chọn một thông báo)
+  :Cập nhật thông báo đã đọc;
+  :Mở lịch hẹn liên quan;
+else (Đánh dấu tất cả)
+  :Cập nhật mọi thông báo của khách đã đọc;
+  :Xóa số đếm chưa đọc;
+endif
+stop
+@enduml

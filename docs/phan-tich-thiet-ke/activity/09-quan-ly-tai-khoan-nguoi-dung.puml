@@ -1,0 +1,80 @@
+' 2.25 Quản lý tài khoản người dùng (khách hàng)
+
+@startuml AD-2.25a-XemTaiKhoanNguoiDung
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách và chi tiết tài khoản người dùng
+
+|Quản trị viên|
+start
+:Mở trang quản lý người dùng,\nnhập từ khóa, chọn trạng thái;
+|Hệ thống|
+:Tìm tài khoản vai trò khách hàng theo bộ lọc;
+if (Có kết quả?) then (không)
+  :Thông báo không có tài khoản phù hợp;
+  stop
+endif
+:Hiển thị danh sách;
+|Quản trị viên|
+:Chọn một tài khoản;
+|Hệ thống|
+:Lấy thông tin tài khoản;
+:Lấy thú cưng của khách;
+:Lấy lịch hẹn gần đây của khách;
+:Hiển thị thông tin, thú cưng, lịch hẹn;
+stop
+@enduml
+
+
+@startuml AD-2.25b-CapNhatTaiKhoanNguoiDung
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật thông tin tài khoản người dùng
+
+|Quản trị viên|
+start
+:Chọn tài khoản, nhấn Sửa;
+|Hệ thống|
+:Hiển thị form với thông tin hiện tại;
+|Quản trị viên|
+repeat
+  :Sửa họ tên, số điện thoại, địa chỉ,\nảnh đại diện và nhấn Lưu;
+  |Hệ thống|
+  :Tìm tài khoản khách hàng;
+  if (Tìm thấy và là khách hàng?) then (không)
+    :Thông báo lỗi không tìm thấy;
+    stop
+  endif
+  :Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng;
+  backward :Thông báo lỗi tại trường tương ứng;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Lưu thông tin mới;
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml
+
+
+@startuml AD-2.25c-KhoaMoKhoaTaiKhoan
+!include _style.iuml
+title Biểu đồ hoạt động: Khóa / mở khóa tài khoản người dùng
+
+|Quản trị viên|
+start
+:Chọn tài khoản, nhấn Khóa hoặc Mở khóa;
+|Hệ thống|
+:Hiển thị hộp thoại xác nhận;
+|Quản trị viên|
+if (Xác nhận?) then (không)
+  stop
+endif
+|Hệ thống|
+:Tìm tài khoản khách hàng;
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Cập nhật trạng thái (Hoạt động / Bị khóa);
+if (Là thao tác khóa?) then (có)
+  :Hủy mọi phiên đăng nhập của tài khoản;
+endif
+:Thông báo thành công, cập nhật trạng thái;
+stop
+@enduml
