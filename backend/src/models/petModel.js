@@ -49,7 +49,7 @@ export const PetModel = {
        (SELECT COUNT(*) FROM appointments a WHERE a.pet_id = p.id AND a.status = 'COMPLETED') AS visit_count,
        (SELECT MAX(a.start_at) FROM appointments a WHERE a.pet_id = p.id AND a.status = 'COMPLETED') AS last_visit
        FROM pets p JOIN users u ON u.id = p.owner_id
-       ${keyword ? 'WHERE p.name LIKE ? OR u.full_name LIKE ?' : ''} ORDER BY p.id DESC LIMIT 200`,
+       ${keyword ? 'WHERE p.name LIKE ? OR u.full_name LIKE ?' : ''} ORDER BY p.id DESC LIMIT 3000`,
       keyword ? [`%${keyword}%`, `%${keyword}%`] : [],
     ),
 };

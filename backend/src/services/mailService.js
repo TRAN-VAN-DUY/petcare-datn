@@ -39,11 +39,17 @@ const layout = (title, body) => `
     <p style="color:#666;font-size:13px">${env.smtp.fromName} · Hotline ${env.clinicHotline}</p>
   </div>`;
 
+// Phương thức và trạng thái thanh toán hiện trong email: online đã trả thì "Đã thanh toán online", tại quầy thì "Thanh toán tại quầy".
+export function paymentLabel(a) {
+  if (a.payment_method === 'ONLINE') return a.payment_status === 'PAID' ? 'Đã thanh toán online' : 'Thanh toán online (chưa thanh toán)';
+  return a.payment_status === 'PAID' ? 'Đã thanh toán tại quầy' : 'Thanh toán tại quầy';
+}
+
 const appointmentTable = (a, services) => `
   <p>Thú cưng: <b>${a.pet_name}</b><br>Bác sĩ: <b>${a.doctor_name}</b><br>
   Thời gian: <b>${a.start_at.slice(0, 16)}</b> – ${a.end_at.slice(11, 16)}</p>
   <ul>${services.map((s) => `<li>${s.service_name} – ${money(s.price)}</li>`).join('')}</ul>
-  <p>Tổng tiền: <b>${money(a.total_amount)}</b></p>`;
+  <p>Tổng tiền: <b>${money(a.total_amount)}</b><br>Phương thức thanh toán: <b>${paymentLabel(a)}</b></p>`;
 
 // Địa chỉ không có thật (dữ liệu demo, tài khoản kiểm thử): không gửi để tránh thư báo lỗi "không tìm thấy địa chỉ".
 const NON_DELIVERABLE = /@(example\.(com|net|org)|localhost)$|\.(local|test|invalid|example|localhost)$/i;
@@ -74,7 +80,8 @@ export const MailService = {
       layout(
         'Đặt lịch thành công',
         `${appointmentTable(a, services)}
-         <p>Hình thức thanh toán: ${a.payment_method === 'ONLINE' ? 'Thanh toán online' : 'Thanh toán tại quầy'}</p>
+         ${a.payment_method === 'ONLINE' && a.payment_status !== 'PAID'
+           ? `<p><a href="${env.frontendUrl}/lich-hen/${a.id}/thanh-toan">Thanh toán bằng mã QR</a> để giữ lịch, hoặc trả tại quầy khi đến.</p>` : ''}
          <p><a href="${env.frontendUrl}/lich-hen/${a.id}">Xem lịch hẹn</a></p>`,
       ),
     );
@@ -84,7 +91,7 @@ export const MailService = {
     send(
       a.customer_email,
       `Thanh toán thành công lịch hẹn #${a.id}`,
-      layout('Thanh toán thành công', `${appointmentTable(a, services)}<p>Trạng thái: <b>Đã thanh toán</b></p>`),
+      layout('Thanh toán thành công', appointmentTable(a, services)),
     );
   },
 

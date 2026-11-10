@@ -237,7 +237,9 @@ try {
   r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: nextMon, session: 'MORNING', reason: 'x' });
   check('không đăng ký trùng buổi', r.status === 400, r.message);
   r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: addDays(nextMon, 1), session: 'AFTERNOON', reason: 'x' });
-  check('buổi thứ 2 trong tuần vẫn gửi được, chờ Admin xem cảnh báo', r.status === 201, r.message);
+  check('buổi thứ 2 trong tuần cần bác sĩ xác nhận', r.status === 409 && r.code === 'EXTRA_LEAVE_NEEDS_CONFIRM', r.message);
+  r = await call(doctor, 'POST', '/doctor/leaves', { leaveDate: addDays(nextMon, 1), session: 'AFTERNOON', reason: 'x', confirmExtra: true });
+  check('xác nhận thì gửi được buổi thứ 2', r.status === 201, r.message);
   r = await call(admin, 'GET', `/admin/leaves?doctorId=${doctor.id}`);
   check('admin thấy cảnh báo 2 buổi trong tuần', r.data.length === 2 && r.data.every((l) => l.overWeeklyLimit && Number(l.week_count) === 2));
   await call(admin, 'PUT', `/admin/leaves/${r.data.find((l) => l.id !== leaveId).id}`, { status: 'REJECTED', rejectReason: 'Quá 1 buổi/tuần' });

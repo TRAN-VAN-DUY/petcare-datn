@@ -312,14 +312,15 @@ const paths = {
   '/doctor/leaves': {
     post: op('Bác sĩ', 'Đăng ký nghỉ (tuần sau trở đi, quy định 1 buổi/tuần)', {
       auth: 'DOCTOR',
-      description: 'Vượt 1 buổi/tuần vẫn ghi nhận; Admin thấy cảnh báo `overWeeklyLimit` khi duyệt.',
+      description: 'Tuần đó đã có buổi nghỉ thì trả 409, `code: EXTRA_LEAVE_NEEDS_CONFIRM`. Bác sĩ xác nhận thì gửi lại với `confirmExtra: true`; Admin sẽ thấy cảnh báo `overWeeklyLimit`.',
       requestBody: body(
         {
           leaveDate: { type: 'string', format: 'date' }, session: { type: 'string', enum: ['MORNING', 'AFTERNOON'] }, reason: { type: 'string', maxLength: 500 },
-          note: { type: 'string', maxLength: 500, description: 'Ghi chú thêm: người trực thay, cách liên hệ' },
+          note: { type: 'string', maxLength: 500, description: 'Ghi chú thêm: người trực thay, cách liên hệ' }, confirmExtra: { type: 'boolean' },
         },
         ['leaveDate', 'session', 'reason'],
       ),
+      responses: { 409: err('Vượt quy định 1 buổi/tuần, cần xác nhận (code EXTRA_LEAVE_NEEDS_CONFIRM)') },
     }),
   },
   '/doctor/appointments': { get: op('Bác sĩ', 'Lịch hẹn được giao', { auth: 'DOCTOR', params: APPOINTMENT_FILTERS, data: arr(ref('Appointment')) }) },
@@ -546,7 +547,7 @@ const schemas = {
     type: 'object',
     properties: {
       status: { type: 'boolean', example: false }, message: { type: 'string', example: 'Vui lòng đăng nhập' },
-      code: { type: 'string', description: 'Mã lỗi riêng, chỉ có ở một số lỗi' },
+      code: { type: 'string', description: 'Mã lỗi riêng, chỉ có ở một số lỗi (ví dụ EXTRA_LEAVE_NEEDS_CONFIRM)' },
     },
   },
   Role: { type: 'string', enum: ['CUSTOMER', 'DOCTOR', 'NURSE', 'ADMIN'] },

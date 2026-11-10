@@ -17,7 +17,7 @@ export const env = {
   db: {
     host: process.env.DB_HOST || 'localhost',
     port: num(process.env.DB_PORT, 3306),
-    user: process.env.DB_USER || 'thu_cung_user',
+    user: process.env.DB_USER || 'sangbx',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'thu_cung',
     // Múi giờ cho NOW()/CURRENT_TIMESTAMP trong MySQL (Aiven mặc định UTC)
