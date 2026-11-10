@@ -36,9 +36,11 @@ export function NotificationBell() {
   const [readVersion, setReadVersion] = useState(0);
 
   const items = useMemo(() => {
-    if (!user || !data) return [];
-    const local = appts ? deriveFromAppointments(user.id, appts, data.items) : [];
-    return sortBell([...data.items.map(fromServer), ...local]);
+    if (!user) return [];
+    // API thông báo lỗi hoặc chưa trả về thì vẫn hiện thông báo dựng từ lịch hẹn
+    const server = data?.items ?? [];
+    const local = appts ? deriveFromAppointments(user.id, appts, server) : [];
+    return sortBell([...server.map(fromServer), ...local]);
     // readVersion: tính lại sau khi đánh dấu đã đọc thông báo dựng tại trình duyệt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, data, appts, readVersion]);

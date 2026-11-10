@@ -55,8 +55,8 @@ const providers = {
         orderCode,
         amount: appointment.total_amount,
         description: transferCode(appointment.id).slice(0, 25),
-        returnUrl: `${env.frontendUrl}/lich-hen/${appointment.id}?payment=success`,
-        cancelUrl: `${env.frontendUrl}/lich-hen/${appointment.id}?payment=cancel`,
+        returnUrl: `${env.frontendUrl}/lich-hen?payment=success`,
+        cancelUrl: `${env.frontendUrl}/lich-hen?payment=cancel`,
       });
       await PaymentModel.create({
         appointmentId: appointment.id, orderCode, amount: appointment.total_amount, method,

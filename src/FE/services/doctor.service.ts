@@ -24,6 +24,8 @@ export type RegisterLeaveInput = {
   leaveDate: string;
   session: LeaveSession;
   reason: string;
+  /** Tuần đó đã có buổi nghỉ: bác sĩ xác nhận vẫn gửi, Admin sẽ thấy cảnh báo */
+  confirmExtra?: boolean;
 };
 
 /** Các API của cổng bác sĩ (/doctor/*), cần đăng nhập vai trò bác sĩ */

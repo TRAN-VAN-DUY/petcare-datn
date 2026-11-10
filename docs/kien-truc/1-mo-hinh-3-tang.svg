@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 820" width="1040" height="820" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="820" fill="#FFFFFF"/>
+  <text x="40" y="36" font-size="17" font-weight="700" fill="#0D1A17">Hình 1. Mô hình kiến trúc Client – Server 3 tầng của hệ thống PetCare Clinic</text>
+  <text x="40" y="58" font-size="12" fill="#5C6F69">Người dùng → trình duyệt (tầng trình bày) → máy chủ ứng dụng (tầng nghiệp vụ) → cơ sở dữ liệu (tầng dữ liệu)</text>
+
+  <!-- Người dùng -->
+  <text x="96" y="106" font-size="13" font-weight="700" fill="#0D1A17">Người dùng</text>
+  <text x="96" y="124" font-size="11" fill="#5C6F69">4 vai trò truy cập</text>
+  <g fill="#94A3B8">
+    <circle cx="324" cy="88" r="8"/><path d="M311 116Q311 100 324 100Q337 100 337 116Z"/>
+    <circle cx="438" cy="88" r="8"/><path d="M425 116Q425 100 438 100Q451 100 451 116Z"/>
+    <circle cx="552" cy="88" r="8"/><path d="M539 116Q539 100 552 100Q565 100 565 116Z"/>
+    <circle cx="666" cy="88" r="8"/><path d="M653 116Q653 100 666 100Q679 100 679 116Z"/>
+  </g>
+  <g font-size="11.5" fill="#0D1A17" text-anchor="middle">
+    <text x="324" y="134">Khách hàng</text><text x="438" y="134">Bác sĩ</text><text x="552" y="134">Y tá</text><text x="666" y="134">Quản trị viên</text>
+  </g>
+  <g fill="none" stroke="#475569" stroke-width="1.2">
+    <path d="M324 142V168" marker-end="url(#a)"/><path d="M438 142V168" marker-end="url(#a)"/>
+    <path d="M552 142V168" marker-end="url(#a)"/><path d="M666 142V168" marker-end="url(#a)"/>
+  </g>
+
+  <!-- Ngoặc Client / Server -->
+  <g fill="none" stroke="#64748B" stroke-width="1.25">
+    <path d="M84 170H74V330H84"/>
+    <path d="M84 400H74V770H84"/>
+  </g>
+  <text transform="translate(62 250) rotate(-90)" text-anchor="middle" font-weight="700" fill="#475569" letter-spacing="1.5">CLIENT</text>
+  <text transform="translate(62 585) rotate(-90)" text-anchor="middle" font-weight="700" fill="#475569" letter-spacing="1.5">SERVER</text>
+
+  <!-- Tầng 1: trình bày -->
+  <rect x="96" y="170" width="640" height="160" rx="8" fill="#EAF2FF" stroke="#3B6FD8" stroke-width="1.5"/>
+  <text x="112" y="202" font-size="15" font-weight="700" fill="#0D1A17">Tầng trình bày</text>
+  <text x="112" y="220" font-size="11.5" fill="#3B6FD8">Presentation tier</text>
+  <g font-size="11.5" fill="#475569">
+    <text x="112" y="244">Ứng dụng web ReactJS</text>
+    <text x="112" y="260">chạy trong trình duyệt</text>
+    <text x="112" y="276">của người dùng</text>
+  </g>
+  <g fill="#FFFFFF" stroke="#3B6FD8" stroke-width="1">
+    <rect x="272" y="182" width="104" height="32" rx="6"/><rect x="386" y="182" width="104" height="32" rx="6"/>
+    <rect x="500" y="182" width="104" height="32" rx="6"/><rect x="614" y="182" width="104" height="32" rx="6"/>
+  </g>
+  <g font-size="11.5" fill="#0D1A17" text-anchor="middle">
+    <text x="324" y="202">Trang khách hàng</text><text x="438" y="202">Cổng bác sĩ</text>
+    <text x="552" y="202">Cổng y tá</text><text x="666" y="202">Trang quản trị</text>
+  </g>
+  <g fill="#DCE8FB" stroke="#3B6FD8" stroke-width="1">
+    <rect x="272" y="230" width="136" height="50" rx="6"/><rect x="428" y="230" width="136" height="50" rx="6"/><rect x="584" y="230" width="136" height="50" rx="6"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="340" y="251" font-size="12" font-weight="600" fill="#0D1A17">Giao diện</text>
+    <text x="340" y="268" font-size="11" fill="#475569">trang, thành phần</text>
+    <text x="496" y="251" font-size="12" font-weight="600" fill="#0D1A17">Quản lý dữ liệu</text>
+    <text x="496" y="268" font-size="11" fill="#475569">bộ nhớ đệm truy vấn</text>
+    <text x="652" y="251" font-size="12" font-weight="600" fill="#0D1A17">Gọi API</text>
+    <text x="652" y="268" font-size="11" fill="#475569">HTTP client, giữ phiên</text>
+  </g>
+  <g fill="none" stroke="#3B6FD8" stroke-width="1.2">
+    <path d="M410 255H426" marker-end="url(#a)"/><path d="M566 255H582" marker-end="url(#a)"/>
+  </g>
+  <text x="272" y="312" font-size="11" font-style="italic" fill="#475569">Chỉ hiển thị và nhận thao tác; mọi quy tắc nghiệp vụ nằm ở máy chủ.</text>
+
+  <!-- Tầng 1 ↔ tầng 2 -->
+  <g fill="none" stroke="#475569" stroke-width="1.4">
+    <path d="M330 332V398" marker-end="url(#a)"/>
+    <path d="M640 398V332" marker-end="url(#a)"/>
+    <path d="M330 602V658" marker-end="url(#a)"/>
+    <path d="M640 658V602" marker-end="url(#a)"/>
+  </g>
+  <g font-size="11.5" fill="#475569">
+    <text x="340" y="360" font-weight="600" fill="#0D1A17">Yêu cầu HTTP (REST API)</text>
+    <text x="340" y="376">qua Internet, giao thức HTTPS</text>
+    <text x="650" y="360" font-weight="600" fill="#0D1A17">Phản hồi JSON</text>
+    <text x="650" y="376">dữ liệu hoặc thông báo lỗi</text>
+    <text x="340" y="634" font-weight="600" fill="#0D1A17">Truy vấn SQL</text>
+    <text x="650" y="634" font-weight="600" fill="#0D1A17">Kết quả truy vấn</text>
+  </g>
+
+  <!-- Tầng 2: nghiệp vụ -->
+  <rect x="96" y="400" width="640" height="200" rx="8" fill="#ECF8F3" stroke="#0C8E6C" stroke-width="1.5"/>
+  <text x="112" y="432" font-size="15" font-weight="700" fill="#0D1A17">Tầng nghiệp vụ</text>
+  <text x="112" y="450" font-size="11.5" fill="#0C8E6C">Application tier</text>
+  <g font-size="11.5" fill="#475569">
+    <text x="112" y="474">Máy chủ Node.js + Express,</text>
+    <text x="112" y="490">một ứng dụng nguyên khối</text>
+    <text x="112" y="506">cung cấp REST API</text>
+  </g>
+  <text x="272" y="422" font-size="10.5" font-weight="600" fill="#0C8E6C" letter-spacing="1">XỬ LÝ MỘT YÊU CẦU</text>
+  <g fill="#D3EFE4" stroke="#0C8E6C" stroke-width="1">
+    <rect x="272" y="430" width="100" height="46" rx="6"/><rect x="388" y="430" width="100" height="46" rx="6"/>
+    <rect x="504" y="430" width="100" height="46" rx="6"/><rect x="620" y="430" width="100" height="46" rx="6"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="322" y="449" font-size="12" font-weight="600" fill="#0D1A17">Định tuyến</text>
+    <text x="322" y="466" font-size="11" fill="#475569">nhận yêu cầu</text>
+    <text x="438" y="449" font-size="12" font-weight="600" fill="#0D1A17">Kiểm tra</text>
+    <text x="438" y="466" font-size="11" fill="#475569">đăng nhập, quyền</text>
+    <text x="554" y="449" font-size="12" font-weight="600" fill="#0D1A17">Xử lý</text>
+    <text x="554" y="466" font-size="11" fill="#475569">quy tắc nghiệp vụ</text>
+    <text x="670" y="449" font-size="12" font-weight="600" fill="#0D1A17">Truy cập</text>
+    <text x="670" y="466" font-size="11" fill="#475569">dữ liệu</text>
+  </g>
+  <g fill="none" stroke="#0C8E6C" stroke-width="1.2">
+    <path d="M374 453H386" marker-end="url(#a)"/><path d="M490 453H502" marker-end="url(#a)"/><path d="M606 453H618" marker-end="url(#a)"/>
+  </g>
+  <text x="272" y="502" font-size="10.5" font-weight="600" fill="#0C8E6C" letter-spacing="1">NHÓM CHỨC NĂNG</text>
+  <g fill="#FFFFFF" stroke="#0C8E6C" stroke-width="1">
+    <rect x="272" y="510" width="144" height="30" rx="6"/><rect x="424" y="510" width="144" height="30" rx="6"/><rect x="576" y="510" width="144" height="30" rx="6"/>
+    <rect x="272" y="548" width="144" height="30" rx="6"/><rect x="424" y="548" width="144" height="30" rx="6"/><rect x="576" y="548" width="144" height="30" rx="6"/>
+  </g>
+  <g font-size="11.5" fill="#0D1A17" text-anchor="middle">
+    <text x="344" y="529">Tài khoản, phân quyền</text><text x="496" y="529">Đặt lịch, khung giờ</text><text x="648" y="529">Thanh toán QR</text>
+    <text x="344" y="567">Hồ sơ khám, đánh giá</text><text x="496" y="567">Chat, thông báo</text><text x="648" y="567">Quản trị, nội dung</text>
+  </g>
+
+  <!-- Dịch vụ bên ngoài -->
+  <path d="M738 500H782" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="4 3" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="760" y="492" font-size="10.5" fill="#475569" text-anchor="middle">gọi API</text>
+  <rect x="784" y="400" width="216" height="200" rx="8" fill="#F8FAFC" stroke="#64748B" stroke-width="1.25" stroke-dasharray="5 4"/>
+  <text x="800" y="426" font-size="13" font-weight="700" fill="#0D1A17">Dịch vụ bên ngoài</text>
+  <g font-size="12" font-weight="600" fill="#0D1A17">
+    <text x="800" y="452">payOS / SePay</text>
+    <text x="800" y="481">Gmail SMTP</text>
+    <text x="800" y="510">Google Identity</text>
+    <text x="800" y="539">Gemini</text>
+    <text x="800" y="568">Cloudinary</text>
+  </g>
+  <g font-size="11" fill="#5C6F69">
+    <text x="800" y="465">tạo mã QR, xác nhận thanh toán</text>
+    <text x="800" y="494">gửi email thông báo lịch hẹn</text>
+    <text x="800" y="523">đăng nhập bằng Google</text>
+    <text x="800" y="552">trợ lý trả lời tự động</text>
+    <text x="800" y="581">lưu trữ ảnh</text>
+  </g>
+
+  <!-- Tầng 3: dữ liệu -->
+  <rect x="96" y="660" width="640" height="110" rx="8" fill="#FFF6E8" stroke="#C27C0E" stroke-width="1.5"/>
+  <text x="112" y="692" font-size="15" font-weight="700" fill="#0D1A17">Tầng dữ liệu</text>
+  <text x="112" y="710" font-size="11.5" fill="#C27C0E">Data tier</text>
+  <g font-size="11.5" fill="#475569">
+    <text x="112" y="734">Cơ sở dữ liệu MySQL,</text>
+    <text x="112" y="750">chỉ máy chủ được truy cập</text>
+  </g>
+  <g fill="#FFFFFF" stroke="#C27C0E" stroke-width="1">
+    <rect x="272" y="676" width="144" height="30" rx="6"/><rect x="424" y="676" width="144" height="30" rx="6"/><rect x="576" y="676" width="144" height="30" rx="6"/>
+    <rect x="272" y="716" width="144" height="30" rx="6"/><rect x="424" y="716" width="144" height="30" rx="6"/><rect x="576" y="716" width="144" height="30" rx="6"/>
+  </g>
+  <g font-size="11.5" fill="#0D1A17" text-anchor="middle">
+    <text x="344" y="695">Tài khoản, phiên</text><text x="496" y="695">Thú cưng, hồ sơ khám</text><text x="648" y="695">Dịch vụ, bảng giá</text>
+    <text x="344" y="735">Lịch hẹn, ca làm việc</text><text x="496" y="735">Thanh toán</text><text x="648" y="735">Chat, đánh giá, bài viết</text>
+  </g>
+
+  <text x="520" y="802" text-anchor="middle" font-size="11.5" fill="#475569">Mỗi tầng chỉ làm việc với tầng kề nó: trình duyệt không truy cập thẳng cơ sở dữ liệu, dịch vụ bên ngoài chỉ được gọi từ máy chủ.</text>
+</svg>

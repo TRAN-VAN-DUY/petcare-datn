@@ -89,7 +89,7 @@ async function request<T>(
     throw new ApiError(0, "Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.");
   }
 
-  let json: { status?: boolean; message?: string; data?: T } | null = null;
+  let json: { status?: boolean; message?: string; code?: string; data?: T } | null = null;
   try {
     json = await res.json();
   } catch {
@@ -101,7 +101,7 @@ async function request<T>(
       tokenStore.clear();
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
-    throw new ApiError(res.status, json?.message || "Có lỗi xảy ra, bạn thử lại nhé.");
+    throw new ApiError(res.status, json?.message || "Có lỗi xảy ra, bạn thử lại nhé.", json?.code);
   }
   return json?.data as T;
 }

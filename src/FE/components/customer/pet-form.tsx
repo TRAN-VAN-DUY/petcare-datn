@@ -16,7 +16,7 @@ import { ApiError, errorMessage } from "@/FE/lib/errors";
 import { useSavePetMutation } from "@/FE/hooks/queries/use-customer";
 import { useUploadImage } from "@/FE/hooks/use-upload-image";
 import type { Pet, PetInput } from "@/FE/types";
-import { todayVN } from "@/FE/lib/format";
+import { SPECIES, todayVN } from "@/FE/lib/format";
 import { PetPhotoPicker, shrinkPhoto } from "@/FE/components/customer/pet-photo-picker";
 
 // Form thêm / sửa bé cưng, dùng ở trang Thú cưng của tôi và trang chi tiết từng bé
@@ -26,8 +26,8 @@ const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transit
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-// API lưu loài là chữ tự do (ví dụ "Chó"); gợi ý hai loài phòng khám nhận chính
-const SPECIES_SUGGESTIONS = ["Chó", "Mèo"];
+// API lưu loài bằng tên tiếng Việt (ví dụ "Chó"); danh sách chọn lấy từ SPECIES như nhánh hang
+const SPECIES_OPTIONS = Object.values(SPECIES);
 
 type PetForm = {
   name: string;
@@ -202,19 +202,22 @@ export function PetFormView({ pet, onDone }: { pet: Pet | null; onDone: () => vo
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="p-species">Loài</Label>
-          <Input
-            id="p-species"
-            list="p-species-list"
-            required
-            value={form.species}
-            onChange={(e) => setForm({ ...form, species: e.target.value })}
-            className="h-11 rounded-xl"
-          />
-          <datalist id="p-species-list">
-            {SPECIES_SUGGESTIONS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          <Select value={form.species} onValueChange={(v) => setForm({ ...form, species: v })}>
+            <SelectTrigger id="p-species" className="h-11 rounded-xl">
+              <SelectValue placeholder="Chọn loài" />
+            </SelectTrigger>
+            <SelectContent>
+              {/* Bé cũ có loài ngoài danh sách thì vẫn giữ để không mất dữ liệu khi sửa */}
+              {(SPECIES_OPTIONS.includes(form.species) || !form.species
+                ? SPECIES_OPTIONS
+                : [form.species, ...SPECIES_OPTIONS]
+              ).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor="p-gender">Giới tính</Label>

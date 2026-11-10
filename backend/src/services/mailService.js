@@ -81,8 +81,8 @@ export const MailService = {
         'Đặt lịch thành công',
         `${appointmentTable(a, services)}
          ${a.payment_method === 'ONLINE' && a.payment_status !== 'PAID'
-           ? `<p><a href="${env.frontendUrl}/lich-hen/${a.id}/thanh-toan">Thanh toán bằng mã QR</a> để giữ lịch, hoặc trả tại quầy khi đến.</p>` : ''}
-         <p><a href="${env.frontendUrl}/lich-hen/${a.id}">Xem lịch hẹn</a></p>`,
+           ? `<p><a href="${env.frontendUrl}/lich-hen">Thanh toán bằng mã QR</a> để giữ lịch, hoặc trả tại quầy khi đến.</p>` : ''}
+         <p><a href="${env.frontendUrl}/lich-hen">Xem lịch hẹn</a></p>`,
       ),
     );
   },
@@ -103,7 +103,7 @@ export const MailService = {
         'Dịch vụ đã hoàn tất',
         `${appointmentTable(a, services)}
          <p>Cảm ơn bạn đã tin tưởng. Xem hồ sơ khám tại <a href="${env.frontendUrl}/thu-cung/${a.pet_id}">trang thú cưng</a>.</p>
-         <p>Bạn thấy dịch vụ thế nào? <a href="${env.frontendUrl}/lich-hen/${a.id}#danh-gia">Đánh giá dịch vụ</a> để phòng khám phục vụ tốt hơn.</p>`,
+         <p>Bạn thấy dịch vụ thế nào? <a href="${env.frontendUrl}/lich-hen">Đánh giá dịch vụ</a> để phòng khám phục vụ tốt hơn.</p>`,
       ),
     );
   },

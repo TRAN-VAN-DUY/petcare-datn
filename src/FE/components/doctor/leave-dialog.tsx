@@ -19,6 +19,7 @@ import {
 } from "@/FE/components/ui/dialog";
 import { Textarea } from "@/FE/components/ui/textarea";
 import { useRegisterLeaveMutation } from "@/FE/hooks/queries/use-doctor";
+import { ApiError } from "@/FE/lib/errors";
 
 // Hộp đăng kí nghỉ một ca. Luôn được gắn ở trang nên nội dung đang gõ vẫn còn khi đóng mở lại.
 export function LeaveDialog({
@@ -36,16 +37,30 @@ export function LeaveDialog({
     reason: "",
   });
 
+  // Tuần đã có buổi nghỉ: backend trả mã EXTRA_LEAVE_NEEDS_CONFIRM, hiện cảnh báo để bác sĩ xác nhận vẫn gửi
+  const [extraWarning, setExtraWarning] = useState<string | null>(null);
+
+  const updateForm = (patch: Partial<LeaveFormState>) => {
+    setLeaveForm((previous) => ({ ...previous, ...patch }));
+    if (patch.date !== undefined || patch.shift !== undefined) setExtraWarning(null);
+  };
+
   const leaveMutation = useRegisterLeaveMutation({
     onSuccess: () => {
       onOpenChange(false);
+      setExtraWarning(null);
       setLeaveForm((previous) => ({ ...previous, reason: "" }));
       toast.success("Đã gửi yêu cầu nghỉ, chờ quản lý duyệt.");
     },
-    onError: (error) =>
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "EXTRA_LEAVE_NEEDS_CONFIRM") {
+        setExtraWarning(error.message);
+        return;
+      }
       toast.error(
         error instanceof Error ? error.message : "Gửi yêu cầu thất bại, vui lòng thử lại.",
-      ),
+      );
+    },
   });
 
   const handleLeaveSubmit = () => {
@@ -57,6 +72,7 @@ export function LeaveDialog({
       leaveDate: leaveForm.date,
       session: leaveForm.shift === "sang" ? "MORNING" : "AFTERNOON",
       reason: leaveForm.reason.trim(),
+      ...(extraWarning ? { confirmExtra: true } : {}),
     });
   };
 
@@ -77,7 +93,7 @@ export function LeaveDialog({
               <DateField
                 ariaLabel="Ngày nghỉ"
                 value={leaveForm.date}
-                onChange={(value) => setLeaveForm((previous) => ({ ...previous, date: value }))}
+                onChange={(value) => updateForm({ date: value })}
                 className="border-slate-300 bg-card text-slate-900"
               />
             </div>
@@ -92,10 +108,7 @@ export function LeaveDialog({
                 id="leave-shift"
                 value={leaveForm.shift}
                 onChange={(event) =>
-                  setLeaveForm((previous) => ({
-                    ...previous,
-                    shift: event.target.value as LeaveFormState["shift"],
-                  }))
+                  updateForm({ shift: event.target.value as LeaveFormState["shift"] })
                 }
                 className="flex h-11 w-full cursor-pointer rounded-md border border-slate-300 bg-card px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -112,9 +125,7 @@ export function LeaveDialog({
             <Textarea
               id="leave-reason"
               value={leaveForm.reason}
-              onChange={(event) =>
-                setLeaveForm((previous) => ({ ...previous, reason: event.target.value }))
-              }
+              onChange={(event) => updateForm({ reason: event.target.value })}
               placeholder="Ví dụ: Được nghỉ để chăm sóc gia đình, đi khám sức khỏe cá nhân..."
               className="min-h-[120px] border-slate-300 bg-card text-slate-900 placeholder:text-slate-500"
             />
@@ -140,6 +151,15 @@ export function LeaveDialog({
               <p>Chưa có lịch nghỉ nào.</p>
             )}
           </div>
+
+          {extraWarning && (
+            <p
+              role="alert"
+              className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+            >
+              {extraWarning}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
@@ -157,7 +177,11 @@ export function LeaveDialog({
             className="min-h-11 bg-primary text-white hover:bg-primary/90"
             onClick={handleLeaveSubmit}
           >
-            {leaveMutation.isPending ? "Đang gửi..." : "Gửi đăng ký"}
+            {leaveMutation.isPending
+              ? "Đang gửi..."
+              : extraWarning
+                ? "Vẫn gửi đăng ký"
+                : "Gửi đăng ký"}
           </Button>
         </DialogFooter>
       </DialogContent>

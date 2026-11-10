@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 560" width="760" height="560" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="760" height="560" fill="#FFFFFF"/>
+  <text x="24" y="34" font-size="16" font-weight="700" fill="#0D1A17">Hình 2. Kiến trúc tổng thể hệ thống PetCare Clinic</text>
+
+  <!-- Đường nối -->
+  <g fill="none" stroke="#475569" stroke-width="1.4">
+    <path d="M260 116V170" marker-end="url(#a)"/>
+    <path d="M260 244V282" marker-end="url(#a)"/>
+    <path d="M260 404V450" marker-end="url(#a)"/>
+    <path d="M496 344H550" marker-end="url(#a)"/>
+  </g>
+  <text x="270" y="148" font-size="11.5" fill="#475569">HTTPS</text>
+  <text x="270" y="268" font-size="11.5" fill="#475569">REST API · JSON · token Bearer</text>
+  <text x="270" y="432" font-size="11.5" fill="#475569">Truy vấn SQL (mysql2)</text>
+  <text x="523" y="334" font-size="11.5" fill="#475569" text-anchor="middle">HTTPS</text>
+
+  <!-- Trình duyệt -->
+  <rect x="24" y="60" width="472" height="56" rx="8" fill="#F8FAFC" stroke="#64748B" stroke-width="1.25"/>
+  <text x="260" y="84" text-anchor="middle" font-weight="600" fill="#0D1A17">Trình duyệt người dùng</text>
+  <text x="260" y="101" text-anchor="middle" font-size="11.5" fill="#475569">Khách hàng · Bác sĩ · Y tá · Admin</text>
+
+  <!-- Frontend -->
+  <rect x="24" y="172" width="472" height="72" rx="8" fill="#EAF2FF" stroke="#3B6FD8" stroke-width="1.5"/>
+  <text x="260" y="196" text-anchor="middle" font-weight="600" fill="#0D1A17">Frontend: React 19 + TanStack Start (TypeScript)</text>
+  <text x="260" y="213" text-anchor="middle" font-size="11.5" fill="#475569">Render trang phía server (SSR), định tuyến bằng tệp</text>
+  <text x="260" y="229" text-anchor="middle" font-size="11.5" fill="#475569">4 lớp: Trang → Giao diện → Logic → Dữ liệu</text>
+
+  <!-- Backend -->
+  <rect x="24" y="284" width="472" height="120" rx="8" fill="#F1FAF6" stroke="#0C8E6C" stroke-width="1.5"/>
+  <text x="40" y="306" font-weight="600" fill="#0D1A17">Backend: Node.js 22 + Express 5</text>
+  <rect x="40" y="316" width="212" height="72" rx="8" fill="#FFFFFF" stroke="#0C8E6C" stroke-width="1.25"/>
+  <text x="146" y="340" text-anchor="middle" font-weight="600" fill="#0D1A17">REST API</text>
+  <text x="146" y="357" text-anchor="middle" font-size="11.5" fill="#475569">Routes → Controller</text>
+  <text x="146" y="373" text-anchor="middle" font-size="11.5" fill="#475569">→ Service → Model</text>
+  <rect x="268" y="316" width="212" height="72" rx="8" fill="#FFFFFF" stroke="#0C8E6C" stroke-width="1.25"/>
+  <text x="374" y="340" text-anchor="middle" font-weight="600" fill="#0D1A17">Socket.IO</text>
+  <text x="374" y="357" text-anchor="middle" font-size="11.5" fill="#475569">Chat và thông báo</text>
+  <text x="374" y="373" text-anchor="middle" font-size="11.5" fill="#475569">theo thời gian thực</text>
+
+  <!-- CSDL -->
+  <rect x="24" y="452" width="472" height="56" rx="8" fill="#FFF6E8" stroke="#C27C0E" stroke-width="1.5"/>
+  <text x="260" y="476" text-anchor="middle" font-weight="600" fill="#0D1A17">Cơ sở dữ liệu MySQL · 18 bảng</text>
+  <text x="260" y="493" text-anchor="middle" font-size="11.5" fill="#475569">Tài khoản, thú cưng, lịch hẹn, hồ sơ khám, thanh toán, chat, đánh giá</text>
+
+  <!-- Dịch vụ ngoài -->
+  <rect x="552" y="156" width="184" height="376" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.25"/>
+  <text x="568" y="178" font-weight="600" fill="#0D1A17">Dịch vụ bên ngoài</text>
+  <g fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.25">
+    <rect x="568" y="188" width="152" height="56" rx="8"/>
+    <rect x="568" y="256" width="152" height="56" rx="8"/>
+    <rect x="568" y="324" width="152" height="56" rx="8"/>
+    <rect x="568" y="392" width="152" height="56" rx="8"/>
+    <rect x="568" y="460" width="152" height="56" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="644" y="212" font-weight="600" fill="#0D1A17">Google Identity</text>
+    <text x="644" y="229" font-size="11.5" fill="#475569">Đăng nhập Google</text>
+    <text x="644" y="280" font-weight="600" fill="#0D1A17">payOS / SePay</text>
+    <text x="644" y="297" font-size="11.5" fill="#475569">Tạo mã QR, webhook</text>
+    <text x="644" y="348" font-weight="600" fill="#0D1A17">Gmail SMTP</text>
+    <text x="644" y="365" font-size="11.5" fill="#475569">Email xác nhận</text>
+    <text x="644" y="416" font-weight="600" fill="#0D1A17">Google Gemini</text>
+    <text x="644" y="433" font-size="11.5" fill="#475569">Chatbot tư vấn</text>
+    <text x="644" y="484" font-weight="600" fill="#0D1A17">Cloudinary</text>
+    <text x="644" y="501" font-size="11.5" fill="#475569">Lưu ảnh tải lên</text>
+  </g>
+</svg>

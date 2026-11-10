@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Mã lỗi nghiệp vụ backend gửi kèm, ví dụ EXTRA_LEAVE_NEEDS_CONFIRM */
+    public code?: string,
   ) {
     super(message);
     this.name = "ApiError";
