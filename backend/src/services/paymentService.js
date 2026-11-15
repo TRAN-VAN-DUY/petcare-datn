@@ -25,9 +25,18 @@ const newOrderCode = () => Number(`${Date.now()}`.slice(-9) + String(Math.floor(
 const transferCode = (appointmentId) => `${env.sepay.codePrefix}${appointmentId}`;
 const CODE_REGEX = () => new RegExp(`${env.sepay.codePrefix}(\\d+)`, 'i');
 
+// Lịch giữ chỗ thanh toán online tự hủy nếu quá thời gian này mà chưa nhận được tiền.
+export const ONLINE_HOLD_MINUTES = 15;
+
 async function onPaid(appointmentId) {
   const changed = await AppointmentModel.markPaid(appointmentId);
-  if (!changed) return;
+  if (!changed) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (a?.status === 'CANCELLED') {
+      console.warn(`[payment] Nhận tiền cho lịch hẹn #${appointmentId} đã hủy. Cần liên hệ khách để hoàn tiền.`);
+    }
+    return;
+  }
   const a = await AppointmentModel.findById(appointmentId);
   MailService.paymentSucceeded(a, await AppointmentModel.services(appointmentId));
   NotificationService.paymentSucceeded(a);
@@ -41,7 +50,13 @@ async function settleSepayTransaction({ content, amount, reference }) {
   if (!match) return { handled: false, reason: 'no payment code' };
   const appointmentId = Number(match[1]);
   const pending = await PaymentModel.latestPendingByAppointment(appointmentId);
-  if (!pending) return { handled: false, reason: 'no pending payment' };
+  if (!pending) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (a?.status === 'CANCELLED' && a.payment_status === 'UNPAID') {
+      console.warn(`[sepay] Nhận ${amount}đ (mã ${reference}) cho lịch hẹn #${appointmentId} đã hủy. Cần liên hệ khách để hoàn tiền.`);
+    }
+    return { handled: false, reason: 'no pending payment' };
+  }
   if (Number(amount) !== pending.amount) return { handled: false, reason: 'amount mismatch' };
   if (await PaymentModel.markPaid(pending.id, { reference })) await onPaid(appointmentId);
   return { handled: true, appointmentId };
@@ -162,6 +177,20 @@ export const PaymentService = {
     } catch (err) {
       console.error(`[${PROVIDER}] Không tra cứu được trạng thái lịch hẹn #${appointmentId}:`, err.message);
     }
+  },
+
+  // Hủy các lịch giữ chỗ thanh toán online quá ONLINE_HOLD_MINUTES phút chưa trả tiền (khách đóng tab mà không bấm dấu X),
+  // để trả lại giờ trống cho bác sĩ. Hỏi nhà cung cấp lần cuối trước khi hủy phòng khi webhook về trễ.
+  async expireOnlineHolds() {
+    const ids = await AppointmentModel.expiredOnlineHolds(ONLINE_HOLD_MINUTES);
+    for (const id of ids) {
+      await PaymentService.syncWithProvider(id);
+      const a = await AppointmentModel.findById(id);
+      if (!a || a.payment_status === 'PAID' || a.status !== 'BOOKED') continue;
+      await AppointmentModel.setStatus(id, 'CANCELLED', `Quá ${ONLINE_HOLD_MINUTES} phút chưa thanh toán online`);
+      await PaymentModel.cancelPendingByAppointment(id);
+    }
+    return ids.length;
   },
 
   // Y tá xác nhận đã nhận tiền (khi khách chuyển sai nội dung, sai số tiền hoặc chưa nhận được thông báo).

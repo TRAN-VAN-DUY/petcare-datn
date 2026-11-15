@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS services (
   description      TEXT NULL,
   process_steps    TEXT NULL,        -- quy trình thực hiện, mỗi bước một dòng
   preparation_notes TEXT NULL,       -- lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng
+  aftercare_notes  TEXT NULL,        -- chăm sóc tại nhà sau khi làm dịch vụ, mỗi ý một dòng
+  target_species   VARCHAR(20) NOT NULL DEFAULT 'ALL', -- loài áp dụng: ALL, Chó, Mèo
   price            INT NOT NULL,
   duration_minutes INT NOT NULL,
   image_url        VARCHAR(500) NULL,
@@ -234,6 +236,9 @@ CREATE TABLE IF NOT EXISTS service_reviews (
   rating         TINYINT NOT NULL,
   comment        VARCHAR(1000) NULL,
   status         ENUM('VISIBLE','HIDDEN') NOT NULL DEFAULT 'VISIBLE',
+  reply          VARCHAR(1000) NULL,   -- phản hồi công khai của phòng khám
+  replied_by     INT NULL,
+  replied_at     DATETIME NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_review_appt_service (appointment_id, service_id),

@@ -7,19 +7,36 @@ import { badRequest, notFound } from '../utils/httpError.js';
 
 const MAX_COMMENT = 1000;
 
-// Đánh giá hiện công khai: bỏ email và id tài khoản của khách.
-const publicReview = ({ customer_email, user_id, appointment_id, status, ...r }) => r;
+// Rút gọn tên khách khi hiện công khai: Nguyễn Thị Hoa → Nguyễn T. Hoa.
+const shortName = (name = '') => {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length <= 2) return name;
+  return [parts[0], ...parts.slice(1, -1).map((p) => `${p[0]}.`), parts.at(-1)].join(' ');
+};
+
+// Đánh giá hiện công khai: bỏ email, id tài khoản của khách và người trả lời; rút gọn tên khách.
+const publicReview = ({ customer_email, user_id, appointment_id, status, replied_by, replied_by_name, customer_name, ...r }) => ({
+  ...r,
+  customer_name: shortName(customer_name),
+});
 
 export const ReviewService = {
   // Điểm trung bình, số lượt theo từng mức sao và các nhận xét của một dịch vụ đang hoạt động.
-  async serviceReviews(serviceId, { limit: rawLimit, offset: rawOffset }) {
+  // Lọc: rating (1–5), withComment=1 (chỉ đánh giá có nhận xét); sort: newest | highest | lowest.
+  async serviceReviews(serviceId, { limit: rawLimit, offset: rawOffset, rating, withComment, sort }) {
     const s = await ServiceModel.findById(serviceId);
     if (!s || s.status !== 'ACTIVE') throw notFound('Không tìm thấy dịch vụ');
     const limit = Math.min(Number(rawLimit) || 10, 50);
     const offset = Math.max(Number(rawOffset) || 0, 0);
     const [summary, items] = await Promise.all([
       ReviewModel.summaryByService(s.id),
-      ReviewModel.listVisibleByService(s.id, { limit, offset }),
+      ReviewModel.listVisibleByService(s.id, {
+        limit,
+        offset,
+        rating: [1, 2, 3, 4, 5].includes(Number(rating)) ? Number(rating) : undefined,
+        withComment: withComment === '1',
+        sort,
+      }),
     ]);
     return { summary, items: items.map(publicReview) };
   },
@@ -46,7 +63,7 @@ export const ReviewService = {
   },
 
   // ---- Admin ----
-  // filter: { serviceId, rating, status, keyword }
+  // filter: { serviceId, rating, status, replied (1 | 0), keyword }
   adminSearch: (filter) => ReviewModel.search(filter),
 
   // Ẩn (HIDDEN) nhận xét không phù hợp hoặc hiện lại (VISIBLE). Không xóa để còn đối chiếu.
@@ -54,6 +71,15 @@ export const ReviewService = {
     if (!['VISIBLE', 'HIDDEN'].includes(status)) throw badRequest('Trạng thái không hợp lệ');
     if (!(await ReviewModel.findById(id))) throw notFound('Không tìm thấy đánh giá');
     await ReviewModel.setStatus(id, status);
+    return ReviewModel.findById(id);
+  },
+
+  // Phản hồi công khai của phòng khám dưới nhận xét. Nội dung rỗng là xóa phản hồi.
+  async reply(id, body, userId) {
+    const reply = String(body?.reply || '').trim();
+    if (reply.length > MAX_COMMENT) throw badRequest(`Phản hồi tối đa ${MAX_COMMENT} ký tự`);
+    if (!(await ReviewModel.findById(id))) throw notFound('Không tìm thấy đánh giá');
+    await ReviewModel.setReply(id, reply || null, userId);
     return ReviewModel.findById(id);
   },
 };

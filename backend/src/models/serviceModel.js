@@ -1,7 +1,8 @@
 import { query, queryOne } from '../config/db.js';
 
 // rating_avg, rating_count: điểm đánh giá trung bình và số lượt (chỉ tính đánh giá đang hiện).
-const SELECT = `SELECT s.id, s.category_id, c.name AS category_name, s.name, s.description, s.process_steps, s.preparation_notes, s.price,
+const SELECT = `SELECT s.id, s.category_id, c.name AS category_name, s.name, s.description, s.process_steps, s.preparation_notes,
+  s.aftercare_notes, s.target_species, s.price,
   s.duration_minutes, s.image_url, s.is_featured, s.status,
   (SELECT ROUND(AVG(r.rating), 1) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_avg,
   (SELECT COUNT(*) FROM service_reviews r WHERE r.service_id = s.id AND r.status = 'VISIBLE') AS rating_count
@@ -39,9 +40,11 @@ export const ServiceModel = {
 
   async create(d) {
     const r = await query(
-      `INSERT INTO services (category_id, name, description, process_steps, preparation_notes, price, duration_minutes, image_url, is_featured, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.price, d.durationMinutes,
+      `INSERT INTO services (category_id, name, description, process_steps, preparation_notes, aftercare_notes, target_species, price,
+       duration_minutes, image_url, is_featured, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.aftercareNotes || null,
+        d.targetSpecies || 'ALL', d.price, d.durationMinutes,
         d.imageUrl || null, d.isFeatured ? 1 : 0, d.status],
     );
     return ServiceModel.findById(r.insertId);
@@ -49,9 +52,10 @@ export const ServiceModel = {
 
   update: (id, d) =>
     query(
-      `UPDATE services SET category_id = ?, name = ?, description = ?, process_steps = ?, preparation_notes = ?, price = ?,
-       duration_minutes = ?, image_url = ?, is_featured = ?, status = ? WHERE id = ?`,
-      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.price, d.durationMinutes,
+      `UPDATE services SET category_id = ?, name = ?, description = ?, process_steps = ?, preparation_notes = ?, aftercare_notes = ?,
+       target_species = ?, price = ?, duration_minutes = ?, image_url = ?, is_featured = ?, status = ? WHERE id = ?`,
+      [d.categoryId, d.name, d.description || null, d.processSteps || null, d.preparationNotes || null, d.aftercareNotes || null,
+        d.targetSpecies || 'ALL', d.price, d.durationMinutes,
         d.imageUrl || null, d.isFeatured ? 1 : 0, d.status, id],
     ),
 

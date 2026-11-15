@@ -5,6 +5,7 @@ import { PetModel } from '../models/petModel.js';
 import { UserModel } from '../models/userModel.js';
 import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { ReviewModel } from '../models/reviewModel.js';
+import { PaymentModel } from '../models/paymentModel.js';
 import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
 import { AuthService } from './authService.js';
@@ -30,6 +31,9 @@ export async function loadServices(serviceIds) {
 }
 
 // Chi tiết lịch hẹn kèm dịch vụ và hồ sơ bệnh án.
+// Quá số phút này so với giờ hẹn mà khách chưa check-in thì hệ thống tự hủy lịch.
+export const NO_SHOW_MINUTES = 15;
+
 export async function getAppointmentDetail(id) {
   const a = await AppointmentModel.findById(id);
   if (!a) throw notFound('Không tìm thấy lịch hẹn');
@@ -104,15 +108,42 @@ export const AppointmentService = {
   searchRecords: ({ keyword, doctorId, paymentStatus, from, to }) => MedicalRecordModel.search({ keyword, doctorId, paymentStatus, from, to }),
 
   // Khách tự hủy lịch: lúc đóng mã QR khi đặt lịch, hoặc trong mục Lịch hẹn của tôi (gửi kèm lý do).
-  // Chỉ lịch chưa khám, chưa thanh toán và chưa tới giờ hẹn.
+  // Chỉ lịch chưa check-in và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền.
   async cancelByCustomer(user, id, body) {
     const a = await getOwnAppointment(user, id);
-    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa bắt đầu khám');
-    if (a.payment_status === 'PAID') throw badRequest('Lịch hẹn đã thanh toán, vui lòng liên hệ phòng khám để hủy');
+    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa check-in, chưa bắt đầu khám');
     if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
     const reason = String(body?.reason ?? '').trim().slice(0, 400);
-    await AppointmentModel.setStatus(a.id, 'CANCELLED', reason ? `Khách hủy: ${reason}` : 'Khách hủy khi đặt lịch');
+    const paid = a.payment_status === 'PAID';
+    const text = [reason ? `Khách hủy: ${reason}` : 'Khách hủy lịch', paid ? '(đã thanh toán, chờ hoàn tiền)' : ''].filter(Boolean).join(' ');
+    await AppointmentModel.setStatus(a.id, 'CANCELLED', text);
+    // Vô hiệu mã QR đang chờ: tiền có về sau cũng không đánh dấu đã thanh toán, không gửi mail
+    await PaymentModel.cancelPendingByAppointment(a.id);
+    // Lịch online chưa trả tiền chỉ là giữ chỗ (đóng mã QR): chưa từng báo bác sĩ hay gửi mail nên không báo hủy.
+    // Lịch đã thật sự đặt (tại quầy, hoặc online đã trả tiền) thì báo bác sĩ giờ đã trống và gửi mail xác nhận hủy.
+    if (a.payment_method === 'COUNTER' || paid) {
+      const detail = await getAppointmentDetail(a.id);
+      NotificationService.appointmentCancelledForDoctor(detail);
+      MailService.appointmentCancelled(detail, detail.services);
+    }
     return null;
+  },
+
+  // Khách không đến: lịch chưa check-in quá NO_SHOW_MINUTES phút so với giờ hẹn thì tự hủy, trả giờ trống cho bác sĩ
+  // (lịch đã hủy không còn tính khi kiểm tra bác sĩ rảnh). Chỉ báo khách và bác sĩ với lịch trong 24 giờ gần đây,
+  // tránh gửi hàng loạt khi server vừa chạy lại sau thời gian dài.
+  async expireNoShows() {
+    const rows = await AppointmentModel.overdueBooked(NO_SHOW_MINUTES);
+    for (const r of rows) {
+      await AppointmentModel.setStatus(r.id, 'CANCELLED', `Khách không đến, quá ${NO_SHOW_MINUTES} phút so với giờ hẹn`);
+      await PaymentModel.cancelPendingByAppointment(r.id);
+      if (!Number(r.recent)) continue;
+      const detail = await getAppointmentDetail(r.id);
+      NotificationService.appointmentCancelled(detail);
+      NotificationService.appointmentCancelledForDoctor(detail);
+      MailService.appointmentCancelled(detail, detail.services);
+    }
+    return rows.length;
   },
 
   // Khách đặt lịch: kiểm tra dữ liệu, khóa lịch bác sĩ trong ngày, kiểm tra lại giờ rảnh rồi mới lưu.
@@ -263,6 +294,7 @@ export const AppointmentService = {
     if (a.status === 'COMPLETED') throw badRequest('Lịch hẹn đã hoàn thành, không thể thay đổi');
     if (status === 'CANCELLED' && !cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
+    if (status === 'CANCELLED') await PaymentModel.cancelPendingByAppointment(appointmentId);
     const detail = await getAppointmentDetail(appointmentId);
     if (status === 'CANCELLED' && a.status !== 'CANCELLED') NotificationService.appointmentCancelled(detail);
     return detail;

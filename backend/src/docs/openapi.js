@@ -144,7 +144,12 @@ const paths = {
   '/services/{id}/reviews': {
     get: op('Công khai', 'Đánh giá của một dịch vụ', {
       description: 'Điểm trung bình, số lượt theo từng mức sao và nhận xét mới nhất (không gồm nhận xét bị Admin ẩn).',
-      params: [idPath(), q('limit', 'Số nhận xét, tối đa 50', { type: 'integer', default: 10 }), q('offset', 'Bỏ qua bao nhiêu nhận xét', { type: 'integer', default: 0 })],
+      params: [
+        idPath(), q('limit', 'Số nhận xét, tối đa 50', { type: 'integer', default: 10 }), q('offset', 'Bỏ qua bao nhiêu nhận xét', { type: 'integer', default: 0 }),
+        q('rating', 'Chỉ lấy đánh giá có số sao này', { type: 'integer', minimum: 1, maximum: 5 }),
+        q('withComment', '1: chỉ lấy đánh giá có nhận xét', { type: 'string', enum: ['1'] }),
+        q('sort', 'Sắp xếp', { type: 'string', enum: ['newest', 'highest', 'lowest'], default: 'newest' }),
+      ],
       data: { type: 'object', properties: { summary: ref('ReviewSummary'), items: arr(ref('PublicReview')) } },
     }),
   },
@@ -264,6 +269,16 @@ const paths = {
   },
   '/me/appointments/{id}': {
     get: op('Khách', 'Chi tiết lịch hẹn (kèm dịch vụ, hồ sơ khám, đánh giá)', { auth: 'CUSTOMER', params: [idPath()], data: ref('AppointmentDetail') }),
+  },
+  '/me/appointments/{id}/cancel': {
+    post: op('Khách', 'Khách tự hủy lịch hẹn', {
+      auth: 'CUSTOMER',
+      description: 'Chỉ lịch chưa check-in (BOOKED) và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền. '
+        + 'Lịch thật sự đã đặt (tại quầy hoặc online đã trả tiền) thì báo bác sĩ và gửi email xác nhận hủy. '
+        + 'Lưu ý: lịch chưa check-in quá 15 phút so với giờ hẹn sẽ được hệ thống tự hủy.',
+      params: [idPath()],
+      requestBody: body({ reason: { type: 'string', maxLength: 400 } }),
+    }),
   },
   '/me/appointments/{id}/payment-qr': {
     post: op('Khách', 'Tạo mã QR thanh toán online', {
@@ -513,12 +528,17 @@ const paths = {
   '/admin/reviews': {
     get: op('Admin', 'Tất cả đánh giá', {
       auth: 'ADMIN',
-      params: [q('serviceId', 'Dịch vụ', { type: 'integer' }), q('rating', 'Số sao', { type: 'integer', minimum: 1, maximum: 5 }), q('status', 'Trạng thái', { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }), q('keyword', 'Tên, email khách hoặc nội dung')],
+      params: [q('serviceId', 'Dịch vụ', { type: 'integer' }), q('rating', 'Số sao', { type: 'integer', minimum: 1, maximum: 5 }), q('status', 'Trạng thái', { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }), q('replied', '1: đã phản hồi, 0: chưa phản hồi', { type: 'string', enum: ['0', '1'] }), q('keyword', 'Tên, email khách hoặc nội dung')],
       data: arr(ref('Review')),
     }),
   },
   '/admin/reviews/{id}/status': {
     put: op('Admin', 'Ẩn hoặc hiện lại đánh giá', { auth: 'ADMIN', params: [idPath()], requestBody: body({ status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] } }, ['status']), data: ref('Review') }),
+  },
+  '/admin/reviews/{id}/reply': {
+    put: op('Admin', 'Phản hồi công khai dưới đánh giá (gửi rỗng để xóa phản hồi)', {
+      auth: 'ADMIN', params: [idPath()], requestBody: body({ reply: { type: 'string', maxLength: 1000 } }), data: ref('Review'),
+    }),
   },
   '/admin/posts': {
     get: op('Admin', 'Tất cả bài viết (kể cả nháp, hẹn giờ, hết hạn)', { auth: 'ADMIN', data: arr(ref('Post')) }),
@@ -578,6 +598,8 @@ const schemas = {
       id: { type: 'integer' }, category_id: { type: 'integer' }, category_name: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
       process_steps: { type: 'string', nullable: true, description: 'Quy trình thực hiện, mỗi bước một dòng' },
       preparation_notes: { type: 'string', nullable: true, description: 'Lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng' },
+      aftercare_notes: { type: 'string', nullable: true, description: 'Chăm sóc tại nhà sau khi làm dịch vụ, mỗi ý một dòng' },
+      target_species: { type: 'string', enum: ['ALL', 'Chó', 'Mèo'], description: 'Loài áp dụng' },
       price: { type: 'integer', example: 150000 }, duration_minutes: { type: 'integer', example: 30 }, image_url: { type: 'string' },
       is_featured: { type: 'integer', enum: [0, 1] }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
       rating_avg: { type: 'string', nullable: true, example: '4.4', description: 'Điểm trung bình (chuỗi số thập phân)' }, rating_count: { type: 'integer', example: 20 },
@@ -642,17 +664,25 @@ const schemas = {
   },
   ReviewSummary: {
     type: 'object',
-    properties: { average: { type: 'number', nullable: true, example: 4.4 }, count: { type: 'integer' }, distribution: { type: 'object', example: { 1: 0, 2: 1, 3: 2, 4: 6, 5: 11 } } },
+    properties: {
+      average: { type: 'number', nullable: true, example: 4.4 }, count: { type: 'integer' }, distribution: { type: 'object', example: { 1: 0, 2: 1, 3: 2, 4: 6, 5: 11 } },
+      withComment: { type: 'integer', description: 'Số đánh giá có nhận xét' },
+      satisfiedPercent: { type: 'integer', nullable: true, example: 85, description: 'Tỉ lệ đánh giá 4–5 sao (%)' },
+    },
   },
   PublicReview: {
     type: 'object',
     properties: {
-      id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' }, customer_name: { type: 'string' }, customer_avatar: { type: 'string' },
-      pet_name: { type: 'string' }, pet_species: { type: 'string' }, rating: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', nullable: true }, created_at: datetime, updated_at: datetime,
+      id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' },
+      customer_name: { type: 'string', description: 'Công khai: tên rút gọn (Nguyễn T. Hoa)' }, customer_avatar: { type: 'string' },
+      pet_name: { type: 'string' }, pet_species: { type: 'string' }, doctor_name: { type: 'string', description: 'Bác sĩ thực hiện lịch hẹn' },
+      rating: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', nullable: true },
+      reply: { type: 'string', nullable: true, description: 'Phản hồi của phòng khám' }, replied_at: { ...datetime, nullable: true },
+      created_at: datetime, updated_at: datetime,
     },
   },
   Review: {
-    allOf: [ref('PublicReview'), { type: 'object', properties: { appointment_id: { type: 'integer' }, user_id: { type: 'integer' }, customer_email: { type: 'string' }, status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] } } }],
+    allOf: [ref('PublicReview'), { type: 'object', properties: { appointment_id: { type: 'integer' }, user_id: { type: 'integer' }, customer_email: { type: 'string' }, status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }, replied_by: { type: 'integer', nullable: true }, replied_by_name: { type: 'string', nullable: true } } }],
   },
   Post: {
     type: 'object',
@@ -700,6 +730,7 @@ export function buildOpenApi() {
           {
             name: { type: 'string' }, categoryId: { type: 'integer' }, description: { type: 'string' },
             processSteps: { type: 'string', description: 'Mỗi bước một dòng' }, preparationNotes: { type: 'string', description: 'Mỗi ý một dòng' },
+            aftercareNotes: { type: 'string', description: 'Mỗi ý một dòng' }, targetSpecies: { type: 'string', enum: ['ALL', 'Chó', 'Mèo'] },
             price: { type: 'integer' }, durationMinutes: { type: 'integer', maximum: 480 },
             imageUrl: { type: 'string' }, isFeatured: { type: 'boolean' }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
           },

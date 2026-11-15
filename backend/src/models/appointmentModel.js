@@ -107,10 +107,29 @@ export const AppointmentModel = {
     query('UPDATE appointments SET status = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?', [status, cancelReason, id]),
 
   // Đánh dấu đã thanh toán; trả về true nếu lần này mới đổi (tránh xử lý trùng).
+  // Lịch đã hủy (ví dụ khách đóng mã QR rồi tiền mới về) thì không đổi, để không gửi mail "thanh toán thành công" cho lịch đã hủy.
   markPaid: (id) =>
-    query("UPDATE appointments SET payment_status = 'PAID' WHERE id = ? AND payment_status = 'UNPAID'", [id]).then(
+    query("UPDATE appointments SET payment_status = 'PAID' WHERE id = ? AND payment_status = 'UNPAID' AND status <> 'CANCELLED'", [id]).then(
       (r) => r.affectedRows === 1,
     ),
+
+  // Lịch đang chờ khách đến (BOOKED, chưa check-in) mà đã quá giờ hẹn `minutes` phút: khách không đến.
+  overdueBooked: (minutes) =>
+    query(
+      `SELECT id, start_at, start_at >= NOW() - INTERVAL 1 DAY AS recent FROM appointments
+       WHERE status = 'BOOKED' AND start_at < NOW() - INTERVAL ? MINUTE`,
+      [Number(minutes)],
+    ),
+
+  // Lịch giữ chỗ thanh toán online đã quá hạn: chưa trả tiền và mã QR mới nhất đã tạo quá `minutes` phút
+  // (khách đóng tab, tắt máy... mà không bấm dấu X nên lịch chưa được hủy).
+  expiredOnlineHolds: (minutes) =>
+    query(
+      `SELECT a.id FROM appointments a JOIN payments p ON p.appointment_id = a.id AND p.status = 'PENDING' AND p.method = 'ONLINE'
+       WHERE a.payment_method = 'ONLINE' AND a.payment_status = 'UNPAID' AND a.status = 'BOOKED'
+       GROUP BY a.id HAVING MAX(p.created_at) < NOW() - INTERVAL ? MINUTE`,
+      [Number(minutes)],
+    ).then((rows) => rows.map((r) => r.id)),
 
   setServicesDone: (appointmentId, doneIds) =>
     query(

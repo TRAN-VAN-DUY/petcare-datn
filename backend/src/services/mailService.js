@@ -87,6 +87,22 @@ export const MailService = {
     );
   },
 
+  // Lịch hẹn bị hủy (khách tự hủy hoặc hệ thống hủy vì khách không đến). Đã trả tiền thì báo phòng khám sẽ liên hệ hoàn tiền.
+  appointmentCancelled(a, services) {
+    send(
+      a.customer_email,
+      `Lịch hẹn #${a.id} đã được hủy`,
+      layout(
+        'Lịch hẹn đã hủy',
+        `${appointmentTable(a, services)}
+         ${a.cancel_reason ? `<p>Lý do: <b>${a.cancel_reason}</b></p>` : ''}
+         ${a.payment_status === 'PAID'
+           ? `<p>Lịch hẹn đã được thanh toán ${money(a.total_amount)}. Phòng khám sẽ liên hệ bạn để hoàn tiền trong 3–5 ngày làm việc.</p>` : ''}
+         <p><a href="${env.frontendUrl}/dat-lich">Đặt lịch mới</a></p>`,
+      ),
+    );
+  },
+
   paymentSucceeded(a, services) {
     send(
       a.customer_email,

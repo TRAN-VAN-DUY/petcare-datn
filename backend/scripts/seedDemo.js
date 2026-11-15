@@ -13,6 +13,7 @@ import {
 import {
   MORE_CATEGORIES, MORE_SERVICES, MORE_NOTES, MORE_REVIEW_DETAIL, MORE_DOCTOR_SERVICES, FEMALE_ADULT_SERVICES, MALE_CAT_SERVICES,
 } from './demoServicesMore.js';
+import { AFTERCARE_BY_CATEGORY, AFTERCARE_BY_SERVICE, REPLIES } from './demoServiceDetails.js';
 
 // Gộp dịch vụ cơ bản và dịch vụ mở rộng.
 const CATEGORIES = [...BASE_CATEGORIES, ...MORE_CATEGORIES];
@@ -123,10 +124,12 @@ const admin = adminEmail ? (await q('SELECT id FROM users WHERE email = ?', [adm
 
 await bulk('service_categories', ['id', 'name'], CATEGORIES.map((name, i) => [i + 1, name]));
 const serviceById = new Map();
-await bulk('services', ['id', 'category_id', 'name', 'description', 'process_steps', 'preparation_notes', 'price', 'duration_minutes', 'image_url', 'is_featured'],
+await bulk('services', ['id', 'category_id', 'name', 'description', 'process_steps', 'preparation_notes', 'aftercare_notes', 'target_species', 'price',
+  'duration_minutes', 'image_url', 'is_featured'],
   SERVICES.map(([id, cat, name, desc, steps, prep, price, duration, img, featured, species]) => {
     serviceById.set(id, { id, cat, name, price, duration, species });
-    return [id, cat + 1, name, desc, steps, prep, price, duration, img ? IMG(img) : null, featured];
+    const aftercare = AFTERCARE_BY_SERVICE[id] || AFTERCARE_BY_CATEGORY[cat] || null;
+    return [id, cat + 1, name, desc, steps, prep, aftercare, species, price, duration, img ? IMG(img) : null, featured];
   }));
 
 // ---------- Nhân sự ----------
@@ -299,6 +302,7 @@ const apptServiceRows = [];
 const recordRows = [];
 const paymentRows = [];
 const reviewRows = [];
+const reviewMeta = []; // cùng vị trí với reviewRows: tên khách, thú cưng, bác sĩ để viết phản hồi
 const notificationRows = [];
 let orderSeq = 100000000;
 const stats = { COMPLETED: 0, CANCELLED: 0, BOOKED: 0, CHECKED_IN: 0, IN_PROGRESS: 0 };
@@ -371,6 +375,7 @@ for (let offset = -HISTORY_DAYS; offset <= FUTURE_DAYS; offset++) {
           for (const s of services) {
             const rating = sampleRating(doctor.quality);
             reviewRows.push([id, s.id, pet.owner.id, rating, makeComment(rating, s, pet.name), 'VISIBLE', at, at]);
+            reviewMeta.push({ customer: pet.owner.name, pet: pet.name, doctor: doctor.name });
           }
         }
         // Chuông: lịch hẹn hoàn thành trong 14 ngày gần đây có thông báo mời đánh giá (đã đánh giá thì đã đọc).
@@ -389,12 +394,38 @@ for (let i = 0; i < 12; i++) {
   r[5] = 'HIDDEN';
 }
 
+// Phòng khám phản hồi: gần như mọi đánh giá 1–3 sao, một phần đánh giá 4–5 sao có nhận xét. Phản hồi trong vòng 1–20 giờ.
+// Chạy sau vòng lặp lịch hẹn nên không làm đổi các dữ liệu ngẫu nhiên phía trên.
+const firstName = (name) => name.trim().split(/\s+/).at(-1);
+const doctorTitle = (name) => `BS. ${name.replace(/^(BS\.|Bác sĩ)\s*/i, '')}`;
+let replyCount = 0;
+reviewRows.forEach((r, i) => {
+  const [, , , rating, comment, status, at] = r;
+  const p = rating <= 3 ? 0.92 : comment ? (rating === 4 ? 0.45 : 0.3) : 0;
+  if (status !== 'VISIBLE' || !chance(p)) {
+    r.push(null, null, null);
+    return;
+  }
+  const m = reviewMeta[i];
+  const text = pick(REPLIES[rating <= 2 ? 'low' : rating])
+    .replaceAll('{name}', firstName(m.customer)).replaceAll('{pet}', m.pet).replaceAll('{doctor}', doctorTitle(m.doctor));
+  const [d, time] = at.split(' ');
+  const [hh, mm] = time.split(':').map(Number);
+  const total = hh * 60 + mm + between(60, 1200);
+  let repliedAt = dt(addDays(d, Math.floor(total / 1440)), total % 1440);
+  if (repliedAt > nowDt()) repliedAt = nowDt();
+  if (repliedAt < at) repliedAt = at;
+  r.push(text, admin?.id || null, repliedAt);
+  replyCount++;
+});
+
 await bulk('appointments', ['id', 'user_id', 'pet_id', 'doctor_id', 'start_at', 'end_at', 'total_duration', 'total_amount', 'status', 'payment_method',
   'payment_status', 'cancel_reason', 'note', 'created_at'], apptRows);
 await bulk('appointment_services', ['appointment_id', 'service_id', 'service_name', 'price', 'duration_minutes', 'is_done', 'done_at'], apptServiceRows);
 await bulk('medical_records', ['appointment_id', 'pet_id', 'doctor_id', 'notes', 'health_status', 'weight_kg', 'created_at'], recordRows);
 await bulk('payments', ['appointment_id', 'order_code', 'amount', 'method', 'status', 'reference', 'confirmed_by', 'paid_at', 'created_at'], paymentRows);
-await bulk('service_reviews', ['appointment_id', 'service_id', 'user_id', 'rating', 'comment', 'status', 'created_at', 'updated_at'], reviewRows);
+await bulk('service_reviews', ['appointment_id', 'service_id', 'user_id', 'rating', 'comment', 'status', 'created_at', 'updated_at', 'reply', 'replied_by',
+  'replied_at'], reviewRows);
 await bulk('notifications', ['user_id', 'type', 'title', 'body', 'link', 'appointment_id', 'is_read', 'created_at'], notificationRows);
 
 // ---------- Dịch vụ đã chọn ----------
@@ -511,7 +542,7 @@ const count = async (sql) => (await q(sql))[0].n;
 console.log('Đã tạo dữ liệu demo:');
 console.log(`  ${DOCTORS.length} bác sĩ, ${NURSES.length} y tá, ${customers.length} khách hàng, ${pets.length} thú cưng (có ảnh), ${SERVICES.length} dịch vụ`);
 console.log(`  ${apptRows.length} lịch hẹn (${Object.entries(stats).map(([k, v]) => `${k}: ${v}`).join(', ')}), ${recordRows.length} hồ sơ bệnh án, ${paymentRows.length} thanh toán`);
-console.log(`  ${reviewRows.length} đánh giá, ${leaveRows.length} yêu cầu nghỉ, ${posts.length} bài viết, 5 hội thoại chat`);
+console.log(`  ${reviewRows.length} đánh giá (${replyCount} có phản hồi của phòng khám), ${leaveRows.length} yêu cầu nghỉ, ${posts.length} bài viết, 5 hội thoại chat`);
 console.log(`  ${await count('SELECT COUNT(*) AS n FROM notifications WHERE is_read = 0')} thông báo mời đánh giá chưa đọc`);
 console.log(`  Giữ nguyên ${keptUsers} tài khoản thật (không phải @example.com).`);
 if (!adminEmail) console.log('  Lưu ý: chưa có ADMIN_EMAIL trong .env nên chưa tạo tài khoản Admin.');

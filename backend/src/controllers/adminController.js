@@ -80,13 +80,19 @@ export const AdminController = {
   updateContent: async (req, res) => ok(res, await ContentService.updateSiteContent(req.params.key, req.body), 'Đã lưu nội dung'),
 
   // ---- Đánh giá dịch vụ ----
-  // GET /api/admin/reviews?serviceId=&rating=&status=&keyword=
+  // GET /api/admin/reviews?serviceId=&rating=&status=&replied=&keyword=
   reviews: async (req, res) => ok(res, await ReviewService.adminSearch(req.query)),
 
   // Ẩn (HIDDEN) nhận xét không phù hợp hoặc hiện lại (VISIBLE). Không xóa để còn đối chiếu.
   async setReviewStatus(req, res) {
     const review = await ReviewService.setStatus(req.params.id, req.body.status);
     ok(res, review, req.body.status === 'HIDDEN' ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá');
+  },
+
+  // PUT /api/admin/reviews/:id/reply  { reply }  → phản hồi công khai của phòng khám (rỗng: xóa phản hồi)
+  async replyReview(req, res) {
+    const review = await ReviewService.reply(req.params.id, req.body, req.user.id);
+    ok(res, review, review.reply ? 'Đã lưu phản hồi' : 'Đã xóa phản hồi');
   },
 
   // ---- Bài viết ----

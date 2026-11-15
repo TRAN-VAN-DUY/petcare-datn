@@ -220,6 +220,16 @@ try {
   r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);
   check('đánh giá hiện công khai, không lộ email', r.status === 200 && r.data.items.some((x) => x.comment === 'Sửa lại') && r.data.items.every((x) => !('customer_email' in x)));
   const reviewId = mine.find((x) => x.service_id === svcIds[0]).id;
+  r = await call(null, 'GET', `/services/${svcIds[0]}/reviews?rating=3&withComment=1&sort=lowest`);
+  check('lọc đánh giá theo số sao và có nhận xét', r.status === 200 && r.data.items.every((x) => x.rating === 3 && x.comment)
+    && typeof r.data.summary.satisfiedPercent === 'number');
+  r = await call(cust, 'PUT', `/admin/reviews/${reviewId}/reply`, { reply: 'x' });
+  check('khách không phản hồi đánh giá được', r.status === 403);
+  r = await call(admin, 'PUT', `/admin/reviews/${reviewId}/reply`, { reply: 'Cảm ơn anh/chị đã góp ý' });
+  check('admin phản hồi đánh giá', r.status === 200 && r.data.reply === 'Cảm ơn anh/chị đã góp ý' && r.data.replied_at);
+  r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);
+  const pub = r.data.items.find((x) => x.id === reviewId);
+  check('phản hồi hiện công khai, không lộ người trả lời', pub?.reply === 'Cảm ơn anh/chị đã góp ý' && !('replied_by' in pub) && pub.doctor_name);
   r = await call(admin, 'PUT', `/admin/reviews/${reviewId}/status`, { status: 'HIDDEN' });
   check('admin ẩn đánh giá', r.status === 200 && r.data.status === 'HIDDEN');
   r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);

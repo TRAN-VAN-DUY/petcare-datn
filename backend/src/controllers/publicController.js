@@ -17,7 +17,7 @@ export const PublicController = {
 
   serviceDetail: async (req, res) => ok(res, await CatalogService.activeDetail(req.params.id)),
 
-  // GET /api/services/:id/reviews?limit=&offset=  → điểm trung bình, số lượt theo từng mức sao và các nhận xét
+  // GET /api/services/:id/reviews?limit=&offset=&rating=&withComment=1&sort=newest|highest|lowest  → điểm trung bình, số lượt theo từng mức sao và các nhận xét
   serviceReviews: async (req, res) => ok(res, await ReviewService.serviceReviews(req.params.id, req.query)),
 
   // GET /api/posts?pinned=1  → bài viết đang hiện (pinned=1: chỉ bài ghim cho thanh thông báo đầu trang)

@@ -3,6 +3,11 @@
 export const COLUMNS = [
   ['services', 'process_steps', 'TEXT NULL AFTER description'],
   ['services', 'preparation_notes', 'TEXT NULL AFTER process_steps'],
+  ['services', 'aftercare_notes', 'TEXT NULL AFTER preparation_notes'],
+  ['services', 'target_species', "VARCHAR(20) NOT NULL DEFAULT 'ALL' AFTER aftercare_notes"],
+  ['service_reviews', 'reply', 'VARCHAR(1000) NULL AFTER status'],
+  ['service_reviews', 'replied_by', 'INT NULL AFTER reply'],
+  ['service_reviews', 'replied_at', 'DATETIME NULL AFTER replied_by'],
   ['doctor_leaves', 'note', 'VARCHAR(500) NULL AFTER reason'],
   ['doctor_leaves', 'admin_note', 'VARCHAR(500) NULL AFTER reject_reason'],
 ];

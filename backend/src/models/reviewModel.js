@@ -2,31 +2,59 @@ import { query, queryOne } from '../config/db.js';
 
 const SELECT = `SELECT r.id, r.appointment_id, r.service_id, s.name AS service_name, r.user_id, u.full_name AS customer_name,
   u.avatar_url AS customer_avatar, u.email AS customer_email, p.name AS pet_name, p.species AS pet_species,
-  r.rating, r.comment, r.status, r.created_at, r.updated_at
+  d.full_name AS doctor_name, r.rating, r.comment, r.status, r.reply, r.replied_by, rb.full_name AS replied_by_name, r.replied_at,
+  r.created_at, r.updated_at
   FROM service_reviews r
   JOIN services s ON s.id = r.service_id
   JOIN users u ON u.id = r.user_id
   JOIN appointments a ON a.id = r.appointment_id
-  JOIN pets p ON p.id = a.pet_id`;
+  JOIN pets p ON p.id = a.pet_id
+  JOIN users d ON d.id = a.doctor_id
+  LEFT JOIN users rb ON rb.id = r.replied_by`;
+
+// Cách sắp xếp đánh giá công khai.
+const SORTS = {
+  newest: 'r.created_at DESC, r.id DESC',
+  highest: 'r.rating DESC, r.created_at DESC, r.id DESC',
+  lowest: 'r.rating ASC, r.created_at DESC, r.id DESC',
+};
 
 export const ReviewModel = {
-  // Đánh giá công khai của một dịch vụ (chỉ VISIBLE), mới nhất trước.
-  listVisibleByService: (serviceId, { limit = 20, offset = 0 } = {}) =>
-    query(`${SELECT} WHERE r.service_id = ? AND r.status = 'VISIBLE' ORDER BY r.created_at DESC LIMIT ? OFFSET ?`, [
-      serviceId, Number(limit), Number(offset),
-    ]),
+  // Đánh giá công khai của một dịch vụ (chỉ VISIBLE). Lọc theo số sao, chỉ lấy đánh giá có nhận xét, sắp xếp theo SORTS.
+  listVisibleByService(serviceId, { limit = 20, offset = 0, rating, withComment, sort } = {}) {
+    const where = ["r.service_id = ?", "r.status = 'VISIBLE'"];
+    const params = [serviceId];
+    if (rating) {
+      where.push('r.rating = ?');
+      params.push(Number(rating));
+    }
+    if (withComment) where.push("r.comment IS NOT NULL AND r.comment <> ''");
+    params.push(Number(limit), Number(offset));
+    return query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.newest} LIMIT ? OFFSET ?`, params);
+  },
 
-  // Điểm trung bình, tổng số và số lượt theo từng mức sao (chỉ VISIBLE).
+  // Điểm trung bình, tổng số, số lượt theo từng mức sao, số đánh giá có nhận xét, tỉ lệ 4–5 sao (chỉ VISIBLE).
   async summaryByService(serviceId) {
     const rows = await query(
-      `SELECT rating, COUNT(*) AS n FROM service_reviews WHERE service_id = ? AND status = 'VISIBLE' GROUP BY rating`,
+      `SELECT rating, COUNT(*) AS n, SUM(comment IS NOT NULL AND comment <> '') AS with_comment
+       FROM service_reviews WHERE service_id = ? AND status = 'VISIBLE' GROUP BY rating`,
       [serviceId],
     );
     const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    rows.forEach((r) => { distribution[r.rating] = Number(r.n); });
+    let withComment = 0;
+    rows.forEach((r) => {
+      distribution[r.rating] = Number(r.n);
+      withComment += Number(r.with_comment);
+    });
     const count = Object.values(distribution).reduce((a, b) => a + b, 0);
     const sum = Object.entries(distribution).reduce((acc, [star, n]) => acc + Number(star) * n, 0);
-    return { average: count ? Math.round((sum / count) * 10) / 10 : null, count, distribution };
+    return {
+      average: count ? Math.round((sum / count) * 10) / 10 : null,
+      count,
+      distribution,
+      withComment,
+      satisfiedPercent: count ? Math.round(((distribution[4] + distribution[5]) / count) * 100) : null,
+    };
   },
 
   listByAppointment: (appointmentId) => query(`${SELECT} WHERE r.appointment_id = ? ORDER BY r.id`, [appointmentId]),
@@ -39,8 +67,8 @@ export const ReviewModel = {
       [appointmentId, serviceId, userId, rating, comment || null],
     ),
 
-  // Admin: lọc theo dịch vụ, số sao, trạng thái, tìm theo tên khách hoặc nội dung.
-  search({ serviceId, rating, status, keyword, limit = 2000 }) {
+  // Admin: lọc theo dịch vụ, số sao, trạng thái, đã/chưa phản hồi, tìm theo tên khách hoặc nội dung.
+  search({ serviceId, rating, status, replied, keyword, limit = 2000 }) {
     const where = [];
     const params = [];
     if (serviceId) {
@@ -55,6 +83,8 @@ export const ReviewModel = {
       where.push('r.status = ?');
       params.push(status);
     }
+    if (replied === '1') where.push('r.reply IS NOT NULL');
+    if (replied === '0') where.push('r.reply IS NULL');
     if (keyword) {
       where.push('(u.full_name LIKE ? OR u.email LIKE ? OR r.comment LIKE ?)');
       params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
@@ -66,4 +96,12 @@ export const ReviewModel = {
   findById: (id) => queryOne(`${SELECT} WHERE r.id = ?`, [id]),
 
   setStatus: (id, status) => query('UPDATE service_reviews SET status = ? WHERE id = ?', [status, id]),
+
+  // Lưu hoặc xóa (reply = null) phản hồi của phòng khám. Không đổi updated_at để giữ mốc thời gian khách sửa đánh giá.
+  setReply: (id, reply, userId) =>
+    query(
+      `UPDATE service_reviews SET reply = ?, replied_by = ?, replied_at = IF(? IS NULL, NULL, NOW()), updated_at = updated_at
+       WHERE id = ?`,
+      [reply, reply ? userId : null, reply, id],
+    ),
 };

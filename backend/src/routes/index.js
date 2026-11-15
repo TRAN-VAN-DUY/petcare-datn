@@ -126,6 +126,7 @@ admin.delete('/pets/:id', h(AdminController.deletePet));
 admin.put('/contents/:key', h(AdminController.updateContent));
 admin.get('/reviews', h(AdminController.reviews));
 admin.put('/reviews/:id/status', h(AdminController.setReviewStatus));
+admin.put('/reviews/:id/reply', h(AdminController.replyReview));
 admin.get('/posts', h(AdminController.posts));
 admin.post('/posts', h(AdminController.createPost));
 admin.put('/posts/:id', h(AdminController.updatePost));

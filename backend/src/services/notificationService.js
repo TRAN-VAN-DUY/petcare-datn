@@ -81,6 +81,17 @@ export const NotificationService = {
       appointmentId: a.id,
     })),
 
+  // Lịch hẹn của bác sĩ bị hủy (khách tự hủy hoặc khách không đến): giờ này đã trống trở lại.
+  appointmentCancelledForDoctor: safe((a) =>
+    notify({
+      userId: a.doctor_id,
+      type: APPOINTMENT_CANCELLED,
+      title: `Lịch hẹn ${hhmm(a.start_at)} đã hủy, giờ này đã trống`,
+      body: `Bé ${a.pet_name} · Chủ: ${a.customer_name}${a.cancel_reason ? `. ${a.cancel_reason}` : ''}`,
+      link: `/bac-si/${a.id}`,
+      appointmentId: a.id,
+    })),
+
   // Phòng khám đổi ngày giờ hoặc bác sĩ của lịch hẹn.
   appointmentChanged: (a) =>
     notify({
