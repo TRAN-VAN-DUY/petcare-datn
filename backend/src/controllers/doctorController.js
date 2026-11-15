@@ -2,9 +2,15 @@ import { ScheduleService } from '../services/scheduleService.js';
 import { LeaveService } from '../services/leaveService.js';
 import { AppointmentService } from '../services/appointmentService.js';
 import { NotificationService } from '../services/notificationService.js';
+import { UserService } from '../services/userService.js';
 import { ok, created } from '../utils/response.js';
 
 export const DoctorController = {
+  // Thông tin cá nhân của bác sĩ đang đăng nhập (đọc từ bảng users) và lưu chỉnh sửa
+  profile: async (req, res) => ok(res, await UserService.ownProfile(req.user.id)),
+
+  updateProfile: async (req, res) => ok(res, await UserService.updateProfile(req.user, req.body), 'Đã lưu thông tin'),
+
   // Lịch làm việc một tuần của bác sĩ đang đăng nhập, kèm các yêu cầu nghỉ đã gửi.
   schedule: async (req, res) => ok(res, await ScheduleService.doctorWeek(req.user.id, req.query.weekStart)),
 

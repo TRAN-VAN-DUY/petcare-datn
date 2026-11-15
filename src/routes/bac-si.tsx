@@ -181,9 +181,7 @@ function DoctorPortalPage() {
             <Outlet />
           ) : (
             <>
-              {isProfilePage && (
-                <DoctorProfile profile={profile} onBack={() => setIsProfilePage(false)} />
-              )}
+              {isProfilePage && <DoctorProfile onBack={() => setIsProfilePage(false)} />}
 
               {!isProfilePage && activeTab === "home" && (
                 <DoctorHomeTab

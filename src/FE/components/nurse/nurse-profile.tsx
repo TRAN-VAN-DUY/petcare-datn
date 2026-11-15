@@ -18,6 +18,7 @@ import { formatDateTimeVi } from "@/FE/lib/staff-format";
 import type { StaffProfile } from "@/FE/types";
 
 const ROLE_LABEL: Record<StaffProfile["role"], string> = {
+  DOCTOR: "Bác sĩ",
   NURSE: "Y tá",
   ADMIN: "Quản trị viên",
 };

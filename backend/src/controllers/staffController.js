@@ -16,7 +16,7 @@ export const StaffController = {
   readAllNotifications: async (req, res) => ok(res, await NotificationService.markAllRead(req.user.id)),
 
   // Thông tin cá nhân của chính y tá đang đăng nhập
-  profile: async (req, res) => ok(res, await UserService.staffProfile(req.user.id)),
+  profile: async (req, res) => ok(res, await UserService.ownProfile(req.user.id)),
 
   updateProfile: async (req, res) => ok(res, await UserService.updateProfile(req.user, req.body), 'Đã lưu thông tin'),
 

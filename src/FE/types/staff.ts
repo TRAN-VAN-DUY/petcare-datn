@@ -18,7 +18,7 @@ export type StaffProfile = {
   avatar_url: string | null;
   phone: string | null;
   address: string | null;
-  role: "NURSE" | "ADMIN";
+  role: "DOCTOR" | "NURSE" | "ADMIN";
   status: "ACTIVE" | "LOCKED";
   experience_years: number | null;
   achievements: string | null;

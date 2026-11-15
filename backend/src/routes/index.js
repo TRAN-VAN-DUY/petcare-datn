@@ -67,6 +67,8 @@ r.use('/me', customer);
 // ---- Bác sĩ ----
 const doctor = Router();
 doctor.use(requireAuth, requireRole('DOCTOR'));
+doctor.get('/profile', h(DoctorController.profile));
+doctor.put('/profile', h(DoctorController.updateProfile));
 doctor.get('/schedule', h(DoctorController.schedule));
 doctor.post('/leaves', h(DoctorController.registerLeave));
 doctor.get('/appointments', h(DoctorController.appointments));
