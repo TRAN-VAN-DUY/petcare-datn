@@ -14,6 +14,9 @@ import {
   MORE_CATEGORIES, MORE_SERVICES, MORE_NOTES, MORE_REVIEW_DETAIL, MORE_DOCTOR_SERVICES, FEMALE_ADULT_SERVICES, MALE_CAT_SERVICES,
 } from './demoServicesMore.js';
 import { AFTERCARE_BY_CATEGORY, AFTERCARE_BY_SERVICE, REPLIES } from './demoServiceDetails.js';
+import { composeDescription } from './serviceContent/index.js';
+import { REWRITTEN_POSTS } from './posts/rewritten.js';
+import { NEW_POSTS } from './posts/newPosts.js';
 
 // Gộp dịch vụ cơ bản và dịch vụ mở rộng.
 const CATEGORIES = [...BASE_CATEGORIES, ...MORE_CATEGORIES];
@@ -129,7 +132,8 @@ await bulk('services', ['id', 'category_id', 'name', 'description', 'process_ste
   SERVICES.map(([id, cat, name, desc, steps, prep, price, duration, img, featured, species]) => {
     serviceById.set(id, { id, cat, name, price, duration, species });
     const aftercare = AFTERCARE_BY_SERVICE[id] || AFTERCARE_BY_CATEGORY[cat] || null;
-    return [id, cat + 1, name, desc, steps, prep, aftercare, species, price, duration, img ? IMG(img) : null, featured];
+    const description = composeDescription({ id, intro: desc, steps, prep, aftercare, minutes: duration, species });
+    return [id, cat + 1, name, description, steps, prep, aftercare, species, price, duration, img ? IMG(img) : null, featured];
   }));
 
 // ---------- Nhân sự ----------
@@ -525,7 +529,8 @@ const posts = [
     `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)}. Trường hợp cấp cứu vui lòng gọi hotline.`,
     `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
     'photo-1581578731548-c64695cc6952', 1, 'PUBLISHED', 5, `${closedDay} 23:59:00`],
-  ...POSTS.map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [
+  // Bài viết Góc chăm sóc: 11 bài viết lại đầy đủ + 12 bài mới + bản nháp nghỉ Tết (bài cuối của POSTS)
+  ...[...REWRITTEN_POSTS, ...NEW_POSTS, POSTS.at(-1)].map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [
     title, summary, content, img, pinned, status, hoursAgo, expireDays ? `${addDays(TODAY, expireDays)} 23:59:00` : null,
   ]),
 ];
