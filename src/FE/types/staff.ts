@@ -5,9 +5,26 @@ import type {
   ApprovedLeave,
   LeaveSession,
   LeaveStatus,
+  PaymentMethod,
   PaymentStatus,
   WorkDay,
 } from "./models";
+
+/** Thông tin tài khoản của y tá đang đăng nhập (GET /staff/profile), lấy từ bảng users */
+export type StaffProfile = {
+  id: number;
+  email: string;
+  full_name: string;
+  avatar_url: string | null;
+  phone: string | null;
+  address: string | null;
+  role: "NURSE" | "ADMIN";
+  status: "ACTIVE" | "LOCKED";
+  experience_years: number | null;
+  achievements: string | null;
+  created_at: string;
+  hasGoogleLogin: boolean;
+};
 
 /** Lịch hẹn trong danh sách của bác sĩ, y tá: kèm thông tin bé và chủ */
 export type AppointmentRow = {
@@ -18,7 +35,9 @@ export type AppointmentRow = {
   end_at: string;
   total_amount: number;
   status: AppointmentStatus;
+  payment_method: PaymentMethod;
   payment_status: PaymentStatus;
+  created_at: string;
   note: string | null;
   pet_name: string;
   pet_species: string;

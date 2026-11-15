@@ -5,6 +5,11 @@ export type TabKey = "home" | "schedule" | "appointments" | "pets";
 
 export const TAB_KEYS: TabKey[] = ["home", "schedule", "appointments", "pets"];
 
+/** Hai mục con của Lịch hẹn khám bệnh: sắp tới (chưa hoàn thành) và đã hoàn thành */
+export type AppointmentView = "upcoming" | "completed";
+
+export const APPOINTMENT_VIEWS: AppointmentView[] = ["upcoming", "completed"];
+
 export type QueueItem = {
   id: string;
   petName: string;

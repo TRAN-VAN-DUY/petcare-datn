@@ -1,4 +1,4 @@
-import type { Appointment, LeaveRequest, Notification } from "@/FE/types";
+import type { Appointment, AppointmentRow, LeaveRequest, Notification } from "@/FE/types";
 import {
   LEAVE_SESSION,
   formatApiDate,
@@ -37,6 +37,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const customerBellKey = (userId: number) => `pc-bell-${userId}`;
 export const adminBellKey = (userId: number) => `pc-bell-admin-${userId}`;
+export const doctorBellKey = (userId: number) => `pc-bell-doctor-${userId}`;
 
 function loadStore(key: string): Store | null {
   try {
@@ -125,7 +126,8 @@ export function fromServer(n: Notification): BellItem {
 const neverBooked = (a: Appointment) =>
   a.payment_method === "ONLINE" && a.payment_status !== "PAID" && a.status === "CANCELLED";
 // Lịch online chỉ tính là đặt khi đã thanh toán
-const isBooked = (a: Appointment) => a.payment_method === "COUNTER" || a.payment_status === "PAID";
+const isBooked = (a: Pick<Appointment, "payment_method" | "payment_status">) =>
+  a.payment_method === "COUNTER" || a.payment_status === "PAID";
 
 /** Chuông của khách: đặt lịch, thanh toán, hủy, khám xong */
 export function deriveFromAppointments(
@@ -175,6 +177,32 @@ export function deriveFromAppointments(
   }
 
   return buildItems(customerBellKey(userId), events);
+}
+
+/** Chuông của bác sĩ: lịch hẹn mới được đặt với mình (tại quầy, hoặc online đã thanh toán) */
+export function deriveDoctorFeed(
+  userId: number,
+  appts: AppointmentRow[],
+  server: Notification[],
+): BellItem[] {
+  const has = new Set(server.map((n) => `${n.type}-${n.appointment_id}`));
+  const events: LocalEvent[] = [];
+
+  for (const a of appts) {
+    if (!isRecent(a.created_at) || a.status === "CANCELLED") continue;
+    if (!isBooked(a) || has.has(`APPOINTMENT_BOOKED-${a.id}`)) continue;
+    events.push({
+      type: "APPOINTMENT_BOOKED",
+      ref: a.id,
+      appointmentId: a.id,
+      title: `Có lịch hẹn mới: ${formatApiDateTime(a.start_at)}`,
+      body: `Bé ${a.pet_name} · Chủ: ${a.customer_name}`,
+      at: a.created_at,
+      fallbackAt: a.created_at,
+    });
+  }
+
+  return buildItems(doctorBellKey(userId), events);
 }
 
 /** Chuông của admin: lịch hẹn mới, thanh toán, hủy lịch, đơn xin nghỉ của bác sĩ */

@@ -5,9 +5,22 @@ import type {
   MedicalRecordRow,
   Message,
   PaymentQr,
+  Notification,
   StaffAppointmentDetail,
+  StaffProfile,
   StaffWeekSchedule,
 } from "@/FE/types";
+
+/** Thông báo của y tá kèm số chưa đọc (GET /staff/notifications) */
+export type StaffNotificationList = { items: Notification[]; unread: number };
+
+/** Thông tin cá nhân có thể sửa (PUT /staff/profile) */
+export type StaffProfileInput = {
+  fullName: string;
+  phone?: string | undefined;
+  address?: string | undefined;
+  avatarUrl?: string | undefined;
+};
 
 /** Hội thoại khách được chatbot chuyển sang nhân viên (GET /staff/chats) */
 export type StaffConversation = Conversation & {
@@ -42,6 +55,13 @@ export const staffService = {
     http.get<StaffWeekSchedule>("/staff/doctor-schedules", { weekStart }),
 
   records: (filters: StaffRecordFilters) => http.get<MedicalRecordRow[]>("/staff/records", filters),
+
+  notifications: () => http.get<StaffNotificationList>("/staff/notifications"),
+  markNotificationRead: (id: number) => http.put(`/staff/notifications/${id}/read`),
+  markAllNotificationsRead: () => http.put("/staff/notifications/read-all"),
+
+  profile: () => http.get<StaffProfile>("/staff/profile"),
+  updateProfile: (input: StaffProfileInput) => http.put<StaffProfile>("/staff/profile", input),
 
   chats: (status: Conversation["status"]) =>
     http.get<StaffConversation[]>("/staff/chats", { status }),

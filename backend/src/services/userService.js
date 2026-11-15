@@ -57,6 +57,14 @@ export const UserService = {
     return toAuthUser(await UserModel.findById(user.id));
   },
 
+  // Toàn bộ thông tin tài khoản y tá đang đăng nhập (trừ mã Google nội bộ).
+  async staffProfile(userId) {
+    const u = await UserModel.findById(userId);
+    if (!u) throw notFound('Không tìm thấy tài khoản');
+    const { google_id: _googleId, ...profile } = u;
+    return { ...profile, hasGoogleLogin: Boolean(_googleId) };
+  },
+
   // Đội ngũ bác sĩ đang hoạt động (trang công khai).
   listDoctors: () => UserModel.listDoctors(),
 

@@ -112,6 +112,7 @@ export const AppointmentService = {
     if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
     const reason = String(body?.reason ?? '').trim().slice(0, 400);
     await AppointmentModel.setStatus(a.id, 'CANCELLED', reason ? `Khách hủy: ${reason}` : 'Khách hủy khi đặt lịch');
+    NotificationService.appointmentCancelledForNurses(await getAppointmentDetail(a.id));
     return null;
   },
 
@@ -174,6 +175,7 @@ export const AppointmentService = {
       MailService.appointmentBooked(detail, detail.services);
       NotificationService.appointmentBooked(detail);
       NotificationService.appointmentBookedForDoctor(detail);
+      NotificationService.appointmentBookedForNurses(detail);
     }
     return detail;
   },
@@ -264,7 +266,10 @@ export const AppointmentService = {
     if (status === 'CANCELLED' && !cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
     const detail = await getAppointmentDetail(appointmentId);
-    if (status === 'CANCELLED' && a.status !== 'CANCELLED') NotificationService.appointmentCancelled(detail);
+    if (status === 'CANCELLED' && a.status !== 'CANCELLED') {
+      NotificationService.appointmentCancelled(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
+    }
     return detail;
   },
 

@@ -9,6 +9,7 @@ import {
   parseDateKey,
   weekdayLabels,
   type AppointmentFilter,
+  type AppointmentView,
   type UpcomingAppointment,
 } from "@/FE/components/doctor/doctor-portal-model";
 import { Button } from "@/FE/components/ui/button";
@@ -42,15 +43,17 @@ function groupAppointmentsByDay(items: UpcomingAppointment[], filter: Appointmen
   }, []);
 }
 
-// Tab Lịch hẹn khám bệnh: thanh lọc và danh sách lịch hẹn nhóm theo ngày.
+// Tab Lịch hẹn khám bệnh: mục Sắp tới (chưa hoàn thành) hoặc Đã hoàn thành (mới nhất trước), chọn ở menu bên trái. Có thanh lọc và nhóm theo ngày.
 export function DoctorAppointmentsTab({
   appointments,
+  view,
   filter,
   setFilter,
   loading: appointmentsLoading,
   error: appointmentsError,
 }: {
   appointments: UpcomingAppointment[];
+  view: AppointmentView;
   filter: AppointmentFilter;
   setFilter: Dispatch<SetStateAction<AppointmentFilter>>;
   loading: boolean;
@@ -63,7 +66,12 @@ export function DoctorAppointmentsTab({
   const setAppointmentFrom = (from: string) => setFilter((previous) => ({ ...previous, from }));
   const setAppointmentTo = (to: string) => setFilter((previous) => ({ ...previous, to }));
 
-  const appointmentGroups = groupAppointmentsByDay(appointments, filter);
+  // Sắp tới: lịch chưa hoàn thành, theo thứ tự thời gian. Đã hoàn thành: toàn bộ lịch đã xong, mới nhất trước.
+  const isCompletedView = view === "completed";
+  const viewItems = isCompletedView
+    ? appointments.filter((item) => item.status === "COMPLETED").reverse()
+    : appointments.filter((item) => item.status !== "COMPLETED");
+  const appointmentGroups = groupAppointmentsByDay(viewItems, filter);
 
   const todayKey = createDateKey(new Date());
   const tomorrowKey = createDateKey(addDays(parseDateKey(todayKey), 1));
@@ -79,7 +87,7 @@ export function DoctorAppointmentsTab({
       <div className="rounded-[24px] border border-slate-200 bg-card p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
         <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Lịch hẹn khám bệnh</p>
         <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-          Lịch hẹn sắp tới
+          {isCompletedView ? "Lịch hẹn đã hoàn thành" : "Lịch hẹn sắp tới"}
         </h2>
       </div>
 
@@ -145,7 +153,9 @@ export function DoctorAppointmentsTab({
 
       {!appointmentsLoading && !appointmentsError && appointmentGroups.length === 0 && (
         <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-          Không có lịch hẹn sắp tới nào phù hợp.
+          {isCompletedView
+            ? "Chưa có lịch hẹn đã hoàn thành nào phù hợp."
+            : "Không có lịch hẹn sắp tới nào phù hợp."}
         </p>
       )}
 

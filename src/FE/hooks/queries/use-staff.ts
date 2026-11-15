@@ -3,6 +3,7 @@ import {
   staffService,
   type StaffChatAction,
   type StaffConversation,
+  type StaffProfileInput,
 } from "@/FE/services/staff.service";
 import type { AppointmentRow, ConversationStatus } from "@/FE/types";
 
@@ -12,6 +13,8 @@ export type { StaffConversation, StaffChatAction };
 
 /** Khoá cache của cổng y tá */
 export const staffKeys = {
+  profile: ["staff", "profile"] as const,
+  notifications: ["staff", "notifications"] as const,
   appointments: ["staff-appointments"] as const,
   appointment: (id: number) => ["staff", "appointment", id] as const,
   week: (weekStart: string) => ["staff-week", weekStart] as const,
@@ -35,11 +38,62 @@ export function useStaffAppointments(enabled: boolean) {
   });
 }
 
-/** Chi tiết một lịch hẹn */
-export function useStaffAppointment(id: number | null) {
+/** Thông báo của y tá, tự làm mới mỗi 30 giây (chuông vẫn có thông báo khi y tá vừa đăng nhập lại) */
+export function useStaffNotifications(enabled = true) {
+  return useQuery({
+    queryKey: staffKeys.notifications,
+    enabled,
+    queryFn: staffService.notifications,
+    refetchInterval: 30_000,
+  });
+}
+
+/** Đánh dấu một thông báo đã đọc, làm mới danh sách */
+export function useMarkStaffNotificationReadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => staffService.markNotificationRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: staffKeys.notifications }),
+  });
+}
+
+/** Đánh dấu tất cả thông báo đã đọc, làm mới danh sách */
+export function useMarkAllStaffNotificationsReadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => staffService.markAllNotificationsRead(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: staffKeys.notifications }),
+  });
+}
+
+/** Thông tin cá nhân của y tá đang đăng nhập */
+export function useStaffProfile(enabled = true) {
+  return useQuery({
+    queryKey: staffKeys.profile,
+    enabled,
+    queryFn: staffService.profile,
+  });
+}
+
+/** Lưu thông tin cá nhân; xong thì làm mới hồ sơ */
+export function useUpdateStaffProfileMutation(callbacks: Callbacks<StaffProfileInput> = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: staffService.updateProfile,
+    onSuccess: async (_data, input) => {
+      await queryClient.invalidateQueries({ queryKey: staffKeys.profile });
+      await callbacks.onSuccess?.(_data, input);
+    },
+    onError: (error) => callbacks.onError?.(error),
+  });
+}
+
+/** Chi tiết một lịch hẹn. refetchInterval để hỏi lại trạng thái thanh toán khi đang hiện mã QR */
+export function useStaffAppointment(id: number | null, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: staffKeys.appointment(id ?? 0),
     enabled: id !== null,
+    refetchInterval,
     queryFn: () => staffService.appointment(id!),
   });
 }

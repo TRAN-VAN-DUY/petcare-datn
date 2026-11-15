@@ -14,6 +14,7 @@ import {
 } from "@/FE/components/nurse/nurse-format";
 import { NurseHeader } from "@/FE/components/nurse/nurse-header";
 import { NurseNav, type NurseTab } from "@/FE/components/nurse/nurse-nav";
+import { NurseProfile } from "@/FE/components/nurse/nurse-profile";
 import { CounterPaymentDialog, NursePaymentTab } from "@/FE/components/nurse/payment-tab";
 import { NurseRecordsTab } from "@/FE/components/nurse/records-tab";
 import type { AppointmentActions } from "@/FE/components/nurse/appointment-card";
@@ -146,7 +147,11 @@ function NursePortalPage() {
 
   return (
     <div className="admin-scope min-h-screen bg-background text-slate-900">
-      <NurseHeader user={authUser} onSignOut={() => void handleSignOut()} />
+      <NurseHeader
+        user={authUser}
+        onOpenProfile={() => setActiveTab("profile")}
+        onSignOut={() => void handleSignOut()}
+      />
 
       <div className="flex w-full flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-6 lg:flex-row lg:gap-5 lg:px-8">
         <NurseNav active={activeTab} onChange={setActiveTab} />
@@ -211,6 +216,8 @@ function NursePortalPage() {
           )}
 
           {activeTab === "chats" && <NurseChatTab />}
+
+          {activeTab === "profile" && <NurseProfile />}
         </main>
       </div>
 

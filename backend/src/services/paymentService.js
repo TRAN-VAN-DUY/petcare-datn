@@ -32,7 +32,10 @@ async function onPaid(appointmentId) {
   MailService.paymentSucceeded(a, await AppointmentModel.services(appointmentId));
   NotificationService.paymentSucceeded(a);
   // Lịch online chỉ thành lịch thật khi trả tiền xong, lúc này mới báo bác sĩ (lịch tại quầy đã báo khi đặt)
-  if (a.payment_method === 'ONLINE') NotificationService.appointmentBookedForDoctor(a);
+  if (a.payment_method === 'ONLINE') {
+    NotificationService.appointmentBookedForDoctor(a);
+    NotificationService.appointmentBookedForNurses(a);
+  }
 }
 
 // Đánh dấu đã thanh toán khi có giao dịch tiền vào khớp mã và số tiền (dùng cho webhook và tra cứu SePay).

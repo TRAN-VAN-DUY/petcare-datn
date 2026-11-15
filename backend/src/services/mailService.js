@@ -32,6 +32,9 @@ async function deliver(to, subject, html) {
 
 const money = (n) => `${Number(n).toLocaleString('vi-VN')}đ`;
 
+// Ghi chú của bác sĩ là chữ tự do, escape trước khi đưa vào HTML của email.
+const escapeHtml = (s) => (s == null ? '' : String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`));
+
 const layout = (title, body) => `
   <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto">
     <h2 style="color:#0f766e">${title}</h2>
@@ -95,13 +98,17 @@ export const MailService = {
     );
   },
 
+  // Kèm tình trạng sức khỏe và cân nặng bác sĩ đã ghi trong hồ sơ khám.
   appointmentCompleted(a, services) {
+    const r = a.record;
     send(
       a.customer_email,
-      `Hoàn tất dịch vụ lịch hẹn #${a.id}`,
+      `Lịch hẹn #${a.id} đã hoàn tất`,
       layout(
-        'Dịch vụ đã hoàn tất',
+        'Lịch hẹn đã hoàn tất',
         `${appointmentTable(a, services)}
+         <p><b>Tình trạng sức khỏe:</b> ${escapeHtml(r?.health_status) || 'Chưa ghi nhận'}<br>
+         <b>Cân nặng:</b> ${r?.weight_kg ? `${Number(r.weight_kg)} kg` : 'Chưa ghi nhận'}</p>
          <p>Cảm ơn bạn đã tin tưởng. Xem hồ sơ khám tại <a href="${env.frontendUrl}/thu-cung/${a.pet_id}">trang thú cưng</a>.</p>
          <p>Bạn thấy dịch vụ thế nào? <a href="${env.frontendUrl}/lich-hen">Đánh giá dịch vụ</a> để phòng khám phục vụ tốt hơn.</p>`,
       ),

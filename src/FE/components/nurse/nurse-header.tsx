@@ -1,4 +1,4 @@
-import { Bell, LogOut, Stethoscope } from "lucide-react";
+import { LogOut, Stethoscope, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,10 +7,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
+import { NurseNotificationBell } from "@/FE/components/nurse/nurse-notification-bell";
 import type { AuthUser } from "@/FE/types";
 
 /** Thanh trên cùng của cổng y tá: logo, chuông thông báo, menu tài khoản */
-export function NurseHeader({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
+export function NurseHeader({
+  user,
+  onOpenProfile,
+  onSignOut,
+}: {
+  user: AuthUser;
+  onOpenProfile: () => void;
+  onSignOut: () => void;
+}) {
   const nurseName = user.fullName?.trim() ?? "";
   const nurseDisplayName = nurseName ? `Y tá ${nurseName}` : "Y tá";
   const nurseInitials =
@@ -39,23 +48,7 @@ export function NurseHeader({ user, onSignOut }: { user: AuthUser; onSignOut: ()
         </div>
 
         <div className="flex items-center gap-2">
-          {/* TODO: nối thông báo cho y tá (lịch hẹn mới, thanh toán) khi backend có API. Hiện danh sách rỗng. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label="Thông báo"
-                className="flex size-11 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-              >
-                <Bell className="size-5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <DropdownMenuLabel>Thông báo</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <p className="px-2 py-4 text-center text-sm text-slate-700">Chưa có thông báo nào.</p>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NurseNotificationBell />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -83,6 +76,10 @@ export function NurseHeader({ user, onSignOut }: { user: AuthUser; onSignOut: ()
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="truncate">{nurseDisplayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem className="cursor-pointer" onSelect={onOpenProfile}>
+                <UserRound className="mr-2 size-4" />
+                Thông tin cá nhân
+              </DropdownMenuItem>
               <DropdownMenuItem className="cursor-pointer" onSelect={onSignOut}>
                 <LogOut className="mr-2 size-4" />
                 Đăng xuất

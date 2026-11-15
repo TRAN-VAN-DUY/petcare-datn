@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { AdminButton, Panel, SearchBox } from "@/FE/components/admin/admin-ui";
 import { Button } from "@/FE/components/ui/button";
 import {
@@ -11,13 +12,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/FE/components/ui/dialog";
-import { useConfirmPaymentMutation } from "@/FE/hooks/queries/use-staff";
+import {
+  staffKeys,
+  useConfirmPaymentMutation,
+  useCreateCounterQrMutation,
+  useStaffAppointment,
+} from "@/FE/hooks/queries/use-staff";
+import { errorMessage } from "@/FE/lib/errors";
 import { formatVND } from "@/FE/lib/format";
 import { formatDateTimeVi } from "@/FE/lib/staff-format";
 import type { AppointmentRow } from "@/FE/types";
 import { AppointmentCardList, type AppointmentActions } from "./appointment-card";
 import { sortByStart, unpaidOf } from "./nurse-format";
 import { NurseTabHeading } from "./tab-heading";
+
+// Hỏi lại trạng thái thanh toán mỗi 4 giây khi đang hiện mã QR (giống khung thanh toán online của khách)
+const PAYMENT_POLL_MS = 4000;
 
 /** Tab Thanh toán tại quầy: lịch hẹn chưa thanh toán và tổng tiền cần thu */
 export function NursePaymentTab({
@@ -91,7 +101,7 @@ export function NursePaymentTab({
   );
 }
 
-/** Hộp xác nhận khách đã trả tiền tại quầy; target null là đóng */
+/** Hộp thu tiền tại quầy: hiện mã QR ngay, tự đóng khi tiền vào; target null là đóng */
 export function CounterPaymentDialog({
   target,
   onClose,
@@ -99,55 +109,51 @@ export function CounterPaymentDialog({
   target: AppointmentRow | null;
   onClose: () => void;
 }) {
-  const confirmPayment = useConfirmPaymentMutation({
-    onSuccess: () => {
-      onClose();
-      toast.success("Đã ghi nhận thanh toán tại quầy.");
-    },
-    onError: (error) =>
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Không cập nhật được thanh toán, vui lòng thử lại.",
-      ),
-  });
-
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-card text-slate-900 sm:max-w-md">
-        {target && (
-          <CounterPaymentForm
-            target={target}
-            pending={confirmPayment.isPending}
-            onConfirm={() => confirmPayment.mutate(target)}
-            onClose={onClose}
-          />
-        )}
+        {target && <CounterPaymentForm target={target} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-// Tách riêng để ô "đã nhận đủ tiền" tự bỏ chọn mỗi lần mở hộp thoại.
-function CounterPaymentForm({
-  target,
-  pending,
-  onConfirm,
-  onClose,
-}: {
-  target: AppointmentRow;
-  pending: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
+// Tách riêng để mỗi lần mở đều tạo mã QR mới và ô "đã nhận tiền mặt" tự bỏ chọn.
+function CounterPaymentForm({ target, onClose }: { target: AppointmentRow; onClose: () => void }) {
+  const queryClient = useQueryClient();
   const [confirmed, setConfirmed] = useState(false);
+  const { mutate: createQr, data: qr, isPending, isError, error } = useCreateCounterQrMutation();
+  const detail = useStaffAppointment(target.id, PAYMENT_POLL_MS);
+  const paid = detail.data?.payment_status === "PAID";
+
+  const confirmPayment = useConfirmPaymentMutation({
+    onSuccess: () => {
+      onClose();
+      toast.success("Đã ghi nhận thanh toán tại quầy.");
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+
+  // Mở hộp thoại là tạo mã QR cho lịch hẹn này (backend dùng lại mã còn hiệu lực nếu có)
+  useEffect(() => {
+    createQr(target.id);
+  }, [createQr, target.id]);
+
+  // Tiền vào thì hệ thống đánh dấu đã thanh toán: làm mới danh sách và đóng hộp thoại
+  useEffect(() => {
+    if (!paid) return;
+    toast.success("Đã nhận thanh toán tại quầy.");
+    void queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
+    onClose();
+  }, [paid, onClose, queryClient]);
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Xác nhận thanh toán tại quầy</DialogTitle>
+        <DialogTitle>Thu tiền tại quầy</DialogTitle>
         <DialogDescription className="text-slate-700">
-          Chỉ xác nhận khi khách đã thanh toán đủ số tiền tại quầy.
+          Khách chuyển khoản thì quét mã QR, hệ thống tự ghi nhận khi tiền vào. Khách trả tiền mặt
+          thì xác nhận ở dưới.
         </DialogDescription>
       </DialogHeader>
 
@@ -158,6 +164,58 @@ function CounterPaymentForm({
           <p className="mt-1">Thời gian: {formatDateTimeVi(target.start_at)}</p>
           <p className="mt-3 text-2xl font-bold text-slate-950">{formatVND(target.total_amount)}</p>
         </div>
+
+        {isPending && <p className="py-6 text-center text-sm text-slate-700">Đang tạo mã QR…</p>}
+
+        {isError && (
+          <p className="rounded-xl border border-dashed border-slate-300 p-3 text-center text-sm text-slate-700">
+            {errorMessage(error)}
+          </p>
+        )}
+
+        {qr && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="rounded-2xl bg-white p-4 ring-1 ring-border">
+              <img
+                src={qr.qrImageUrl}
+                alt={`Mã QR chuyển khoản ${formatVND(qr.amount)} cho lịch hẹn số ${target.id}`}
+                width={224}
+                height={224}
+                className="size-56 object-contain"
+              />
+            </div>
+            {qr.bank && (
+              <dl className="w-full space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-600">Ngân hàng</dt>
+                  <dd className="text-right font-medium text-slate-950">{qr.bank.name}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-600">Số tài khoản</dt>
+                  <dd className="text-right font-medium text-slate-950">{qr.bank.accountNumber}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-600">Chủ tài khoản</dt>
+                  <dd className="text-right font-medium text-slate-950">{qr.bank.accountName}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-600">Nội dung</dt>
+                  <dd className="text-right font-medium text-slate-950">{qr.bank.content}</dd>
+                </div>
+              </dl>
+            )}
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-xl bg-surface-2/60 p-3 text-xs leading-[1.6] text-muted-foreground"
+            >
+              <span
+                className="size-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Đang chờ ngân hàng báo tiền vào…
+            </p>
+          </div>
+        )}
 
         <label
           htmlFor="nurse-payment-confirm"
@@ -170,7 +228,7 @@ function CounterPaymentForm({
             onChange={(event) => setConfirmed(event.target.checked)}
             className="mt-1 size-5 shrink-0 cursor-pointer accent-teal-700"
           />
-          Khách đã thanh toán đủ {formatVND(target.total_amount)} tại quầy.
+          Khách trả tiền mặt đủ {formatVND(target.total_amount)} tại quầy.
         </label>
       </div>
 
@@ -185,11 +243,11 @@ function CounterPaymentForm({
         </Button>
         <Button
           type="button"
-          disabled={!confirmed || pending}
-          onClick={onConfirm}
+          disabled={!confirmed || confirmPayment.isPending}
+          onClick={() => confirmPayment.mutate(target)}
           className="min-h-11 bg-primary text-white hover:bg-primary/90 disabled:bg-border disabled:text-slate-600 disabled:opacity-100"
         >
-          {pending ? "Đang lưu..." : "Xác nhận đã thanh toán"}
+          {confirmPayment.isPending ? "Đang lưu..." : "Xác nhận đã nhận tiền mặt"}
         </Button>
       </DialogFooter>
     </>

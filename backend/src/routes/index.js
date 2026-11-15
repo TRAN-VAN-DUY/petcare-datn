@@ -80,6 +80,11 @@ r.use('/doctor', doctor);
 // ---- Y tá (Admin cũng dùng được) ----
 const staff = Router();
 staff.use(requireAuth, requireRole('NURSE', 'ADMIN'));
+staff.get('/notifications', h(StaffController.notifications));
+staff.put('/notifications/read-all', h(StaffController.readAllNotifications));
+staff.put('/notifications/:id/read', h(StaffController.readNotification));
+staff.get('/profile', h(StaffController.profile));
+staff.put('/profile', h(StaffController.updateProfile));
 staff.get('/appointments', h(StaffController.appointments));
 staff.get('/appointments/:id', h(StaffController.appointmentDetail));
 staff.post('/appointments/:id/check-in', h(StaffController.checkIn));

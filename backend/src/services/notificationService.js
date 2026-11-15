@@ -1,4 +1,5 @@
 import { NotificationModel } from '../models/notificationModel.js';
+import { UserModel } from '../models/userModel.js';
 import { emitToUser } from '../sockets/index.js';
 
 export const REVIEW_REQUEST = 'REVIEW_REQUEST';
@@ -19,6 +20,12 @@ const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
 
 // Thông báo phụ (đặt lịch, thanh toán, hủy) lỗi thì chỉ ghi log, không làm hỏng thao tác chính.
 const safe = (fn) => (...args) => fn(...args).catch((err) => console.error('[notification]', err.message));
+
+// Gửi cho mọi y tá đang hoạt động. Lưu vào DB từng người, nên y tá đang offline mở chuông vẫn thấy.
+async function notifyNurses(data) {
+  const nurses = await UserModel.list({ roles: ['NURSE'], status: 'ACTIVE' });
+  await Promise.all(nurses.map((n) => notify({ ...data, userId: n.id })));
+}
 
 export const NotificationService = {
   // ---- Chuông thông báo của người dùng đang đăng nhập (khách, bác sĩ) ----
@@ -58,6 +65,29 @@ export const NotificationService = {
       link: `/bac-si/${a.id}`,
       appointmentId: a.id,
     })),
+
+  // Có lịch hẹn mới được đặt với bất kỳ bác sĩ nào: báo cho mọi y tá.
+  appointmentBookedForNurses: safe((a) =>
+    notifyNurses({
+      type: APPOINTMENT_BOOKED,
+      title: `Lịch hẹn mới #${a.id}: ${hhmm(a.start_at)}`,
+      body: `Chủ: ${a.customer_name} · Bé ${a.pet_name} · BS. ${a.doctor_name}`,
+      link: '/y-ta',
+      appointmentId: a.id,
+    })),
+
+  // Lịch hẹn bị hủy (khách tự hủy hoặc phòng khám hủy): báo cho mọi y tá.
+  // Lịch online chưa thanh toán (khách đóng mã QR) chưa từng được đặt nên không báo.
+  appointmentCancelledForNurses: safe(async (a) => {
+    if (a.payment_method === 'ONLINE' && a.payment_status !== 'PAID') return;
+    await notifyNurses({
+      type: APPOINTMENT_CANCELLED,
+      title: `Lịch hẹn #${a.id} lúc ${hhmm(a.start_at)} đã bị hủy`,
+      body: `Chủ: ${a.customer_name} · Bé ${a.pet_name} · BS. ${a.doctor_name}${a.cancel_reason ? ` · ${a.cancel_reason}` : ''}`,
+      link: '/y-ta',
+      appointmentId: a.id,
+    });
+  }),
 
   // Lịch hẹn đã được thanh toán (chuyển khoản hoặc y tá xác nhận tại quầy).
   paymentSucceeded: safe((a) =>

@@ -23,12 +23,13 @@ type MutationCallbacks<TVariables> = {
 
 /* ---------- Truy vấn ---------- */
 
-/** Lịch hẹn của bác sĩ đang đăng nhập */
-export function useDoctorAppointments(enabled = true) {
+/** Lịch hẹn của bác sĩ đang đăng nhập. refetchInterval để chuông thấy lịch mới khi đang mở trang */
+export function useDoctorAppointments(enabled = true, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: doctorKeys.appointments,
     enabled,
     queryFn: doctorService.appointments,
+    refetchInterval,
   });
 }
 
