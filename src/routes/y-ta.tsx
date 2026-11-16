@@ -8,7 +8,6 @@ import { NurseHomeTab } from "@/FE/components/nurse/home-tab";
 import {
   addDays,
   emptyAppointmentFilters,
-  emptyRecordFilters,
   mondayOf,
   parseDateKey,
 } from "@/FE/components/nurse/nurse-format";
@@ -23,7 +22,6 @@ import { Button } from "@/FE/components/ui/button";
 import {
   useCheckInMutation,
   useStaffAppointments,
-  useStaffRecords,
   useStaffWeek,
   useStaffWeekAppointments,
 } from "@/FE/hooks/queries/use-staff";
@@ -53,7 +51,6 @@ function NursePortalPage() {
   // Bộ lọc giữ ở trang để đổi tab không mất
   const [appointmentFilters, setAppointmentFilters] = useState(emptyAppointmentFilters);
   const [paymentSearch, setPaymentSearch] = useState("");
-  const [recordFilters, setRecordFilters] = useState(emptyRecordFilters);
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => toDateKey(new Date()));
   // Bảng phân ca: "all" = cả phòng khám, còn lại là id bác sĩ đang xem thời khoá biểu
   const [rosterDoctor, setRosterDoctor] = useState("all");
@@ -71,7 +68,6 @@ function NursePortalPage() {
   const appointmentsQuery = useStaffAppointments(isStaff);
   const weekQuery = useStaffWeek(weekStartKey, isStaff);
   const weekAppointmentsQuery = useStaffWeekAppointments(weekStartKey, weekEndKey, isStaff);
-  const recordsQuery = useStaffRecords(recordFilters, isStaff);
 
   const checkIn = useCheckInMutation({
     onSuccess: (_data, appointment) => toast.success(`Đã check-in cho ${appointment.pet_name}.`),
@@ -206,12 +202,10 @@ function NursePortalPage() {
 
           {activeTab === "records" && (
             <NurseRecordsTab
-              records={recordsQuery.data ?? []}
-              loading={recordsQuery.isLoading}
-              error={recordsQuery.isError}
-              doctors={week?.doctors}
-              filters={recordFilters}
-              onFiltersChange={setRecordFilters}
+              appointments={appointments}
+              loading={appointmentsLoading}
+              error={appointmentsError}
+              actions={appointmentActions}
             />
           )}
 

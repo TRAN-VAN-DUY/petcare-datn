@@ -24,6 +24,7 @@ import { formatDateTimeVi } from "@/FE/lib/staff-format";
 import type { AppointmentRow } from "@/FE/types";
 import { AppointmentCardList, type AppointmentActions } from "./appointment-card";
 import { sortByStart, unpaidOf } from "./nurse-format";
+import { NurseAppointmentDetail } from "./nurse-appointment-detail";
 import { NurseTabHeading } from "./tab-heading";
 
 // Hỏi lại trạng thái thanh toán mỗi 4 giây khi đang hiện mã QR (giống khung thanh toán online của khách)
@@ -45,6 +46,8 @@ export function NursePaymentTab({
   onSearchChange: (search: string) => void;
   actions: AppointmentActions;
 }) {
+  // Lịch đang mở hồ sơ; khi có thì thay cả danh sách bằng hồ sơ (có nút thanh toán và check-in)
+  const [openedId, setOpenedId] = useState<number | null>(null);
   const unpaidAppointments = unpaidOf(sortByStart(appointments));
   const unpaidTotal = unpaidAppointments.reduce((sum, item) => sum + item.total_amount, 0);
   const keyword = search.trim().toLowerCase();
@@ -54,6 +57,16 @@ export function NursePaymentTab({
       item.pet_name.toLowerCase().includes(keyword) ||
       item.customer_name.toLowerCase().includes(keyword),
   );
+
+  if (openedId !== null) {
+    return (
+      <NurseAppointmentDetail
+        appointmentId={openedId}
+        actions={actions}
+        onBack={() => setOpenedId(null)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -96,7 +109,11 @@ export function NursePaymentTab({
         </p>
       )}
 
-      <AppointmentCardList items={filteredUnpaid} actions={actions} />
+      <AppointmentCardList
+        items={filteredUnpaid}
+        actions={actions}
+        onOpenRecord={(appointment) => setOpenedId(appointment.id)}
+      />
     </div>
   );
 }
@@ -144,6 +161,7 @@ function CounterPaymentForm({ target, onClose }: { target: AppointmentRow; onClo
     if (!paid) return;
     toast.success("Đã nhận thanh toán tại quầy.");
     void queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
+    void queryClient.invalidateQueries({ queryKey: ["staff", "appointment"] });
     onClose();
   }, [paid, onClose, queryClient]);
 

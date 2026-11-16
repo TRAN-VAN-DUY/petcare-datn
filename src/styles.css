@@ -575,6 +575,21 @@
   animation: orbit-soft 18s ease-in-out infinite;
 }
 
+/* Nút check-in và thanh toán của y tá: viền phát sáng nhấp nháy để nổi bật */
+@keyframes nurse-cta-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(12, 142, 108, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(12, 142, 108, 0);
+  }
+}
+
+.nurse-cta {
+  animation: nurse-cta-glow 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

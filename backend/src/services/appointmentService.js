@@ -278,6 +278,7 @@ export const AppointmentService = {
     const a = await AppointmentModel.findById(appointmentId);
     if (!a) throw notFound('Không tìm thấy lịch hẹn');
     if (a.status !== 'BOOKED') throw badRequest('Chỉ check-in được lịch hẹn đang chờ');
+    if (a.payment_status !== 'PAID') throw badRequest('Cần thanh toán trước khi check-in');
     await AppointmentModel.setStatus(appointmentId, 'CHECKED_IN');
     return getAppointmentDetail(appointmentId);
   },

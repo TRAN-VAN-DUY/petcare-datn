@@ -168,6 +168,7 @@ export function useCheckInMutation(callbacks: Callbacks<AppointmentRow> = {}) {
     onSuccess: async (data, appointment) => {
       await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
       await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      await queryClient.invalidateQueries({ queryKey: ["staff", "appointment"] });
       callbacks.onSuccess?.(data, appointment);
     },
     onError: (error) => callbacks.onError?.(error),
@@ -182,6 +183,7 @@ export function useConfirmPaymentMutation(callbacks: Callbacks<AppointmentRow> =
     onSuccess: async (data, appointment) => {
       await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
       await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      await queryClient.invalidateQueries({ queryKey: ["staff", "appointment"] });
       callbacks.onSuccess?.(data, appointment);
     },
     onError: (error) => callbacks.onError?.(error),
