@@ -10,6 +10,7 @@ import { AdminController } from '../controllers/adminController.js';
 import { ChatController } from '../controllers/chatController.js';
 import { PaymentController } from '../controllers/paymentController.js';
 import { UploadController } from '../controllers/uploadController.js';
+import { ProfileController } from '../controllers/profileController.js';
 
 const r = Router();
 
@@ -55,6 +56,8 @@ customer.delete('/favorites/:serviceId', h(CustomerController.removeFavorite));
 customer.post('/appointments', h(CustomerController.book));
 customer.get('/appointments', h(CustomerController.myAppointments));
 customer.get('/appointments/:id', h(CustomerController.appointmentDetail));
+customer.delete('/appointments/:id', h(CustomerController.discardUnpaid));
+customer.post('/appointments/:id/cancel', h(CustomerController.cancelAppointment));
 customer.post('/appointments/:id/payment-qr', h(CustomerController.createPaymentQr));
 customer.get('/appointments/:id/payment-status', h(CustomerController.paymentStatus));
 customer.put('/appointments/:id/reviews', h(CustomerController.saveReviews));
@@ -66,6 +69,8 @@ r.use('/me', customer);
 // ---- Bác sĩ ----
 const doctor = Router();
 doctor.use(requireAuth, requireRole('DOCTOR'));
+doctor.get('/profile', h(ProfileController.me));
+doctor.put('/profile', h(ProfileController.updateDoctor));
 doctor.get('/schedule', h(DoctorController.schedule));
 doctor.post('/leaves', h(DoctorController.registerLeave));
 doctor.get('/appointments', h(DoctorController.appointments));
@@ -76,6 +81,8 @@ r.use('/doctor', doctor);
 // ---- Y tá (Admin cũng dùng được) ----
 const staff = Router();
 staff.use(requireAuth, requireRole('NURSE', 'ADMIN'));
+staff.get('/profile', h(ProfileController.me));
+staff.put('/profile', h(ProfileController.updateStaff));
 staff.get('/appointments', h(StaffController.appointments));
 staff.get('/appointments/:id', h(StaffController.appointmentDetail));
 staff.post('/appointments/:id/check-in', h(StaffController.checkIn));

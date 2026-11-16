@@ -19,6 +19,8 @@ export const toAuthUser = (u) => ({
   address: u.address,
   role: u.role,
   status: u.status,
+  experienceYears: u.experience_years ?? null,
+  achievements: u.achievements ?? null,
 });
 
 export const AuthController = {

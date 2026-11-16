@@ -144,6 +144,16 @@ export const CustomerController = {
   },
 
   // ---- Thanh toán online ----
+  // Khách hủy lịch hẹn chưa check-in, kèm lý do.
+  async cancelAppointment(req, res) {
+    ok(res, await AppointmentService.customerCancel(req.user, Number(req.params.id), req.body?.reason), 'Đã hủy lịch hẹn');
+  },
+
+  // Đóng mã QR khi chưa thanh toán: bỏ lịch hẹn vừa tạo, không lưu lại.
+  async discardUnpaid(req, res) {
+    ok(res, await AppointmentService.discardUnpaid(req.user, Number(req.params.id)), 'Đã bỏ lịch hẹn chưa thanh toán');
+  },
+
   async createPaymentQr(req, res) {
     const a = await ownAppointment(req.user, req.params.id);
     if (a.payment_method !== 'ONLINE') throw badRequest('Lịch hẹn này chọn thanh toán tại quầy');

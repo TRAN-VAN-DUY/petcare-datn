@@ -8,6 +8,8 @@ import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
 import { AuthService } from './authService.js';
 import { NotificationService } from './notificationService.js';
+import { PaymentService } from './paymentService.js';
+import { PaymentModel } from '../models/paymentModel.js';
 import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 
@@ -104,7 +106,8 @@ export const AppointmentService = {
     AuthService.refreshCachedUser(user.id);
 
     const detail = await getAppointmentDetail(id);
-    MailService.appointmentBooked(detail, detail.services);
+    // Thanh toán online: lịch chỉ được giữ khi khách trả tiền xong, email xác nhận gửi lúc nhận được tiền (MailService.paymentSucceeded).
+    if (paymentMethod === 'COUNTER') MailService.appointmentBooked(detail, detail.services);
     return detail;
   },
 
@@ -194,6 +197,57 @@ export const AppointmentService = {
     if (status === 'CANCELLED' && !cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
     return getAppointmentDetail(appointmentId);
+  },
+
+  // Khách tự hủy lịch hẹn chưa check-in, bắt buộc có lý do.
+  async customerCancel(user, appointmentId, reason) {
+    const text = String(reason || '').trim();
+    if (!text) throw badRequest('Vui lòng nhập lý do hủy lịch');
+    if (text.length > 500) throw badRequest('Lý do hủy tối đa 500 ký tự');
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    if (a.user_id !== user.id) throw forbidden();
+    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa check-in');
+    await AppointmentModel.setStatus(a.id, 'CANCELLED', `Khách hủy: ${text}`);
+    await PaymentModel.cancelPendingByAppointment(a.id);
+    const detail = await getAppointmentDetail(a.id);
+    MailService.appointmentCancelled(detail, detail.services);
+    return detail;
+  },
+
+  // Khách đóng mã QR khi chưa trả tiền: bỏ hẳn lịch hẹn vừa tạo (không lưu lại), giờ của bác sĩ được trả lại.
+  // Hỏi lại nhà cung cấp trước khi xóa để không bỏ lịch của người đã chuyển tiền.
+  async discardUnpaid(user, appointmentId) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    if (a.user_id !== user.id) throw forbidden();
+    if (a.status !== 'BOOKED' || a.payment_method !== 'ONLINE' || a.payment_status !== 'UNPAID') {
+      throw badRequest('Chỉ bỏ được lịch hẹn thanh toán online chưa trả tiền');
+    }
+    await PaymentService.syncWithProvider(a.id, { force: true });
+    const latest = await AppointmentModel.findById(a.id);
+    if (latest.payment_status === 'PAID') throw conflict('Phòng khám đã nhận được tiền, lịch hẹn được giữ lại');
+    await withTransaction(async (conn) => {
+      for (const table of ['notifications', 'payments', 'appointment_services']) {
+        await conn.query(`DELETE FROM ${table} WHERE appointment_id = ?`, [a.id]);
+      }
+      await conn.query("DELETE FROM appointments WHERE id = ? AND payment_status = 'UNPAID'", [a.id]);
+    });
+    return { id: a.id, discarded: true };
+  },
+
+  // Tự hủy lịch hẹn quá giờ hẹn mà chưa check-in (chạy định kỳ trong jobs/autoCancel.js).
+  async autoCancelNoShow(graceMinutes) {
+    const due = await AppointmentModel.dueForNoShowCancel(graceMinutes);
+    for (const a of due) {
+      const reason = `Tự động hủy: quá ${graceMinutes} phút sau giờ hẹn chưa check-in`;
+      const changed = await AppointmentModel.cancelIfStillBooked(a.id, reason);
+      if (!changed) continue;
+      await PaymentModel.cancelPendingByAppointment(a.id);
+      const detail = await AppointmentModel.findById(a.id);
+      await NotificationService.appointmentCancelled(detail, reason).catch(() => {});
+    }
+    return due.length;
   },
 
   // Y tá check-in khi khách đến cơ sở.

@@ -13,6 +13,8 @@ import {
 import {
   MORE_CATEGORIES, MORE_SERVICES, MORE_NOTES, MORE_REVIEW_DETAIL, MORE_DOCTOR_SERVICES, FEMALE_ADULT_SERVICES, MALE_CAT_SERVICES,
 } from './demoServicesMore.js';
+// Mô tả chi tiết dịch vụ và nội dung bài viết bản dài (Góc chăm sóc).
+import LONG from './demoLongContent.json' with { type: 'json' };
 
 // Gộp dịch vụ cơ bản và dịch vụ mở rộng.
 const CATEGORIES = [...BASE_CATEGORIES, ...MORE_CATEGORIES];
@@ -126,7 +128,7 @@ const serviceById = new Map();
 await bulk('services', ['id', 'category_id', 'name', 'description', 'process_steps', 'preparation_notes', 'price', 'duration_minutes', 'image_url', 'is_featured'],
   SERVICES.map(([id, cat, name, desc, steps, prep, price, duration, img, featured, species]) => {
     serviceById.set(id, { id, cat, name, price, duration, species });
-    return [id, cat + 1, name, desc, steps, prep, price, duration, img ? IMG(img) : null, featured];
+    return [id, cat + 1, name, LONG.services[id] || desc, steps, prep, price, duration, img ? IMG(img) : null, featured];
   }));
 
 // ---------- Nhân sự ----------
@@ -495,7 +497,7 @@ const posts = [
     `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
     'photo-1581578731548-c64695cc6952', 1, 'PUBLISHED', 5, `${closedDay} 23:59:00`],
   ...POSTS.map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [
-    title, summary, content, img, pinned, status, hoursAgo, expireDays ? `${addDays(TODAY, expireDays)} 23:59:00` : null,
+    title, LONG.posts.find((x) => x.title === title)?.summary || summary, LONG.posts.find((x) => x.title === title)?.content || content, img, pinned, status, hoursAgo, expireDays ? `${addDays(TODAY, expireDays)} 23:59:00` : null,
   ]),
 ];
 for (const [title, summary, content, img, pinned, status, hoursAgo, expireAt] of posts) {

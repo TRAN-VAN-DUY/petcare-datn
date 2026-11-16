@@ -103,6 +103,19 @@ export const AppointmentModel = {
   setStatus: (id, status, cancelReason = null) =>
     query('UPDATE appointments SET status = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?', [status, cancelReason, id]),
 
+  // Lịch hẹn vẫn chờ check-in dù đã quá giờ hẹn graceMinutes phút.
+  dueForNoShowCancel: (graceMinutes) =>
+    query(
+      `SELECT id FROM appointments WHERE status = 'BOOKED' AND start_at <= DATE_SUB(NOW(), INTERVAL ? MINUTE) ORDER BY start_at LIMIT 500`,
+      [Number(graceMinutes)],
+    ),
+
+  // Hủy nếu vẫn đang chờ (y tá có thể vừa check-in). Trả về true nếu lần này mới hủy.
+  cancelIfStillBooked: (id, reason) =>
+    query("UPDATE appointments SET status = 'CANCELLED', cancel_reason = ? WHERE id = ? AND status = 'BOOKED'", [reason, id]).then(
+      (r) => r.affectedRows === 1,
+    ),
+
   // Đánh dấu đã thanh toán; trả về true nếu lần này mới đổi (tránh xử lý trùng).
   markPaid: (id) =>
     query("UPDATE appointments SET payment_status = 'PAID' WHERE id = ? AND payment_status = 'UNPAID'", [id]).then(

@@ -4,8 +4,10 @@ import { pool } from './config/db.js';
 import { createApp } from './app.js';
 import { initSocket } from './sockets/index.js';
 import { UserModel } from './models/userModel.js';
+import { startAutoCancelJob } from './jobs/autoCancel.js';
 
 const DB_RETRY_MS = 30 * 1000;
+let jobStarted = false;
 
 // Kết nối MySQL và tạo Admin đầu tiên. Database chưa sẵn sàng (ví dụ Aiven bản miễn phí tự tắt khi lâu không dùng)
 // thì không tắt server: vẫn phục vụ trang web, API báo "cơ sở dữ liệu tạm thời không truy cập được", và thử lại sau.
@@ -14,6 +16,10 @@ async function connectDatabase() {
     await pool.query('SELECT 1');
     await UserModel.ensureAdmin(env.adminEmail);
     console.log('Đã kết nối cơ sở dữ liệu');
+    if (!jobStarted) {
+      jobStarted = true;
+      startAutoCancelJob();
+    }
   } catch (err) {
     console.error(`Chưa kết nối được cơ sở dữ liệu (${err.code || err.message}). Thử lại sau ${DB_RETRY_MS / 1000} giây.`);
     setTimeout(connectDatabase, DB_RETRY_MS).unref();
