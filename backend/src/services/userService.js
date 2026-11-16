@@ -46,6 +46,16 @@ async function findCustomer(id) {
   return u;
 }
 
+// Kiểm tra thông tin cơ bản khi nhân viên tự sửa hồ sơ.
+function staffBasic(b) {
+  const fullName = String(b.fullName || '').trim();
+  if (!fullName) throw badRequest('Vui lòng nhập họ tên');
+  if (fullName.length > 150) throw badRequest('Họ tên tối đa 150 ký tự');
+  const phone = String(b.phone || '').trim();
+  if (phone && !PHONE_REGEX.test(phone)) throw badRequest('Số điện thoại không đúng định dạng');
+  return { fullName, phone, address: String(b.address || '').trim(), avatarUrl: b.avatarUrl || null };
+}
+
 export const UserService = {
   // ---- Khách tự sửa thông tin cá nhân ----
   async updateProfile(user, body) {
@@ -53,6 +63,28 @@ export const UserService = {
     if (!fullName?.trim()) throw badRequest('Vui lòng nhập họ tên');
     if (phone && !PHONE_REGEX.test(phone)) throw badRequest('Số điện thoại không đúng định dạng');
     await UserModel.updateProfile(user.id, { fullName: fullName.trim(), phone, address, avatarUrl });
+    AuthService.refreshCachedUser(user.id);
+    return toAuthUser(await UserModel.findById(user.id));
+  },
+
+  // ---- Nhân viên (bác sĩ, y tá, admin) xem và sửa hồ sơ của chính mình. Vai trò, trạng thái chỉ Admin đổi được ----
+  myProfile: async (user) => toAuthUser(await UserModel.findById(user.id)),
+
+  // PUT /staff/profile (y tá, admin)
+  async updateStaffProfile(user, body) {
+    await UserModel.updateProfile(user.id, staffBasic(body));
+    AuthService.refreshCachedUser(user.id);
+    return toAuthUser(await UserModel.findById(user.id));
+  },
+
+  // PUT /doctor/profile: thêm số năm kinh nghiệm, thành tựu (hiện ở trang chủ, trang đặt lịch)
+  async updateDoctorProfile(user, body) {
+    const basic = staffBasic(body);
+    const { experienceYears, achievements } = body;
+    const years = experienceYears === '' || experienceYears === undefined || experienceYears === null ? null : Number(experienceYears);
+    if (years !== null && !(Number.isInteger(years) && years >= 0 && years <= 60)) throw badRequest('Số năm kinh nghiệm không hợp lệ');
+    if (achievements && String(achievements).length > 2000) throw badRequest('Thành tựu tối đa 2000 ký tự');
+    await UserModel.updateDoctorProfile(user.id, { ...basic, experienceYears: years, achievements: String(achievements || '').trim() });
     AuthService.refreshCachedUser(user.id);
     return toAuthUser(await UserModel.findById(user.id));
   },

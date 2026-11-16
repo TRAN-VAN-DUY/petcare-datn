@@ -61,6 +61,12 @@ export const UserModel = {
       fullName, phone || null, address || null, avatarUrl || null, id,
     ]),
 
+  // Bác sĩ tự sửa hồ sơ: thêm số năm kinh nghiệm và thành tựu (hiển thị ở trang chủ, trang đặt lịch).
+  updateDoctorProfile: (id, { fullName, phone, address, avatarUrl, experienceYears, achievements }) =>
+    query('UPDATE users SET full_name = ?, phone = ?, address = ?, avatar_url = ?, experience_years = ?, achievements = ? WHERE id = ?', [
+      fullName, phone || null, address || null, avatarUrl || null, experienceYears ?? null, achievements || null, id,
+    ]),
+
   updateContact: (conn, id, { phone, address }) =>
     conn.query('UPDATE users SET phone = ?, address = ? WHERE id = ?', [phone, address, id]),
 

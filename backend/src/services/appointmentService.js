@@ -1,4 +1,5 @@
 import { withTransaction } from '../config/db.js';
+import { env } from '../config/env.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { ServiceModel } from '../models/serviceModel.js';
 import { PetModel } from '../models/petModel.js';
@@ -32,7 +33,7 @@ export async function loadServices(serviceIds) {
 
 // Chi tiết lịch hẹn kèm dịch vụ và hồ sơ bệnh án.
 // Quá số phút này so với giờ hẹn mà khách chưa check-in thì hệ thống tự hủy lịch.
-export const NO_SHOW_MINUTES = 15;
+export const NO_SHOW_MINUTES = env.autoCancelMinutes;
 
 export async function getAppointmentDetail(id) {
   const a = await AppointmentModel.findById(id);
@@ -127,6 +128,20 @@ export const AppointmentService = {
       MailService.appointmentCancelled(detail, detail.services);
     }
     return null;
+  },
+
+  // Khách đóng mã QR khi chưa trả tiền: bỏ hẳn lịch hẹn vừa tạo (không lưu lại), giờ của bác sĩ được trả lại.
+  // Hỏi lại nhà cung cấp trước khi xóa để không bỏ lịch của người đã chuyển tiền.
+  async discardUnpaid(user, id) {
+    const a = await getOwnAppointment(user, id);
+    if (a.status !== 'BOOKED' || a.payment_method !== 'ONLINE' || a.payment_status !== 'UNPAID') {
+      throw badRequest('Chỉ bỏ được lịch hẹn thanh toán online chưa trả tiền');
+    }
+    await PaymentService.syncWithProvider(a.id, { force: true });
+    const latest = await AppointmentModel.findById(a.id);
+    if (latest.payment_status === 'PAID') throw conflict('Phòng khám đã nhận được tiền, lịch hẹn được giữ lại');
+    await withTransaction((conn) => AppointmentModel.deleteUnpaid(conn, a.id));
+    return { id: a.id, discarded: true };
   },
 
   // Khách không đến: lịch chưa check-in quá NO_SHOW_MINUTES phút so với giờ hẹn thì tự hủy, trả giờ trống cho bác sĩ

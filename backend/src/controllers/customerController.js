@@ -54,5 +54,8 @@ export const CustomerController = {
   // Chỉ lịch chưa khám, chưa thanh toán và chưa tới giờ hẹn.
   cancelAppointment: async (req, res) => ok(res, await AppointmentService.cancelByCustomer(req.user, req.params.id, req.body), 'Đã hủy lịch hẹn'),
 
+  // DELETE /api/me/appointments/:id: đóng mã QR khi chưa trả tiền thì bỏ hẳn lịch hẹn vừa tạo.
+  discardUnpaid: async (req, res) => ok(res, await AppointmentService.discardUnpaid(req.user, req.params.id), 'Đã bỏ lịch hẹn chưa thanh toán'),
+
   paymentStatus: async (req, res) => ok(res, await PaymentService.customerPaymentStatus(req.user, req.params.id)),
 };

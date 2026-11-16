@@ -30,6 +30,8 @@ async function deliver(to, subject, html) {
   await smtpTransport.sendMail({ from: `"${env.smtp.fromName}" <${fromEmail}>`, to, subject, html });
 }
 
+// Nội dung do người dùng nhập (lý do hủy) được thoát ký tự HTML trước khi chèn vào email.
+const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = (n) => `${Number(n).toLocaleString('vi-VN')}đ`;
 
 const layout = (title, body) => `
@@ -95,7 +97,7 @@ export const MailService = {
       layout(
         'Lịch hẹn đã hủy',
         `${appointmentTable(a, services)}
-         ${a.cancel_reason ? `<p>Lý do: <b>${a.cancel_reason}</b></p>` : ''}
+         ${a.cancel_reason ? `<p>Lý do: <b>${escapeHtml(a.cancel_reason)}</b></p>` : ''}
          ${a.payment_status === 'PAID'
            ? `<p>Lịch hẹn đã được thanh toán ${money(a.total_amount)}. Phòng khám sẽ liên hệ bạn để hoàn tiền trong 3–5 ngày làm việc.</p>` : ''}
          <p><a href="${env.frontendUrl}/dat-lich">Đặt lịch mới</a></p>`,

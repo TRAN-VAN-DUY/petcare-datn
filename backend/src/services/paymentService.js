@@ -165,10 +165,10 @@ export const PaymentService = {
 
   // Hỏi thẳng nhà cung cấp trạng thái đơn đang chờ (dự phòng khi webhook chưa tới, ví dụ chạy local).
   // Gọi tối đa 1 lần mỗi 5 giây cho mỗi lịch hẹn.
-  async syncWithProvider(appointmentId) {
+  async syncWithProvider(appointmentId, { force = false } = {}) {
     if (!PaymentService.isConfigured()) return;
     const last = lastSync.get(appointmentId) || 0;
-    if (Date.now() - last < 5000) return;
+    if (!force && Date.now() - last < 5000) return;
     lastSync.set(appointmentId, Date.now());
     const pending = await PaymentModel.latestPendingByAppointment(appointmentId);
     if (!pending) return;

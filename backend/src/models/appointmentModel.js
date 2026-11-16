@@ -106,6 +106,14 @@ export const AppointmentModel = {
   setStatus: (id, status, cancelReason = null) =>
     query('UPDATE appointments SET status = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?', [status, cancelReason, id]),
 
+  // Khách đóng mã QR khi chưa trả tiền: xóa hẳn lịch hẹn vừa tạo cùng dữ liệu đi kèm (trong transaction).
+  async deleteUnpaid(conn, id) {
+    for (const table of ['notifications', 'payments', 'appointment_services']) {
+      await conn.query(`DELETE FROM ${table} WHERE appointment_id = ?`, [id]);
+    }
+    await conn.query("DELETE FROM appointments WHERE id = ? AND payment_status = 'UNPAID'", [id]);
+  },
+
   // Đánh dấu đã thanh toán; trả về true nếu lần này mới đổi (tránh xử lý trùng).
   // Lịch đã hủy (ví dụ khách đóng mã QR rồi tiền mới về) thì không đổi, để không gửi mail "thanh toán thành công" cho lịch đã hủy.
   markPaid: (id) =>

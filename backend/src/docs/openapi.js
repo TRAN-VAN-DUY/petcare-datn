@@ -269,6 +269,12 @@ const paths = {
   },
   '/me/appointments/{id}': {
     get: op('Khách', 'Chi tiết lịch hẹn (kèm dịch vụ, hồ sơ khám, đánh giá)', { auth: 'CUSTOMER', params: [idPath()], data: ref('AppointmentDetail') }),
+    delete: op('Khách', 'Bỏ lịch hẹn chưa thanh toán (khi đóng mã QR)', {
+      auth: 'CUSTOMER',
+      description: 'Gọi khi khách bấm dấu X đóng mã QR. Chỉ áp dụng lịch ONLINE, đang BOOKED, chưa thanh toán. Lịch hẹn bị xóa hẳn (không lưu), giờ của bác sĩ được trả lại. '
+        + 'Trước khi xóa hệ thống hỏi lại nhà cung cấp thanh toán; nếu tiền đã vào thì trả 409 và giữ lịch.',
+      params: [idPath()], data: { type: 'object', properties: { id: { type: 'integer' }, discarded: { type: 'boolean' } } },
+    }),
   },
   '/me/appointments/{id}/cancel': {
     post: op('Khách', 'Khách tự hủy lịch hẹn', {
@@ -319,6 +325,18 @@ const paths = {
   },
 
   // ---------- Bác sĩ ----------
+  '/doctor/profile': {
+    get: op('Bác sĩ', 'Hồ sơ của tôi', { auth: 'DOCTOR', data: ref('AuthUser') }),
+    put: op('Bác sĩ', 'Sửa hồ sơ của tôi', {
+      auth: 'DOCTOR',
+      description: 'Không đổi được email, vai trò, trạng thái (chỉ Admin).',
+      requestBody: body({
+        fullName: { type: 'string' }, phone: { type: 'string' }, address: { type: 'string' }, avatarUrl: { type: 'string' },
+        experienceYears: { type: 'integer', example: 5 }, achievements: { type: 'string' },
+      }, ['fullName']),
+      data: ref('AuthUser'),
+    }),
+  },
   '/doctor/schedule': {
     get: op('Bác sĩ', 'Lịch làm việc theo tuần (kèm buổi nghỉ đã duyệt)', {
       auth: 'DOCTOR', params: [q('weekStart', 'Thứ Hai của tuần (YYYY-MM-DD), mặc định tuần này', { type: 'string', format: 'date' })],
@@ -355,6 +373,15 @@ const paths = {
   },
 
   // ---------- Y tá ----------
+  '/staff/profile': {
+    get: op('Y tá', 'Hồ sơ của tôi', { auth: 'STAFF', data: ref('AuthUser') }),
+    put: op('Y tá', 'Sửa hồ sơ của tôi', {
+      auth: 'STAFF',
+      description: 'Không đổi được email, vai trò, trạng thái (chỉ Admin).',
+      requestBody: body({ fullName: { type: 'string' }, phone: { type: 'string' }, address: { type: 'string' }, avatarUrl: { type: 'string' } }, ['fullName']),
+      data: ref('AuthUser'),
+    }),
+  },
   '/staff/appointments': {
     get: op('Y tá', 'Tra cứu lịch hẹn của mọi khách', {
       auth: 'STAFF',
@@ -577,6 +604,7 @@ const schemas = {
     properties: {
       id: { type: 'integer' }, email: { type: 'string' }, fullName: { type: 'string' }, avatarUrl: { type: 'string', nullable: true },
       phone: { type: 'string', nullable: true }, address: { type: 'string', nullable: true }, role: ref('Role'), status: { type: 'string', enum: ['ACTIVE', 'LOCKED'] },
+      experienceYears: { type: 'integer', nullable: true, description: 'Bác sĩ' }, achievements: { type: 'string', nullable: true, description: 'Bác sĩ' },
     },
   },
   User: {

@@ -4,6 +4,7 @@ import { pool, query } from '../src/config/db.js';
 import { generateToken, hashToken } from '../src/services/jwtService.js';
 import { SessionModel } from '../src/models/sessionModel.js';
 import { toDateTimeStr, addDays, todayStr, mondayOf, weekdayOf } from '../src/utils/time.js';
+import { AppointmentService } from '../src/services/appointmentService.js';
 
 const B = `http://localhost:${process.env.PORT || 4000}/api`;
 const EMAILS = ['e2e-admin@test.local', 'e2e-doctor@test.local', 'e2e-nurse@test.local', 'e2e-customer@test.local', 'ui-doctor@test.local', 'ui-customer@test.local', 'ui-admin@test.local', 'e2e-newadmin@test.local'];
@@ -187,6 +188,54 @@ try {
   check('đổi lại đúng giờ cũ của chính lịch đó vẫn được', r.status === 200, r.message);
   r = await call(cust, 'GET', '/me/notifications');
   check('khách nhận thông báo đổi lịch', r.data.items.some((n) => n.type === 'APPOINTMENT_CHANGED' && n.appointment_id === moveId));
+
+  // Khách hủy lịch kèm lý do
+  r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: 'Bận việc đột xuất' });
+  check('khách hủy lịch kèm lý do', r.status === 200, r.message);
+  r = await call(cust, 'GET', `/me/appointments/${moveId}`);
+  check('lịch đã hủy lưu lý do', r.data.status === 'CANCELLED' && r.data.cancel_reason.startsWith('Khách hủy: Bận việc đột xuất'), r.data.cancel_reason);
+  r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: 'Lần hai' });
+  check('không hủy lại lịch đã hủy', r.status === 400);
+  r = await call(cust, 'POST', `/me/appointments/${apptId}/cancel`, { reason: 'x' });
+  check('không hủy được lịch đã check-in hoặc đã khám', r.status === 400);
+
+  // Đóng mã QR: bỏ hẳn lịch hẹn online chưa thanh toán, giờ bác sĩ được trả lại
+  const online = { ...book, serviceIds: [s15.id], startTime: '14:30', paymentMethod: 'ONLINE', phone: '0912345678', address: 'Hà Nội' };
+  r = await call(cust, 'POST', '/me/appointments', online);
+  const qrId = r.data?.id;
+  check('đặt lịch online chờ thanh toán', r.status === 201 && r.data.payment_status === 'UNPAID', r.message);
+  r = await call(nurse, 'DELETE', `/me/appointments/${qrId}`);
+  check('người khác không bỏ được lịch', r.status === 403);
+  r = await call(cust, 'DELETE', `/me/appointments/${qrId}`);
+  check('đóng QR thì bỏ lịch hẹn', r.status === 200 && r.data.discarded === true, r.message);
+  r = await call(cust, 'GET', `/me/appointments/${qrId}`);
+  check('lịch đã bỏ không còn lưu', r.status === 404);
+  r = await call(cust, 'POST', '/me/appointments', { ...online, paymentMethod: 'COUNTER' });
+  const counterId = r.data?.id;
+  check('giờ vừa bỏ đặt lại được', r.status === 201, r.message);
+  r = await call(cust, 'DELETE', `/me/appointments/${counterId}`);
+  check('không bỏ được lịch trả tại quầy', r.status === 400);
+
+  // Tự hủy khi quá 15 phút sau giờ hẹn chưa check-in
+  await query('UPDATE appointments SET start_at = DATE_SUB(NOW(), INTERVAL 20 MINUTE), end_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = ?', [counterId]);
+  await AppointmentService.expireNoShows();
+  r = await call(cust, 'GET', `/me/appointments/${counterId}`);
+  check('quá 15 phút chưa check-in thì tự hủy', r.data.status === 'CANCELLED' && r.data.cancel_reason.startsWith('Khách không đến'), r.data.cancel_reason);
+  r = await call(cust, 'GET', '/me/notifications');
+  check('khách nhận thông báo lịch bị tự hủy', r.data.items.some((n) => n.type === 'APPOINTMENT_CANCELLED' && n.appointment_id === counterId));
+
+  // Bác sĩ, y tá sửa hồ sơ của mình
+  r = await call(doctor, 'PUT', '/doctor/profile', { fullName: 'E2E Bác sĩ', phone: '0987654321', experienceYears: 7, achievements: 'Chuyên khoa nội' });
+  check('bác sĩ sửa hồ sơ', r.status === 200 && r.data.experienceYears === 7 && r.data.achievements === 'Chuyên khoa nội' && r.data.role === 'DOCTOR', r.message);
+  r = await call(doctor, 'PUT', '/doctor/profile', { fullName: 'E2E Bác sĩ', phone: '123' });
+  check('bác sĩ nhập SĐT sai bị từ chối', r.status === 400);
+  r = await call(doctor, 'GET', '/doctor/profile');
+  check('bác sĩ xem hồ sơ', r.status === 200 && r.data.phone === '0987654321');
+  r = await call(nurse, 'PUT', '/staff/profile', { fullName: 'E2E Y tá', phone: '0911222333', address: 'Hà Nội', role: 'ADMIN' });
+  check('y tá sửa hồ sơ (không đổi được vai trò)', r.status === 200 && r.data.phone === '0911222333' && r.data.role === 'NURSE', r.message);
+  r = await call(cust, 'PUT', '/doctor/profile', { fullName: 'x' });
+  check('khách không dùng API hồ sơ bác sĩ', r.status === 403);
+
   await call(admin, 'PUT', `/admin/appointments/${moveId}/status`, { status: 'CANCELLED', cancelReason: 'Kiểm thử' });
   const cat = (await call(null, 'GET', '/categories')).data.find((c) => c.id === s30.category_id);
   r = await call(admin, 'PUT', `/admin/categories/${cat.id}`, { name: `${cat.name} (E2E)` });
