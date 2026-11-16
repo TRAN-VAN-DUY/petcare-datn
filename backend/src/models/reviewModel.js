@@ -9,12 +9,43 @@ const SELECT = `SELECT r.id, r.appointment_id, r.service_id, s.name AS service_n
   JOIN appointments a ON a.id = r.appointment_id
   JOIN pets p ON p.id = a.pet_id`;
 
+// Cách sắp xếp đánh giá công khai. Giá trị lạ thì dùng newest.
+const SORTS = {
+  newest: 'r.created_at DESC, r.id DESC',
+  oldest: 'r.created_at ASC, r.id ASC',
+  highest: 'r.rating DESC, r.created_at DESC, r.id DESC',
+  lowest: 'r.rating ASC, r.created_at DESC, r.id DESC',
+};
+
+// Điều kiện lọc đánh giá công khai: rating 1–5 (bỏ qua nếu không hợp lệ), withComment chỉ lấy đánh giá có nhận xét.
+const visibleFilter = (serviceId, { rating, withComment } = {}) => {
+  const where = ["r.service_id = ?", "r.status = 'VISIBLE'"];
+  const params = [serviceId];
+  const star = Number(rating);
+  if (Number.isInteger(star) && star >= 1 && star <= 5) {
+    where.push('r.rating = ?');
+    params.push(star);
+  }
+  if (withComment) where.push("TRIM(COALESCE(r.comment, '')) <> ''");
+  return { where: where.join(' AND '), params };
+};
+
 export const ReviewModel = {
-  // Đánh giá công khai của một dịch vụ (chỉ VISIBLE), mới nhất trước.
-  listVisibleByService: (serviceId, { limit = 20, offset = 0 } = {}) =>
-    query(`${SELECT} WHERE r.service_id = ? AND r.status = 'VISIBLE' ORDER BY r.created_at DESC LIMIT ? OFFSET ?`, [
-      serviceId, Number(limit), Number(offset),
-    ]),
+  SORTS: Object.keys(SORTS),
+
+  // Đánh giá công khai của một dịch vụ (chỉ VISIBLE), có lọc theo sao và sắp xếp.
+  listVisibleByService(serviceId, { limit = 20, offset = 0, rating, withComment, sort = 'newest' } = {}) {
+    const { where, params } = visibleFilter(serviceId, { rating, withComment });
+    const orderBy = SORTS[sort] || SORTS.newest;
+    return query(`${SELECT} WHERE ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`, [...params, Number(limit), Number(offset)]);
+  },
+
+  // Tổng số đánh giá khớp bộ lọc (để phân trang).
+  async countVisibleByService(serviceId, filter = {}) {
+    const { where, params } = visibleFilter(serviceId, filter);
+    const row = await queryOne(`SELECT COUNT(*) AS n FROM service_reviews r WHERE ${where}`, params);
+    return Number(row?.n || 0);
+  },
 
   // Điểm trung bình, tổng số và số lượt theo từng mức sao (chỉ VISIBLE).
   async summaryByService(serviceId) {

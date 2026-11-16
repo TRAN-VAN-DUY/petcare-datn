@@ -126,6 +126,14 @@ try {
   check('admin sửa giá', r.status === 200 && r.data.process_steps === svc.process_steps);
   r = await call(null, 'GET', `/services/${svc.id}`);
   check('dịch vụ có quy trình và lưu ý trước khi đến', 'process_steps' in r.data && 'preparation_notes' in r.data);
+  check('admin sửa giá không gửi ảnh phụ thì giữ nguyên ảnh phụ', JSON.stringify(r.data.gallery) === JSON.stringify(svc.gallery));
+  check('chi tiết dịch vụ có ảnh chính và ảnh phụ', r.data.images[0] === svc.image_url && r.data.images.length === 1 + svc.gallery.length);
+  const body = { name: svc.name, categoryId: svc.category_id, price: 999000, durationMinutes: svc.duration_minutes, imageUrl: svc.image_url };
+  r = await call(admin, 'PUT', `/admin/services/${svc.id}`, { ...body, gallery: ['https://example.com/a.jpg', 'https://example.com/b.jpg'] });
+  check('admin thay ảnh phụ', r.status === 200 && r.data.gallery.length === 2 && r.data.gallery[1] === 'https://example.com/b.jpg', r.message);
+  r = await call(admin, 'PUT', `/admin/services/${svc.id}`, { ...body, gallery: ['javascript:alert(1)'] });
+  check('ảnh phụ không phải http bị từ chối', r.status === 400);
+  await call(admin, 'PUT', `/admin/services/${svc.id}`, { ...body, description: svc.description, processSteps: svc.process_steps, preparationNotes: svc.preparation_notes, gallery: svc.gallery });
   r = await call(cust, 'GET', `/me/appointments/${apptId}`);
   check('lịch đã đặt giữ giá cũ', r.data.total_amount === s30.price + s15.price && r.data.services.find((x) => x.service_id === s30.id).price === s30.price);
   await call(admin, 'PUT', `/admin/services/${svc.id}`, { name: svc.name, categoryId: svc.category_id, description: svc.description, processSteps: svc.process_steps, preparationNotes: svc.preparation_notes, price: svc.price, durationMinutes: svc.duration_minutes, status: 'ACTIVE', isFeatured: Boolean(svc.is_featured), imageUrl: svc.image_url });

@@ -143,9 +143,16 @@ const paths = {
   '/services/{id}': { get: op('Công khai', 'Chi tiết dịch vụ', { params: [idPath()], data: ref('Service'), responses: { 404: err('Không tìm thấy dịch vụ') } }) },
   '/services/{id}/reviews': {
     get: op('Công khai', 'Đánh giá của một dịch vụ', {
-      description: 'Điểm trung bình, số lượt theo từng mức sao và nhận xét mới nhất (không gồm nhận xét bị Admin ẩn).',
-      params: [idPath(), q('limit', 'Số nhận xét, tối đa 50', { type: 'integer', default: 10 }), q('offset', 'Bỏ qua bao nhiêu nhận xét', { type: 'integer', default: 0 })],
-      data: { type: 'object', properties: { summary: ref('ReviewSummary'), items: arr(ref('PublicReview')) } },
+      description: 'Điểm trung bình, số lượt theo từng mức sao (luôn tính trên toàn bộ) và danh sách nhận xét đã lọc, sắp xếp (không gồm nhận xét bị Admin ẩn). total: số nhận xét khớp bộ lọc.',
+      params: [
+        idPath(),
+        q('rating', 'Chỉ lấy đánh giá đúng số sao này (1–5)', { type: 'integer', minimum: 1, maximum: 5 }),
+        q('withComment', '1: chỉ lấy đánh giá có nhận xét', { type: 'string', enum: ['1'] }),
+        q('sort', 'newest: mới nhất, oldest: cũ nhất, highest: sao cao trước, lowest: sao thấp trước', { type: 'string', enum: ['newest', 'oldest', 'highest', 'lowest'], default: 'newest' }),
+        q('limit', 'Số nhận xét, tối đa 50', { type: 'integer', default: 10 }),
+        q('offset', 'Bỏ qua bao nhiêu nhận xét', { type: 'integer', default: 0 }),
+      ],
+      data: { type: 'object', properties: { summary: ref('ReviewSummary'), total: { type: 'integer' }, items: arr(ref('PublicReview')) } },
     }),
   },
   '/categories': { get: op('Công khai', 'Danh sách loại dịch vụ', { data: arr(ref('Category')) }) },
@@ -618,6 +625,8 @@ const schemas = {
       price: { type: 'integer', example: 150000 }, duration_minutes: { type: 'integer', example: 30 }, image_url: { type: 'string' },
       is_featured: { type: 'integer', enum: [0, 1] }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
       rating_avg: { type: 'string', nullable: true, example: '4.4', description: 'Điểm trung bình (chuỗi số thập phân)' }, rating_count: { type: 'integer', example: 20 },
+      gallery: { type: 'array', items: { type: 'string' }, description: 'Ảnh phụ (chỉ có ở chi tiết dịch vụ và danh sách của Admin)' },
+      images: { type: 'array', items: { type: 'string' }, description: 'Chi tiết dịch vụ: ảnh chính đứng đầu, sau đó là ảnh phụ (thường 3–4 ảnh)' },
     },
   },
   Pet: {
@@ -739,6 +748,7 @@ export function buildOpenApi() {
             processSteps: { type: 'string', description: 'Mỗi bước một dòng' }, preparationNotes: { type: 'string', description: 'Mỗi ý một dòng' },
             price: { type: 'integer' }, durationMinutes: { type: 'integer', maximum: 480 },
             imageUrl: { type: 'string' }, isFeatured: { type: 'boolean' }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+            gallery: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'Ảnh phụ theo thứ tự hiển thị; gửi thì thay toàn bộ, không gửi thì giữ nguyên' },
           },
           ['name', 'categoryId', 'price', 'durationMinutes'],
         ),

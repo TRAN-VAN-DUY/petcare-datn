@@ -55,6 +55,26 @@ export const ServiceModel = {
         d.imageUrl || null, d.isFeatured ? 1 : 0, d.status, id],
     ),
 
+  // Ảnh phụ (bộ sưu tập) của một hoặc nhiều dịch vụ.
+  gallery: (serviceId) =>
+    query('SELECT image_url FROM service_images WHERE service_id = ? ORDER BY sort_order, id', [serviceId]).then((rows) => rows.map((r) => r.image_url)),
+
+  async galleryOf(serviceIds) {
+    const map = new Map(serviceIds.map((id) => [id, []]));
+    if (!serviceIds.length) return map;
+    const rows = await query('SELECT service_id, image_url FROM service_images WHERE service_id IN (?) ORDER BY sort_order, id', [serviceIds]);
+    rows.forEach((r) => map.get(r.service_id)?.push(r.image_url));
+    return map;
+  },
+
+  // Thay toàn bộ ảnh phụ theo đúng thứ tự gửi lên.
+  async setGallery(serviceId, urls) {
+    await query('DELETE FROM service_images WHERE service_id = ?', [serviceId]);
+    if (urls.length) {
+      await query('INSERT INTO service_images (service_id, image_url, sort_order) VALUES ?', [urls.map((u, i) => [serviceId, u, i])]);
+    }
+  },
+
   listCategories: () => query('SELECT id, name FROM service_categories ORDER BY id'),
   createCategory: (name) => query('INSERT INTO service_categories (name) VALUES (?)', [name]),
   renameCategory: (id, name) => query('UPDATE service_categories SET name = ? WHERE id = ?', [name, id]),

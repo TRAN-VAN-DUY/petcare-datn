@@ -35,7 +35,9 @@ export const PublicController = {
   async serviceDetail(req, res) {
     const s = await ServiceModel.findById(req.params.id);
     if (!s || s.status !== 'ACTIVE') throw notFound('Không tìm thấy dịch vụ');
-    ok(res, s);
+    const gallery = await ServiceModel.gallery(s.id);
+    // images: ảnh chính đứng đầu, sau đó là ảnh phụ (dùng cho bộ sưu tập ở trang chi tiết).
+    ok(res, { ...s, gallery, images: [s.image_url, ...gallery].filter(Boolean) });
   },
 
   // GET /api/services/:id/reviews?limit=&offset=  → điểm trung bình, số lượt theo từng mức sao và các nhận xét
@@ -44,11 +46,17 @@ export const PublicController = {
     if (!s || s.status !== 'ACTIVE') throw notFound('Không tìm thấy dịch vụ');
     const limit = Math.min(Number(req.query.limit) || 10, 50);
     const offset = Math.max(Number(req.query.offset) || 0, 0);
-    const [summary, items] = await Promise.all([
+    const sort = ReviewModel.SORTS.includes(req.query.sort) ? req.query.sort : 'newest';
+    const filter = {
+      rating: req.query.rating,
+      withComment: ['1', 'true'].includes(String(req.query.withComment ?? '').toLowerCase()),
+    };
+    const [summary, total, items] = await Promise.all([
       ReviewModel.summaryByService(s.id),
-      ReviewModel.listVisibleByService(s.id, { limit, offset }),
+      ReviewModel.countVisibleByService(s.id, filter),
+      ReviewModel.listVisibleByService(s.id, { limit, offset, sort, ...filter }),
     ]);
-    ok(res, { summary, items: items.map(publicReview) });
+    ok(res, { summary, total, items: items.map(publicReview) });
   },
 
   // GET /api/posts?pinned=1  → bài viết đang hiện (pinned=1: chỉ bài ghim cho thanh thông báo đầu trang)

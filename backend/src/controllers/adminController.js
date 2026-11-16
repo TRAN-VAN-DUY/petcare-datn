@@ -52,6 +52,10 @@ function validateService(b) {
     throw badRequest('Thời lượng không hợp lệ');
   }
   const text = (v) => String(v || '').trim();
+  if (b.gallery !== undefined && !Array.isArray(b.gallery)) throw badRequest('Ảnh phụ phải là danh sách đường dẫn');
+  const gallery = (b.gallery || []).map(text).filter(Boolean);
+  if (gallery.length > 8) throw badRequest('Tối đa 8 ảnh phụ cho mỗi dịch vụ');
+  if (gallery.some((u) => !/^https?:\/\//.test(u) || u.length > 500)) throw badRequest('Đường dẫn ảnh phụ không hợp lệ');
   if (text(b.description).length > 5000 || text(b.processSteps).length > 5000 || text(b.preparationNotes).length > 5000) {
     throw badRequest('Mô tả, quy trình, lưu ý tối đa 5.000 ký tự mỗi mục');
   }
@@ -64,6 +68,7 @@ function validateService(b) {
     price: Number(b.price),
     durationMinutes: Number(b.durationMinutes),
     status: b.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+    gallery: b.gallery === undefined ? undefined : gallery,
   };
 }
 
@@ -166,13 +171,23 @@ export const AdminController = {
 
   // ---- Dịch vụ ----
   async services(req, res) {
-    ok(res, await ServiceModel.search({ keyword: req.query.keyword, categoryId: req.query.categoryId, includeInactive: true }));
+    const list = await ServiceModel.search({ keyword: req.query.keyword, categoryId: req.query.categoryId, includeInactive: true });
+    const gallery = await ServiceModel.galleryOf(list.map((s) => s.id));
+    ok(res, list.map((s) => ({ ...s, gallery: gallery.get(s.id) || [] })));
   },
-  createService: async (req, res) => created(res, await ServiceModel.create(validateService(req.body)), 'Đã thêm dịch vụ'),
+  async createService(req, res) {
+    const d = validateService(req.body);
+    const s = await ServiceModel.create(d);
+    if (d.gallery) await ServiceModel.setGallery(s.id, d.gallery);
+    created(res, { ...s, gallery: await ServiceModel.gallery(s.id) }, 'Đã thêm dịch vụ');
+  },
   async updateService(req, res) {
     if (!(await ServiceModel.findById(req.params.id))) throw notFound('Không tìm thấy dịch vụ');
-    await ServiceModel.update(req.params.id, validateService(req.body));
-    ok(res, await ServiceModel.findById(req.params.id), 'Đã lưu dịch vụ');
+    const d = validateService(req.body);
+    await ServiceModel.update(req.params.id, d);
+    // Không gửi gallery thì giữ nguyên ảnh phụ (client cũ không biết trường này).
+    if (d.gallery) await ServiceModel.setGallery(Number(req.params.id), d.gallery);
+    ok(res, { ...(await ServiceModel.findById(req.params.id)), gallery: await ServiceModel.gallery(req.params.id) }, 'Đã lưu dịch vụ');
   },
   async renameCategory(req, res) {
     const name = String(req.body.name || '').trim();
