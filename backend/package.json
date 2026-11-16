@@ -11,6 +11,7 @@
     "db:init": "node --env-file-if-exists=.env scripts/initDb.js",
     "test:e2e": "node --env-file-if-exists=.env scripts/e2eTest.js",
     "db:seed-demo": "node --env-file-if-exists=.env scripts/seedDemo.js",
+    "db:backfill-history": "node --env-file-if-exists=.env scripts/backfillServiceHistory.js",
     "mail:test": "node --env-file-if-exists=.env scripts/testMail.js",
     "chatbot:test": "node --env-file-if-exists=.env scripts/testChatbot.js",
     "check:layers": "node scripts/checkLayers.js"

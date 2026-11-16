@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS services (
   FOREIGN KEY (category_id) REFERENCES service_categories(id)
 );
 
+-- Ảnh phụ của dịch vụ (bộ sưu tập hiển thị ở trang chi tiết). Ảnh chính vẫn là services.image_url.
+CREATE TABLE IF NOT EXISTS service_images (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  service_id  INT NOT NULL,
+  image_url   VARCHAR(500) NOT NULL,
+  sort_order  INT NOT NULL DEFAULT 0,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_service_image (service_id, sort_order),
+  FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
+);
+
 -- Dịch vụ đã chọn (yêu thích) của khách.
 CREATE TABLE IF NOT EXISTS favorites (
   user_id    INT NOT NULL,

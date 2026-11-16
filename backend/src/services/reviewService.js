@@ -28,17 +28,14 @@ export const ReviewService = {
     if (!s || s.status !== 'ACTIVE') throw notFound('Không tìm thấy dịch vụ');
     const limit = Math.min(Number(rawLimit) || 10, 50);
     const offset = Math.max(Number(rawOffset) || 0, 0);
-    const [summary, items] = await Promise.all([
+    const safeSort = ReviewModel.SORTS.includes(sort) ? sort : 'newest';
+    const filter = { rating, withComment: ['1', 'true'].includes(String(withComment ?? '').toLowerCase()) };
+    const [summary, total, items] = await Promise.all([
       ReviewModel.summaryByService(s.id),
-      ReviewModel.listVisibleByService(s.id, {
-        limit,
-        offset,
-        rating: [1, 2, 3, 4, 5].includes(Number(rating)) ? Number(rating) : undefined,
-        withComment: withComment === '1',
-        sort,
-      }),
+      ReviewModel.countVisibleByService(s.id, filter),
+      ReviewModel.listVisibleByService(s.id, { limit, offset, sort: safeSort, ...filter }),
     ]);
-    return { summary, items: items.map(publicReview) };
+    return { summary, total, items: items.map(publicReview) };
   },
 
   // Khách đánh giá lịch hẹn đã hoàn thành; mỗi dịch vụ trong lịch hẹn một đánh giá, gửi lại là sửa.

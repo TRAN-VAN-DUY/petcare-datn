@@ -17,6 +17,7 @@ import { AFTERCARE_BY_CATEGORY, AFTERCARE_BY_SERVICE, REPLIES } from './demoServ
 import { composeDescription } from './serviceContent/index.js';
 import { REWRITTEN_POSTS } from './posts/rewritten.js';
 import { NEW_POSTS } from './posts/newPosts.js';
+import { galleryFor } from './demoGallery.js';
 
 // Gộp dịch vụ cơ bản và dịch vụ mở rộng.
 const CATEGORIES = [...BASE_CATEGORIES, ...MORE_CATEGORIES];
@@ -112,7 +113,7 @@ await conn.query('SET FOREIGN_KEY_CHECKS = 0');
 for (const t of [
   'notifications', 'service_reviews', 'posts',
   'messages', 'conversations', 'payments', 'medical_records', 'appointment_services', 'appointments', 'doctor_leaves',
-  'doctor_schedules', 'favorites', 'pets', 'session_tokens', 'services', 'service_categories',
+  'doctor_schedules', 'favorites', 'pets', 'session_tokens', 'service_images', 'services', 'service_categories',
 ]) {
   await conn.query(`TRUNCATE TABLE ${t}`);
 }
@@ -135,6 +136,9 @@ await bulk('services', ['id', 'category_id', 'name', 'description', 'process_ste
     const description = composeDescription({ id, intro: desc, steps, prep, aftercare, minutes: duration, species });
     return [id, cat + 1, name, description, steps, prep, aftercare, species, price, duration, img ? IMG(img) : null, featured];
   }));
+// Ảnh phụ: mỗi dịch vụ 2–3 ảnh, cùng ảnh chính là 3–4 ảnh ở trang chi tiết.
+await bulk('service_images', ['service_id', 'image_url', 'sort_order'],
+  SERVICES.flatMap(([id, cat, , , , , , , img, , species]) => galleryFor(id, cat, species, img).map((photo, i) => [id, IMG(photo), i])));
 
 // ---------- Nhân sự ----------
 const idsByEmail = async (emails) => new Map((await q('SELECT id, email FROM users WHERE email IN (?)', [emails])).map((r) => [r.email, r.id]));

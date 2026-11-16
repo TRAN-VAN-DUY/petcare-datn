@@ -12,8 +12,28 @@ export const COLUMNS = [
   ['doctor_leaves', 'admin_note', 'VARCHAR(500) NULL AFTER reject_reason'],
 ];
 
+// Bảng thêm sau khi database đã tạo (CREATE TABLE IF NOT EXISTS, chạy lại an toàn).
+export const TABLES = [
+  ['service_images', `CREATE TABLE IF NOT EXISTS service_images (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    service_id  INT NOT NULL,
+    image_url   VARCHAR(500) NOT NULL,
+    sort_order  INT NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_service_image (service_id, sort_order),
+    FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
+  )`],
+];
+
 export async function addMissingColumns(conn, dbName) {
   const added = [];
+  for (const [table, sql] of TABLES) {
+    const [rows] = await conn.query('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [dbName, table]);
+    if (!rows.length) {
+      await conn.query(sql);
+      added.push(table);
+    }
+  }
   for (const [table, column, definition] of COLUMNS) {
     const [rows] = await conn.query(
       'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
