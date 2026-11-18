@@ -1,17 +1,38 @@
 import { PawPrint } from "lucide-react";
 import { Badge } from "@/FE/components/ui/badge";
 import { Card, CardContent } from "@/FE/components/ui/card";
-import { type DoctorAppointmentDetail } from "@/FE/types";
+import { type AppointmentStatus, type StaffAppointmentDetail } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
 import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 import {
-  APPOINTMENT_STATUS_LABEL,
+  CHECK_IN_LABEL,
+  EXAM_STATUS_LABEL,
   formatDateTimeVi,
   PAYMENT_STATUS_LABEL,
 } from "@/FE/lib/staff-format";
 
+const EXAM_TONE: Record<AppointmentStatus, string> = {
+  BOOKED: "border-teal-200 bg-accent text-teal-900",
+  CHECKED_IN: "border-amber-200 bg-amber-50 text-amber-900",
+  IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-900",
+  COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  CANCELLED: "border-slate-300 bg-muted text-slate-700",
+};
+
+const CHECK_IN_TONE = (status: AppointmentStatus) =>
+  CHECK_IN_LABEL(status) === "Đã check-in"
+    ? "border-sky-200 bg-sky-50 text-sky-900"
+    : "border-slate-300 bg-muted text-slate-700";
+
 // Ba thẻ đầu hồ sơ khám: chủ sở hữu, thông tin bé cưng, thanh toán và trạng thái.
-export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentDetail }) {
+// showDoctorName: y tá xem hồ sơ thì hiện thêm tên bác sĩ dưới ngày giờ khám.
+export function AppointmentSummaryCards({
+  detail,
+  showDoctorName = false,
+}: {
+  detail: StaffAppointmentDetail;
+  showDoctorName?: boolean;
+}) {
   return (
     <>
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
@@ -108,7 +129,7 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
       </Card>
 
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+        <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Thanh toán
@@ -136,14 +157,27 @@ export function AppointmentSummaryCards({ detail }: { detail: DoctorAppointmentD
             <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
               {formatDateTimeVi(detail.start_at)}
             </p>
+            {showDoctorName && (
+              <p className="mt-2 text-sm text-slate-700">Bác sĩ: BS. {detail.doctor_name}</p>
+            )}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Check-in</p>
+            <div className="mt-3">
+              <Badge variant="outline" className={CHECK_IN_TONE(detail.status)}>
+                {CHECK_IN_LABEL(detail.status)}
+              </Badge>
+            </div>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Trạng thái khám
             </p>
-            <Badge variant="outline" className="mt-3 border-teal-200 bg-accent text-teal-900">
-              {APPOINTMENT_STATUS_LABEL[detail.status]}
-            </Badge>
+            <div className="mt-3">
+              <Badge variant="outline" className={EXAM_TONE[detail.status]}>
+                {EXAM_STATUS_LABEL[detail.status]}
+              </Badge>
+            </div>
           </div>
         </CardContent>
       </Card>

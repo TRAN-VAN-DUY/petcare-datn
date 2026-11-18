@@ -575,6 +575,40 @@
   animation: orbit-soft 18s ease-in-out infinite;
 }
 
+/* Nút Mở hồ sơ trên thẻ lịch hẹn: viền và nền cùng một màu xanh, đi từ xanh đậm sang nhạt rồi lại đậm. Giảm chuyển động thì tắt. */
+@keyframes green-pulse-cta {
+  0%,
+  100% {
+    border-color: #15803d;
+    background-color: #15803d;
+    color: #ffffff;
+  }
+  50% {
+    border-color: #bbf7d0;
+    background-color: #bbf7d0;
+    color: #052e16;
+  }
+}
+
+.green-pulse-cta {
+  animation: green-pulse-cta 2.4s ease-in-out infinite;
+}
+
+/* Nút check-in và thanh toán của y tá: viền phát sáng nhấp nháy để nổi bật */
+@keyframes nurse-cta-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(12, 142, 108, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(12, 142, 108, 0);
+  }
+}
+
+.nurse-cta {
+  animation: nurse-cta-glow 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

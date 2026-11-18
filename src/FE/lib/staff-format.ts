@@ -9,6 +9,20 @@ export const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
   CANCELLED: "Đã hủy",
 };
 
+// Hai trạng thái hiện trên hồ sơ: check-in (đã/chưa) và khám (đã đặt, đang khám, hoàn tất)
+export const CHECK_IN_LABEL = (status: AppointmentStatus) =>
+  status === "CHECKED_IN" || status === "IN_PROGRESS" || status === "COMPLETED"
+    ? "Đã check-in"
+    : "Chưa check-in";
+
+export const EXAM_STATUS_LABEL: Record<AppointmentStatus, string> = {
+  BOOKED: "Đã đặt",
+  CHECKED_IN: "Đang khám",
+  IN_PROGRESS: "Đang khám",
+  COMPLETED: "Hoàn tất",
+  CANCELLED: "Đã hủy",
+};
+
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   UNPAID: "Chưa thanh toán",
   PAID: "Đã thanh toán",

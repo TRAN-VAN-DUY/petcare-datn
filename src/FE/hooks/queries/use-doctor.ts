@@ -4,9 +4,11 @@ import {
   type RegisterLeaveInput,
   type SaveRecordInput,
 } from "@/FE/services/doctor.service";
+import type { StaffProfileInput } from "@/FE/services/staff.service";
 
 /** Khoá cache của cổng bác sĩ */
 export const doctorKeys = {
+  profile: ["doctor", "profile"] as const,
   appointments: ["doctor-appointments"] as const,
   appointmentAll: ["doctor-appointment"] as const,
   appointment: (id: number | string) => ["doctor-appointment", id] as const,
@@ -23,12 +25,13 @@ type MutationCallbacks<TVariables> = {
 
 /* ---------- Truy vấn ---------- */
 
-/** Lịch hẹn của bác sĩ đang đăng nhập */
-export function useDoctorAppointments(enabled = true) {
+/** Lịch hẹn của bác sĩ đang đăng nhập. refetchInterval để chuông thấy lịch mới khi đang mở trang */
+export function useDoctorAppointments(enabled = true, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: doctorKeys.appointments,
     enabled,
     queryFn: doctorService.appointments,
+    refetchInterval,
   });
 }
 
@@ -50,6 +53,30 @@ export function useDoctorWeek(date: string, enabled = true) {
 }
 
 /** Thông báo của bác sĩ, tự làm mới mỗi 30 giây */
+/** Thông tin cá nhân của bác sĩ đang đăng nhập (đọc từ bảng users) */
+export function useDoctorProfile(enabled = true) {
+  return useQuery({
+    queryKey: doctorKeys.profile,
+    enabled,
+    queryFn: doctorService.profile,
+  });
+}
+
+/** Lưu thông tin cá nhân; xong thì làm mới hồ sơ */
+export function useUpdateDoctorProfileMutation(
+  callbacks: MutationCallbacks<StaffProfileInput> = {},
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: doctorService.updateProfile,
+    onSuccess: async (_data, input) => {
+      await queryClient.invalidateQueries({ queryKey: doctorKeys.profile });
+      await callbacks.onSuccess?.(input);
+    },
+    onError: (error) => callbacks.onError?.(error),
+  });
+}
+
 export function useDoctorNotifications() {
   return useQuery({
     queryKey: doctorKeys.notifications,

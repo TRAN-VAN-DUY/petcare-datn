@@ -8,12 +8,12 @@ import { NurseHomeTab } from "@/FE/components/nurse/home-tab";
 import {
   addDays,
   emptyAppointmentFilters,
-  emptyRecordFilters,
   mondayOf,
   parseDateKey,
 } from "@/FE/components/nurse/nurse-format";
 import { NurseHeader } from "@/FE/components/nurse/nurse-header";
 import { NurseNav, type NurseTab } from "@/FE/components/nurse/nurse-nav";
+import { NurseProfile } from "@/FE/components/nurse/nurse-profile";
 import { CounterPaymentDialog, NursePaymentTab } from "@/FE/components/nurse/payment-tab";
 import { NurseRecordsTab } from "@/FE/components/nurse/records-tab";
 import type { AppointmentActions } from "@/FE/components/nurse/appointment-card";
@@ -22,7 +22,6 @@ import { Button } from "@/FE/components/ui/button";
 import {
   useCheckInMutation,
   useStaffAppointments,
-  useStaffRecords,
   useStaffWeek,
   useStaffWeekAppointments,
 } from "@/FE/hooks/queries/use-staff";
@@ -52,7 +51,6 @@ function NursePortalPage() {
   // Bộ lọc giữ ở trang để đổi tab không mất
   const [appointmentFilters, setAppointmentFilters] = useState(emptyAppointmentFilters);
   const [paymentSearch, setPaymentSearch] = useState("");
-  const [recordFilters, setRecordFilters] = useState(emptyRecordFilters);
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => toDateKey(new Date()));
   // Bảng phân ca: "all" = cả phòng khám, còn lại là id bác sĩ đang xem thời khoá biểu
   const [rosterDoctor, setRosterDoctor] = useState("all");
@@ -70,7 +68,6 @@ function NursePortalPage() {
   const appointmentsQuery = useStaffAppointments(isStaff);
   const weekQuery = useStaffWeek(weekStartKey, isStaff);
   const weekAppointmentsQuery = useStaffWeekAppointments(weekStartKey, weekEndKey, isStaff);
-  const recordsQuery = useStaffRecords(recordFilters, isStaff);
 
   const checkIn = useCheckInMutation({
     onSuccess: (_data, appointment) => toast.success(`Đã check-in cho ${appointment.pet_name}.`),
@@ -146,7 +143,11 @@ function NursePortalPage() {
 
   return (
     <div className="admin-scope min-h-screen bg-background text-slate-900">
-      <NurseHeader user={authUser} onSignOut={() => void handleSignOut()} />
+      <NurseHeader
+        user={authUser}
+        onOpenProfile={() => setActiveTab("profile")}
+        onSignOut={() => void handleSignOut()}
+      />
 
       <div className="flex w-full flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-6 lg:flex-row lg:gap-5 lg:px-8">
         <NurseNav active={activeTab} onChange={setActiveTab} />
@@ -201,16 +202,16 @@ function NursePortalPage() {
 
           {activeTab === "records" && (
             <NurseRecordsTab
-              records={recordsQuery.data ?? []}
-              loading={recordsQuery.isLoading}
-              error={recordsQuery.isError}
-              doctors={week?.doctors}
-              filters={recordFilters}
-              onFiltersChange={setRecordFilters}
+              appointments={appointments}
+              loading={appointmentsLoading}
+              error={appointmentsError}
+              actions={appointmentActions}
             />
           )}
 
           {activeTab === "chats" && <NurseChatTab />}
+
+          {activeTab === "profile" && <NurseProfile />}
         </main>
       </div>
 

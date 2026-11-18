@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import {
@@ -8,34 +9,72 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
+import { sortBell, BELL_POLL } from "@/FE/components/notification-bell";
+import { useAuth } from "@/FE/hooks/useAuth";
 import {
+  useDoctorAppointments,
   useDoctorNotifications,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
 } from "@/FE/hooks/queries/use-doctor";
-import { type Notification } from "@/FE/types";
+import {
+  deriveDoctorFeed,
+  doctorBellKey,
+  fromServer,
+  markLocalRead,
+  type BellItem,
+} from "@/FE/lib/appointment-notifications";
 import { formatDateTimeVi } from "@/FE/lib/staff-format";
 
-// Chuông thông báo của bác sĩ: lịch hẹn mới được đặt với bác sĩ. Tự làm mới mỗi 30 giây.
+/**
+ * Chuông thông báo của bác sĩ: lịch hẹn mới được đặt với bác sĩ.
+ * Thông báo từ backend cộng thêm thông báo dựng từ /doctor/appointments, để lịch mới vẫn hiện
+ * khi backend chưa gửi thông báo. Trạng thái đã đọc của thông báo dựng lưu trên trình duyệt.
+ */
 export function DoctorNotificationBell() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const { data } = useDoctorNotifications();
-
-  const items = data?.items ?? [];
-  const unread = data?.unread ?? 0;
+  const { data: appts } = useDoctorAppointments(!!user, BELL_POLL.refetchInterval);
 
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
+  const [readVersion, setReadVersion] = useState(0);
 
-  const openItem = (item: Notification) => {
-    if (!item.is_read) markRead.mutate(item.id);
+  const items = useMemo(() => {
+    if (!user) return [];
+    const server = data?.items ?? [];
+    const local = appts ? deriveDoctorFeed(user.id, appts, server) : [];
+    return sortBell([...server.map(fromServer), ...local]);
+    // readVersion: tính lại sau khi đánh dấu đã đọc thông báo dựng tại trình duyệt
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, data, appts, readVersion]);
+
+  const unread = items.filter((i) => !i.is_read).length;
+  const storeKey = user ? doctorBellKey(user.id) : "";
+
+  const markLocal = (keys: string[]) => {
+    markLocalRead(storeKey, keys);
+    setReadVersion((v) => v + 1);
+  };
+
+  const openItem = (item: BellItem) => {
+    if (!item.is_read) {
+      if (item.serverId !== null) markRead.mutate(item.serverId);
+      else markLocal([item.key]);
+    }
     if (item.appointment_id) {
       void navigate({
         to: "/bac-si/$appointmentId",
         params: { appointmentId: String(item.appointment_id) },
       });
     }
+  };
+
+  const readAll = () => {
+    markLocal(items.filter((i) => i.serverId === null && !i.is_read).map((i) => i.key));
+    if (data?.unread) markAllRead.mutate();
   };
 
   return (
@@ -60,7 +99,7 @@ export function DoctorNotificationBell() {
           {unread > 0 && (
             <button
               type="button"
-              onClick={() => markAllRead.mutate()}
+              onClick={readAll}
               className="min-h-11 rounded-lg px-2 text-xs font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
             >
               Đánh dấu đã đọc
@@ -73,7 +112,7 @@ export function DoctorNotificationBell() {
         )}
         {items.map((item) => (
           <DropdownMenuItem
-            key={item.id}
+            key={item.key}
             onSelect={() => openItem(item)}
             className="flex cursor-pointer flex-col items-start gap-1 whitespace-normal"
           >

@@ -3,6 +3,7 @@ import {
   staffService,
   type StaffChatAction,
   type StaffConversation,
+  type StaffProfileInput,
 } from "@/FE/services/staff.service";
 import type { AppointmentRow, ConversationStatus } from "@/FE/types";
 
@@ -12,6 +13,8 @@ export type { StaffConversation, StaffChatAction };
 
 /** Khoá cache của cổng y tá */
 export const staffKeys = {
+  profile: ["staff", "profile"] as const,
+  notifications: ["staff", "notifications"] as const,
   appointments: ["staff-appointments"] as const,
   appointment: (id: number) => ["staff", "appointment", id] as const,
   week: (weekStart: string) => ["staff-week", weekStart] as const,
@@ -35,11 +38,44 @@ export function useStaffAppointments(enabled: boolean) {
   });
 }
 
-/** Chi tiết một lịch hẹn */
-export function useStaffAppointment(id: number | null) {
+/** Lịch hẹn cho chuông thông báo của y tá, tự làm mới mỗi 30 giây */
+export function useNurseBellAppointments(enabled = true) {
+  return useQuery({
+    queryKey: staffKeys.appointments,
+    enabled,
+    queryFn: () => staffService.appointments(),
+    refetchInterval: 30_000,
+  });
+}
+
+/** Thông tin cá nhân của y tá đang đăng nhập */
+export function useStaffProfile(enabled = true) {
+  return useQuery({
+    queryKey: staffKeys.profile,
+    enabled,
+    queryFn: staffService.profile,
+  });
+}
+
+/** Lưu thông tin cá nhân; xong thì làm mới hồ sơ */
+export function useUpdateStaffProfileMutation(callbacks: Callbacks<StaffProfileInput> = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: staffService.updateProfile,
+    onSuccess: async (_data, input) => {
+      await queryClient.invalidateQueries({ queryKey: staffKeys.profile });
+      await callbacks.onSuccess?.(_data, input);
+    },
+    onError: (error) => callbacks.onError?.(error),
+  });
+}
+
+/** Chi tiết một lịch hẹn. refetchInterval để hỏi lại trạng thái thanh toán khi đang hiện mã QR */
+export function useStaffAppointment(id: number | null, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: staffKeys.appointment(id ?? 0),
     enabled: id !== null,
+    refetchInterval,
     queryFn: () => staffService.appointment(id!),
   });
 }
@@ -114,6 +150,7 @@ export function useCheckInMutation(callbacks: Callbacks<AppointmentRow> = {}) {
     onSuccess: async (data, appointment) => {
       await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
       await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      await queryClient.invalidateQueries({ queryKey: ["staff", "appointment"] });
       callbacks.onSuccess?.(data, appointment);
     },
     onError: (error) => callbacks.onError?.(error),
@@ -128,6 +165,7 @@ export function useConfirmPaymentMutation(callbacks: Callbacks<AppointmentRow> =
     onSuccess: async (data, appointment) => {
       await queryClient.invalidateQueries({ queryKey: staffKeys.appointments });
       await queryClient.invalidateQueries({ queryKey: staffKeys.weekAppointmentsAll });
+      await queryClient.invalidateQueries({ queryKey: ["staff", "appointment"] });
       callbacks.onSuccess?.(data, appointment);
     },
     onError: (error) => callbacks.onError?.(error),

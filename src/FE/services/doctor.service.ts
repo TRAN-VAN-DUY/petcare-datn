@@ -5,7 +5,9 @@ import type {
   DoctorOwnWeek,
   LeaveSession,
   Notification,
+  StaffProfile,
 } from "@/FE/types";
+import { toStaffProfile, type ProfileResponse, type StaffProfileInput } from "./staff.service";
 
 /** Danh sách thông báo của bác sĩ kèm số chưa đọc */
 export type DoctorNotificationList = { items: Notification[]; unread: number };
@@ -38,6 +40,11 @@ export const doctorService = {
   schedule: (weekStart: string) => http.get<DoctorOwnWeek>("/doctor/schedule", { weekStart }),
   registerLeave: (input: RegisterLeaveInput) => http.post("/doctor/leaves", input),
   notifications: () => http.get<DoctorNotificationList>("/doctor/notifications"),
+
+  profile: (): Promise<StaffProfile> =>
+    http.get<ProfileResponse>("/doctor/profile").then(toStaffProfile),
+  updateProfile: (input: StaffProfileInput): Promise<StaffProfile> =>
+    http.put<ProfileResponse>("/doctor/profile", input).then(toStaffProfile),
   markNotificationRead: (id: number) => http.put(`/doctor/notifications/${id}/read`),
   markAllNotificationsRead: () => http.put("/doctor/notifications/read-all"),
 };

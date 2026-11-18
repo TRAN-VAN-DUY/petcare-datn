@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import {
   AdminButton,
   FilterChips,
@@ -12,6 +12,7 @@ import { APPOINTMENT_STATUS_LABEL, dateKeyOf, toDateKey } from "@/FE/lib/staff-f
 import { cn } from "@/FE/lib/utils";
 import type { AppointmentRow, AppointmentStatus } from "@/FE/types";
 import { AppointmentCardList, type AppointmentActions } from "./appointment-card";
+import { NurseAppointmentDetail } from "./nurse-appointment-detail";
 import {
   addDays,
   emptyAppointmentFilters,
@@ -40,6 +41,8 @@ export function NurseAppointmentsTab({
   onFiltersChange: Dispatch<SetStateAction<AppointmentFilters>>;
   actions: AppointmentActions;
 }) {
+  // Lịch đang mở hồ sơ; khi có thì thay cả danh sách bằng hồ sơ lịch hẹn đó
+  const [openedId, setOpenedId] = useState<number | null>(null);
   const todayKey = toDateKey(new Date());
   const tomorrowKey = toDateKey(addDays(parseDateKey(todayKey), 1));
   const set = (patch: Partial<AppointmentFilters>) =>
@@ -65,6 +68,16 @@ export function NurseAppointmentsTab({
     return matchesKeyword && matchesFrom && matchesTo && matchesStatus;
   });
   const appointmentGroups = groupByDate(filteredAppointments);
+
+  if (openedId !== null) {
+    return (
+      <NurseAppointmentDetail
+        appointmentId={openedId}
+        actions={actions}
+        onBack={() => setOpenedId(null)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -149,7 +162,11 @@ export function NurseAppointmentsTab({
           <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-700">
             {formatGroupLabel(group.key)} · {group.items.length} lịch hẹn
           </h3>
-          <AppointmentCardList items={group.items} actions={actions} />
+          <AppointmentCardList
+            items={group.items}
+            actions={actions}
+            onOpenRecord={(appointment) => setOpenedId(appointment.id)}
+          />
         </section>
       ))}
     </div>

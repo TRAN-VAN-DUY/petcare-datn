@@ -6,10 +6,12 @@ import { DoctorHomeTab } from "@/FE/components/doctor/doctor-home-tab";
 import { DoctorPetRecordsTab } from "@/FE/components/doctor/doctor-pet-records-tab";
 import { DoctorPortalHeader } from "@/FE/components/doctor/doctor-portal-header";
 import {
+  APPOINTMENT_VIEWS,
   buildDoctorOverview,
   createDateKey,
   TAB_KEYS,
   type AppointmentFilter,
+  type AppointmentView,
   type PetRecordFilter,
   type TabKey,
 } from "@/FE/components/doctor/doctor-portal-model";
@@ -24,9 +26,14 @@ import { useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/bac-si")({
   // Tab nằm trên URL (?tab=...) để khi mở hồ sơ rồi quay lại vẫn đúng tab cũ.
-  validateSearch: (search: Record<string, unknown>): { tab?: TabKey } => {
+  // view: mục con của Lịch hẹn khám bệnh (sắp tới hoặc đã hoàn thành), cũng nằm trên URL
+  validateSearch: (search: Record<string, unknown>): { tab?: TabKey; view?: AppointmentView } => {
     const tab = search["tab"] as TabKey;
-    return TAB_KEYS.includes(tab) ? { tab } : {};
+    const view = search["view"] as AppointmentView;
+    return {
+      ...(TAB_KEYS.includes(tab) ? { tab } : {}),
+      ...(APPOINTMENT_VIEWS.includes(view) ? { view } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -45,7 +52,10 @@ function DoctorPortalPage() {
   const { user, loading: authLoading, loginWithGoogle, signOut } = useAuth();
   const navigate = useNavigate();
   const activeTab = Route.useSearch().tab ?? "home";
+  const appointmentView = Route.useSearch().view ?? "upcoming";
   const setActiveTab = (key: TabKey) => void navigate({ to: "/bac-si", search: { tab: key } });
+  const setAppointmentView = (view: AppointmentView) =>
+    void navigate({ to: "/bac-si", search: { tab: "appointments", view } });
   const [isProfilePage, setIsProfilePage] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [selectedScheduleDate, setSelectedScheduleDate] = useState(() => createDateKey(new Date()));
@@ -159,6 +169,11 @@ function DoctorPortalPage() {
           }}
           todayCount={overview.todayCount}
           waitingCount={overview.summary.waiting}
+          appointmentView={appointmentView}
+          onSelectAppointmentView={(view) => {
+            setAppointmentView(view);
+            setIsProfilePage(false);
+          }}
         />
 
         <main key={activeTab} className="dr-enter min-w-0 flex-1 space-y-6">
@@ -166,9 +181,7 @@ function DoctorPortalPage() {
             <Outlet />
           ) : (
             <>
-              {isProfilePage && (
-                <DoctorProfile profile={profile} onBack={() => setIsProfilePage(false)} />
-              )}
+              {isProfilePage && <DoctorProfile onBack={() => setIsProfilePage(false)} />}
 
               {!isProfilePage && activeTab === "home" && (
                 <DoctorHomeTab
@@ -200,6 +213,7 @@ function DoctorPortalPage() {
               {!isProfilePage && activeTab === "appointments" && (
                 <DoctorAppointmentsTab
                   appointments={overview.upcomingAppointments}
+                  view={appointmentView}
                   filter={appointmentFilter}
                   setFilter={setAppointmentFilter}
                   loading={appointmentsLoading}

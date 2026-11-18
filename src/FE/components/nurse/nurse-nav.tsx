@@ -8,7 +8,9 @@ import {
   Wallet,
 } from "lucide-react";
 
-export type NurseTab = "home" | "appointments" | "schedule" | "payment" | "records" | "chats";
+/** "profile" mở từ menu tài khoản trên thanh trên, không có trong menu bên trái */
+export type NurseTab =
+  "home" | "appointments" | "schedule" | "payment" | "records" | "chats" | "profile";
 
 const navItems: { key: NurseTab; label: string; icon: typeof House }[] = [
   { key: "home", label: "Trang chủ", icon: House },

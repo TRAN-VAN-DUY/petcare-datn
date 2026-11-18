@@ -1,4 +1,4 @@
-import type { Appointment, LeaveRequest, Notification } from "@/FE/types";
+import type { Appointment, AppointmentRow, LeaveRequest, Notification } from "@/FE/types";
 import {
   LEAVE_SESSION,
   formatApiDate,
@@ -37,6 +37,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const customerBellKey = (userId: number) => `pc-bell-${userId}`;
 export const adminBellKey = (userId: number) => `pc-bell-admin-${userId}`;
+export const doctorBellKey = (userId: number) => `pc-bell-doctor-${userId}`;
+export const nurseBellKey = (userId: number) => `pc-bell-nurse-${userId}`;
 
 function loadStore(key: string): Store | null {
   try {
@@ -125,7 +127,8 @@ export function fromServer(n: Notification): BellItem {
 const neverBooked = (a: Appointment) =>
   a.payment_method === "ONLINE" && a.payment_status !== "PAID" && a.status === "CANCELLED";
 // Lịch online chỉ tính là đặt khi đã thanh toán
-const isBooked = (a: Appointment) => a.payment_method === "COUNTER" || a.payment_status === "PAID";
+const isBooked = (a: Pick<Appointment, "payment_method" | "payment_status">) =>
+  a.payment_method === "COUNTER" || a.payment_status === "PAID";
 
 /** Chuông của khách: đặt lịch, thanh toán, hủy, khám xong */
 export function deriveFromAppointments(
@@ -175,6 +178,61 @@ export function deriveFromAppointments(
   }
 
   return buildItems(customerBellKey(userId), events);
+}
+
+/** Chuông của bác sĩ: lịch hẹn mới được đặt với mình (tại quầy, hoặc online đã thanh toán) */
+export function deriveDoctorFeed(
+  userId: number,
+  appts: AppointmentRow[],
+  server: Notification[],
+): BellItem[] {
+  const has = new Set(server.map((n) => `${n.type}-${n.appointment_id}`));
+  const events: LocalEvent[] = [];
+
+  for (const a of appts) {
+    if (!isRecent(a.created_at) || a.status === "CANCELLED") continue;
+    if (!isBooked(a) || has.has(`APPOINTMENT_BOOKED-${a.id}`)) continue;
+    events.push({
+      type: "APPOINTMENT_BOOKED",
+      ref: a.id,
+      appointmentId: a.id,
+      title: `Có lịch hẹn mới: ${formatApiDateTime(a.start_at)}`,
+      body: `Bé ${a.pet_name} · Chủ: ${a.customer_name}`,
+      at: a.created_at,
+      fallbackAt: a.created_at,
+    });
+  }
+
+  return buildItems(doctorBellKey(userId), events);
+}
+
+/**
+ * Chuông của y tá: lịch hẹn mới được đặt với bất kỳ bác sĩ nào (tại quầy, hoặc online đã thanh toán)
+ * và lịch đã đặt bị hủy. Dựng từ danh sách lịch hẹn của y tá (backend chưa có API thông báo cho y tá).
+ */
+export function deriveNurseFeed(userId: number, appts: AppointmentRow[]): BellItem[] {
+  const events: LocalEvent[] = [];
+  for (const a of appts) {
+    if (!isRecent(a.created_at) || !isBooked(a)) continue;
+    const when = formatApiDateTime(a.start_at);
+    const who = `Chủ: ${a.customer_name} · Bé ${a.pet_name} · BS. ${a.doctor_name}`;
+    const base = { ref: a.id, appointmentId: a.id, fallbackAt: a.created_at };
+    events.push({
+      ...base,
+      type: "APPOINTMENT_BOOKED",
+      title: `Lịch hẹn mới #${a.id}: ${when}`,
+      body: who,
+      at: a.created_at,
+    });
+    if (a.status === "CANCELLED")
+      events.push({
+        ...base,
+        type: "APPOINTMENT_CANCELLED",
+        title: `Lịch hẹn #${a.id} lúc ${when} đã bị hủy`,
+        body: who,
+      });
+  }
+  return buildItems(nurseBellKey(userId), events);
 }
 
 /** Chuông của admin: lịch hẹn mới, thanh toán, hủy lịch, đơn xin nghỉ của bác sĩ */
