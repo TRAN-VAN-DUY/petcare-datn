@@ -24,10 +24,10 @@ async function broadcastConversation(id) {
   return conv;
 }
 
-// Giờ làm việc của nhân viên tư vấn: thứ Hai đến thứ Bảy, 08:00–16:00.
+// Giờ làm việc của nhân viên tư vấn: thứ Hai đến thứ Bảy, 08:00–17:00.
 function isWorkingHours(d = new Date()) {
   const minutes = d.getHours() * 60 + d.getMinutes();
-  return d.getDay() !== 0 && minutes >= 8 * 60 && minutes < 16 * 60;
+  return d.getDay() !== 0 && minutes >= 8 * 60 && minutes < 17 * 60;
 }
 
 // Gửi email báo tin nhắn mới tối đa 10 phút một lần cho mỗi hội thoại.
@@ -122,7 +122,7 @@ export const ChatService = {
     await post(conversationId, 'SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.');
 
     if (!isWorkingHours()) {
-      await post(conversationId, 'SYSTEM', 'Hiện ngoài giờ làm việc. Nhân viên sẽ phản hồi sớm nhất trong giờ làm việc (thứ Hai – thứ Bảy, 08:00–16:00).');
+      await post(conversationId, 'SYSTEM', 'Hiện ngoài giờ làm việc. Nhân viên sẽ phản hồi sớm nhất trong giờ làm việc (thứ Hai – thứ Bảy, 08:00–17:00).');
     } else {
       setTimeout(async () => {
         const c = await ChatModel.findConversation(conversationId);

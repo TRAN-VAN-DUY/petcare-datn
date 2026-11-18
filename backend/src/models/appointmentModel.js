@@ -34,13 +34,16 @@ export const AppointmentModel = {
     ),
 
   // Bộ lọc dùng chung cho khách, bác sĩ, y tá, admin.
-  list({ userId, doctorId, petId, status, from, to, keyword, limit = 200 }) {
+  // hideHolds: bỏ các lịch giữ chỗ đã hủy (thanh toán online, chưa trả tiền, đã hủy: khách đóng mã QR hoặc quá hạn).
+  // Lịch online chỉ được đặt khi đã trả tiền nên các lịch này chưa từng là lịch hẹn thật, khách không cần thấy.
+  list({ userId, doctorId, petId, status, from, to, keyword, hideHolds = false, limit = 200 }) {
     const where = [];
     const params = [];
     const add = (sql, ...v) => {
       where.push(sql);
       params.push(...v);
     };
+    if (hideHolds) add("NOT (a.status = 'CANCELLED' AND a.payment_method = 'ONLINE' AND a.payment_status = 'UNPAID')");
     if (userId) add('a.user_id = ?', userId);
     if (doctorId) add('a.doctor_id = ?', doctorId);
     if (petId) add('a.pet_id = ?', petId);

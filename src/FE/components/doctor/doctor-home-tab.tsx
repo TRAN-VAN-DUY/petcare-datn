@@ -177,7 +177,7 @@ export function DoctorHomeTab({
           </CardHeader>
           <CardContent className="space-y-4">
             {[
-              { label: "Ca làm việc", value: "08:00 - 16:00", icon: SunMedium },
+              { label: "Ca làm việc", value: "08:00 - 17:00", icon: SunMedium },
               {
                 label: "Lịch khám hôm nay",
                 value: `${todayCount} lịch hẹn`,

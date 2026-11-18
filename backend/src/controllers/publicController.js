@@ -17,6 +17,9 @@ export const PublicController = {
 
   serviceDetail: async (req, res) => ok(res, await CatalogService.activeDetail(req.params.id)),
 
+  // GET /api/services/:id/often-with?limit=3  → dịch vụ hay được đặt chung lịch hẹn, kèm together_count
+  oftenWith: async (req, res) => ok(res, await CatalogService.oftenBookedWith(req.params.id, req.query.limit)),
+
   // GET /api/services/:id/reviews?limit=&offset=&rating=&withComment=1&sort=newest|highest|lowest  → điểm trung bình, số lượt theo từng mức sao và các nhận xét
   serviceReviews: async (req, res) => ok(res, await ReviewService.serviceReviews(req.params.id, req.query)),
 

@@ -130,10 +130,11 @@ export function useBellAppointments(poll: {
   });
 }
 
-export function useMyAppointment(id: number) {
+export function useMyAppointment(id: number, enabled = true) {
   return useQuery({
     queryKey: customerKeys.appointment(id),
     queryFn: () => customerService.appointment(id),
+    enabled: enabled && Number.isInteger(id) && id > 0,
   });
 }
 
@@ -160,10 +161,23 @@ export function useCreateAppointmentMutation() {
  * Hủy lịch hẹn (kể cả lịch giữ chỗ khi bỏ thanh toán QR).
  * Xong (thành công hay lỗi) đều làm mới lịch hẹn, hồ sơ bé, giờ trống và bác sĩ rảnh.
  */
+/** Đóng mã QR khi chưa trả tiền: bỏ lịch giữ chỗ, giờ của bác sĩ được trả lại */
+export function useDiscardUnpaidMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => customerService.discardUnpaid(id),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: publicKeys.allBookingSlots });
+      void qc.invalidateQueries({ queryKey: publicKeys.allBookingDoctors });
+      void qc.invalidateQueries({ queryKey: customerKeys.allAppointments });
+    },
+  });
+}
+
 export function useCancelAppointmentMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: number; petId?: number | undefined; reason?: string }) =>
+    mutationFn: ({ id, reason }: { id: number; petId?: number | undefined; reason: string }) =>
       customerService.cancelAppointment(id, reason),
     onSettled: (_data, _error, { id, petId }) => {
       void qc.invalidateQueries({ queryKey: publicKeys.allBookingSlots });

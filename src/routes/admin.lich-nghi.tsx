@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarOff, Check, X } from "lucide-react";
+import { AlertTriangle, CalendarOff, Check, X, SearchX } from "lucide-react";
 import { errorMessage } from "@/FE/lib/errors";
 import type { LeaveRequest, LeaveStatus } from "@/FE/types";
 import { LEAVE_SESSION, LEAVE_STATE, formatApiDate, formatApiDateTime } from "@/FE/lib/format";
@@ -11,15 +11,25 @@ import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
   AdminDialog,
+  DataTable,
   EmptyState,
   ErrorBlock,
   Field,
-  FilterChips,
+  FilterSelect,
   LoadingBlock,
   PageHeader,
   Panel,
+  Pagination,
   StatusPill,
   fieldClass,
+  tdClass,
+  thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
+  trClass,
+  usePaged,
   type Tone,
 } from "@/FE/components/admin/admin-ui";
 
@@ -38,8 +48,14 @@ function LeavesPage() {
   const [rejecting, setRejecting] = useState<LeaveRequest | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const reviewLeave = useReviewLeaveMutation();
-  const { data, isLoading, isError, refetch } = useLeaves(status);
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useLeaves(status);
   const list = data ?? [];
+  const filtered = status !== "";
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setStatus("");
+  };
+  const paged = usePaged(list, 20, status);
 
   const review = async (
     leave: LeaveRequest,
@@ -66,92 +82,137 @@ function LeavesPage() {
     <div className="space-y-6">
       <PageHeader title="Duyệt lịch nghỉ" />
 
-      <FilterChips
-        label="Lọc đơn nghỉ"
-        value={status}
-        onChange={setStatus}
-        options={[
-          { value: "PENDING", label: "Chờ duyệt" },
-          { value: "APPROVED", label: "Đã duyệt" },
-          { value: "REJECTED", label: "Từ chối" },
-          { value: "", label: "Tất cả" },
-        ]}
-      />
+      <Panel bodyClassName="flex flex-wrap items-center gap-4">
+        <FilterSelect
+          label="Trạng thái đơn"
+          className="min-w-[280px]"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "PENDING", label: "Chờ duyệt" },
+            { value: "APPROVED", label: "Đã duyệt" },
+            { value: "REJECTED", label: "Từ chối" },
+            { value: "", label: "Tất cả đơn" },
+          ]}
+        />
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
+      </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
         {isLoading ? (
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : list.length === 0 ? (
-          <EmptyState
-            icon={CalendarOff}
-            title={status === "PENDING" ? "Không có đơn nào chờ duyệt" : "Chưa có đơn nghỉ nào"}
-          />
+        ) : list.length === 0 && !filtered ? (
+          <EmptyState icon={CalendarOff} title="Chưa có đơn nghỉ nào" />
         ) : (
-          <ul className="divide-y divide-border">
-            {list.map((l) => {
-              const date = l.leave_date.slice(0, 10);
-              return (
-                <li key={l.id} className="flex flex-wrap items-start gap-4 px-4 py-4 md:px-6">
-                  <div className="grid w-16 shrink-0 place-items-center rounded-xl bg-secondary py-2 text-center">
-                    <span className="admin-label text-muted-foreground">
-                      {WEEKDAY_LABEL[weekdayOf(date)]}
-                    </span>
-                    <span className="font-display text-xl font-bold tabular-nums">
-                      {Number(date.slice(8, 10))}
-                    </span>
-                  </div>
-                  <div className="min-w-[200px] flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold">{l.doctor_name}</p>
-                      <StatusPill tone={STATUS_TONE[l.status] ?? "neutral"}>
-                        {LEAVE_STATE[l.status] ?? l.status}
-                      </StatusPill>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {LEAVE_SESSION[l.session] ?? l.session} · {formatApiDate(date)}
-                      {l.created_at && ` · gửi lúc ${formatApiDateTime(l.created_at)}`}
-                    </p>
-                    {l.reason && <p className="mt-2 max-w-[65ch] text-sm">“{l.reason}”</p>}
-                    {l.reject_reason && (
-                      <p className="mt-2 text-sm text-destructive">
-                        Lý do từ chối: {l.reject_reason}
-                      </p>
-                    )}
-                    {l.hasAppointments && l.status !== "REJECTED" && (
-                      <p className="mt-2 flex items-start gap-2 text-sm text-warning">
-                        <AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden />
-                        Buổi này đã có lịch hẹn của khách. Nếu duyệt, bạn cần liên hệ khách để đổi
-                        lịch.
-                      </p>
-                    )}
-                  </div>
-                  {l.status === "PENDING" && (
-                    <div className="flex w-full gap-2 sm:w-auto">
-                      <AdminButton
-                        variant="danger"
-                        icon={X}
-                        className="flex-1 sm:flex-none"
-                        disabled={busyId === l.id}
-                        onClick={() => setRejecting(l)}
+          <div className="px-4 md:px-6">
+            <DataTable minWidth={1040} scrollKey={paged.page} busy={isPlaceholderData}>
+              <thead>
+                <tr>
+                  <th className={sttThClass}>STT</th>
+                  <th className={thClass}>Ngày nghỉ</th>
+                  <th className={thClass}>Bác sĩ</th>
+                  <th className={thClass}>Buổi</th>
+                  <th className={thClass}>Lý do</th>
+                  <th className={thClass}>Gửi lúc</th>
+                  <th className={thClass}>Trạng thái</th>
+                  <th className={thClass}>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={SearchX}
+                    title={
+                      status === "PENDING"
+                        ? "Không có đơn nào chờ duyệt"
+                        : "Không có đơn nghỉ khớp bộ lọc"
+                    }
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((l, i) => {
+                  const date = l.leave_date.slice(0, 10);
+                  const clash = l.hasAppointments && l.status !== "REJECTED";
+                  return (
+                    <tr key={l.id} className={trClass}>
+                      <SttCell n={paged.offset + i + 1} />
+                      <td className={cn(tdClass, "whitespace-nowrap")}>
+                        <span className="admin-label block text-muted-foreground">
+                          {WEEKDAY_LABEL[weekdayOf(date)]}
+                        </span>
+                        <span className="font-semibold tabular-nums">{formatApiDate(date)}</span>
+                      </td>
+                      <td className={cn(tdClass, "font-semibold")}>{l.doctor_name}</td>
+                      <td className={cn(tdClass, "whitespace-nowrap")}>
+                        {LEAVE_SESSION[l.session] ?? l.session}
+                      </td>
+                      <td className={cn(tdClass, "min-w-[240px] max-w-[380px]")}>
+                        {l.reason ? (
+                          <p title={l.reason} className="line-clamp-2 leading-5">
+                            {l.reason}
+                          </p>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Không ghi lý do</span>
+                        )}
+                        {l.reject_reason && (
+                          <p className="mt-1 text-xs text-destructive">
+                            Lý do từ chối: {l.reject_reason}
+                          </p>
+                        )}
+                        {clash && (
+                          <p className="mt-1 flex items-start gap-1.5 text-xs text-warning">
+                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                            Buổi này đã có lịch hẹn của khách. Nếu duyệt, cần liên hệ khách để đổi
+                            lịch.
+                          </p>
+                        )}
+                      </td>
+                      <td
+                        className={cn(
+                          tdClass,
+                          "whitespace-nowrap tabular-nums text-muted-foreground",
+                        )}
                       >
-                        Từ chối
-                      </AdminButton>
-                      <AdminButton
-                        icon={Check}
-                        className="flex-1 sm:flex-none"
-                        loading={busyId === l.id}
-                        onClick={() => void review(l, "APPROVED")}
-                      >
-                        Duyệt
-                      </AdminButton>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                        {l.created_at ? formatApiDateTime(l.created_at) : "—"}
+                      </td>
+                      <td className={tdClass}>
+                        <StatusPill tone={STATUS_TONE[l.status] ?? "neutral"}>
+                          {LEAVE_STATE[l.status] ?? l.status}
+                        </StatusPill>
+                      </td>
+                      <td className={cn(tdClass, "text-right")}>
+                        {l.status === "PENDING" && (
+                          <div className="flex justify-end gap-2">
+                            <AdminButton
+                              variant="danger"
+                              icon={X}
+                              disabled={busyId === l.id}
+                              onClick={() => setRejecting(l)}
+                            >
+                              Từ chối
+                            </AdminButton>
+                            <AdminButton
+                              icon={Check}
+                              loading={busyId === l.id}
+                              onClick={() => void review(l, "APPROVED")}
+                            >
+                              Duyệt
+                            </AdminButton>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </DataTable>
+            <Pagination {...paged} />
+          </div>
         )}
       </Panel>
 

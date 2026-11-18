@@ -1,7 +1,7 @@
 import { query } from '../config/db.js';
 
-// Lịch mặc định: thứ Hai đến thứ Bảy, 08:00–16:00, Chủ nhật nghỉ.
-export const DEFAULT_SCHEDULE = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start_time: '08:00', end_time: '16:00' }));
+// Lịch mặc định: thứ Hai đến thứ Bảy, 08:00–17:00, Chủ nhật nghỉ.
+export const DEFAULT_SCHEDULE = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start_time: '08:00', end_time: '17:00' }));
 
 export const ScheduleModel = {
   // Trả về Map doctorId -> [{weekday, start_time, end_time}] (dùng lịch mặc định nếu bác sĩ chưa có).

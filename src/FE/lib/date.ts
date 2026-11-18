@@ -1,7 +1,7 @@
 // Ngày dạng "YYYY-MM-DD" theo giờ Việt Nam, thứ trong tuần (1 = Thứ Hai … 7 = Chủ nhật).
 import { todayVN } from "@/FE/lib/format";
 
-// Lịch làm việc mặc định theo đặc tả: Thứ 2 – Thứ 7, 08:00 – 16:00, Chủ nhật nghỉ
+// Lịch làm việc mặc định theo đặc tả: Thứ 2 – Thứ 7, 08:00 – 17:00, Chủ nhật nghỉ
 export const WEEKDAY_LABEL: Record<number, string> = {
   1: "Thứ 2",
   2: "Thứ 3",

@@ -7,7 +7,15 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Search,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/FE/lib/utils";
 
 // Token chuyển động (CLAUDE.md): instant khi bấm, quick khi rê chuột / mở menu
@@ -150,7 +158,7 @@ export function StatCard({
   return (
     <div className="rounded-2xl border border-border bg-card p-4 md:p-6">
       <div className="flex items-start justify-between gap-2">
-        <p className="admin-label text-muted-foreground">{label}</p>
+        <p className="text-sm font-semibold leading-5 text-foreground">{label}</p>
         <span className={cn("grid size-10 place-items-center rounded-xl", toneClass[tone])}>
           <Icon className="size-5" aria-hidden />
         </span>
@@ -284,14 +292,17 @@ export function SearchBox({
   onChange,
   placeholder,
   label,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   label: string;
+  /** Ví dụ lg:max-w-sm để ô tìm kiếm gọn lại, nhường chỗ cho bộ lọc cùng hàng */
+  className?: string;
 }) {
   return (
-    <div className="relative min-w-0 flex-1 basis-64">
+    <div className={cn("relative min-w-0 flex-1 basis-64", className)}>
       <Search
         className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
@@ -358,6 +369,48 @@ export function FilterChips<T extends string>({
   );
 }
 
+/** Bộ lọc dạng danh sách thả xuống (gọn hơn nhóm nút khi có nhiều lựa chọn); số lượng hiện trong ngoặc */
+export function FilterSelect<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; count?: number }[];
+  label: string;
+  className?: string;
+}) {
+  return (
+    // flex-1: các bộ lọc giãn đều cho kín một hàng, hẹp quá thì tự xuống dòng
+    <label className={cn("flex min-w-0 flex-1 basis-52 items-center gap-2", className)}>
+      <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-muted-foreground">
+        {label}
+      </span>
+      <span className="relative min-w-0 flex-1">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value as T)}
+          className={cn(fieldClass, "cursor-pointer appearance-none pr-10 font-semibold")}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+              {o.count !== undefined ? ` (${o.count})` : ""}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+      </span>
+    </label>
+  );
+}
+
 /** Nút chuyển kiểu liền khối (đổi cách xem, đổi tab), khác với nhóm nút lọc */
 export function Segmented<T extends string>({
   value,
@@ -409,32 +462,107 @@ export function DataTable({
   children,
   minWidth = 720,
   scrollKey,
+  busy = false,
 }: {
   children: ReactNode;
   minWidth?: number;
   /** Đổi giá trị này (ví dụ số trang) thì bảng cuộn về đầu */
   scrollKey?: unknown;
+  /** Đang tải lại theo bộ lọc mới: giữ nguyên hàng tên cột, chỉ làm mờ phần dữ liệu và hiện thanh tải */
+  busy?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
   return (
-    // overscroll-contain: cuộn tới cuối bảng thì trang bên ngoài không cuộn theo
-    // rounded-t-[15px]: bo theo góc khung ngoài (16px trừ viền 1px) để dải tiêu đề không lòi góc vuông;
-    // đáy bảng là thanh phân trang
-    <div
-      ref={box}
-      className="-mx-4 max-h-[min(640px,calc(100dvh-300px))] min-h-64 overflow-auto overscroll-contain rounded-t-[15px] [scrollbar-color:color-mix(in_oklab,var(--color-primary)_35%,transparent)_transparent] [scrollbar-width:thin] md:-mx-6"
-    >
-      {/* border-separate để hàng tiêu đề sticky giữ được nền và viền khi cuộn */}
-      <table
-        className="w-full border-separate border-spacing-0 text-left text-sm"
-        style={{ minWidth }}
+    <div className="relative -mx-4 md:-mx-6" aria-busy={busy}>
+      {/* overscroll-contain: cuộn tới cuối bảng thì trang bên ngoài không cuộn theo
+          rounded-t-[15px]: bo theo góc khung ngoài (16px trừ viền 1px) để dải tiêu đề không lòi góc vuông;
+          đáy bảng là thanh phân trang */}
+      <div
+        ref={box}
+        className={cn(
+          "max-h-[min(640px,calc(100dvh-300px))] min-h-64 overflow-auto overscroll-contain rounded-t-[15px] [scrollbar-color:color-mix(in_oklab,var(--color-primary)_35%,transparent)_transparent] [scrollbar-width:thin]",
+          "[&_tbody]:transition-opacity [&_tbody]:duration-200 [&_tbody]:ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:[&_tbody]:transition-none",
+          busy && "[&_tbody]:pointer-events-none [&_tbody]:opacity-40",
+        )}
       >
-        {children}
-      </table>
+        {/* border-separate để hàng tiêu đề sticky giữ được nền và viền khi cuộn */}
+        <table
+          className="w-full border-separate border-spacing-0 text-left text-sm"
+          style={{ minWidth }}
+        >
+          {children}
+        </table>
+      </div>
+      {busy && (
+        <>
+          {/* Thanh tải chạy ngang ngay dưới hàng tên cột (cao 46px) */}
+          <div className="pointer-events-none absolute inset-x-0 top-[46px] z-20 h-0.5 overflow-hidden bg-primary/15">
+            <div className="table-busy-bar h-full w-2/5 bg-primary" />
+          </div>
+          <div
+            role="status"
+            className="pointer-events-none absolute left-1/2 top-[70px] z-20 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold shadow-md"
+          >
+            <Loader2
+              className="size-4 animate-spin text-primary motion-reduce:animate-none"
+              aria-hidden
+            />
+            Đang tải dữ liệu…
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** Dòng báo rỗng nằm trong bảng: hàng tên cột vẫn giữ nguyên, kèm nút xoá bộ lọc nếu đang lọc */
+export function TableEmptyRow({
+  colSpan,
+  icon: Icon,
+  title,
+  onClear,
+}: {
+  colSpan: number;
+  icon: LucideIcon;
+  title: string;
+  /** Có truyền thì hiện nút Xoá bộ lọc */
+  onClear?: (() => void) | undefined;
+}) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="border-b border-border px-4 py-12 text-center">
+        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-accent text-primary">
+          <Icon className="size-6" aria-hidden />
+        </span>
+        <p className="mt-4 font-display text-lg font-bold">{title}</p>
+        {onClear && (
+          <AdminButton variant="secondary" icon={X} className="mt-4" onClick={onClear}>
+            Xoá bộ lọc
+          </AdminButton>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * Nút xoá hết bộ lọc một lần, đặt cuối hàng bộ lọc. Luôn hiện để hàng không bị xô lệch:
+ * đang lọc thì viền đỏ nổi rõ, chưa lọc gì thì mờ đi và không bấm được.
+ */
+export function ClearFiltersButton({ active, onClear }: { active: boolean; onClear: () => void }) {
+  return (
+    <AdminButton
+      variant={active ? "danger" : "secondary"}
+      icon={X}
+      disabled={!active}
+      onClick={onClear}
+      className="shrink-0 px-5"
+    >
+      Xoá bộ lọc
+    </AdminButton>
   );
 }
 
@@ -442,6 +570,17 @@ export const thClass =
   "admin-label sticky top-0 z-10 whitespace-nowrap bg-primary px-4 py-3.5 font-bold text-primary-foreground first:pl-4 md:first:pl-6 last:pr-4 md:last:pr-6";
 export const tdClass =
   "border-b border-border px-4 py-2 align-middle first:pl-4 md:first:pl-6 last:pr-4 md:last:pr-6";
+/** Cột số thứ tự: hẹp, căn giữa */
+export const sttThClass = cn(thClass, "w-16 text-center md:first:pl-4");
+export function SttCell({ n }: { n: number }) {
+  return (
+    <td
+      className={cn(tdClass, "w-16 text-center tabular-nums text-muted-foreground md:first:pl-4")}
+    >
+      {n}
+    </td>
+  );
+}
 // Dòng chẵn tô nhạt cho dễ dò theo hàng ngang
 export const trClass = cn("transition-colors even:bg-surface-2/50 hover:bg-accent/60", quick);
 
@@ -468,6 +607,8 @@ const PAGE_SIZES = [10, 20, 50, 100];
 
 export type Paged<T> = {
   items: T[];
+  /** Số dòng đứng trước trang đang xem, dùng để đánh số thứ tự */
+  offset: number;
   page: number;
   pages: number;
   size: number;
@@ -488,6 +629,7 @@ export function usePaged<T>(rows: T[], initialSize = 20, resetKey?: unknown): Pa
   const current = Math.min(page, pages);
   return {
     items: rows.slice((current - 1) * size, current * size),
+    offset: (current - 1) * size,
     page: current,
     pages,
     size,
@@ -531,20 +673,28 @@ export function Pagination({ page, pages, size, total, setPage, setSize }: Paged
         </p>
         <label className="flex items-center gap-2">
           Mỗi trang
-          <select
-            value={size}
-            onChange={(e) => setSize(Number(e.target.value))}
-            className={cn(
-              "min-h-11 cursor-pointer rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground",
-              focusRing,
-            )}
-          >
-            {PAGE_SIZES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          {/* Cùng kiểu với ô lọc (FilterSelect): bỏ mũi tên mặc định của trình duyệt, dùng icon riêng */}
+          <span className="relative">
+            <select
+              value={size}
+              onChange={(e) => setSize(Number(e.target.value))}
+              className={cn(
+                "h-11 w-[88px] cursor-pointer appearance-none rounded-xl border border-input bg-card pl-4 pr-9 text-sm font-semibold tabular-nums text-foreground shadow-xs transition-colors hover:border-primary/50",
+                instant,
+                focusRing,
+              )}
+            >
+              {PAGE_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+          </span>
         </label>
       </div>
       <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1">

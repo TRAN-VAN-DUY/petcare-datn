@@ -2,7 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { Mail, MapPin, Phone, UserRound } from "lucide-react";
 import { Input } from "@/FE/components/ui/input";
 import { Label } from "@/FE/components/ui/label";
-import { InfoItem, focusRing } from "@/FE/components/customer/booking/booking-parts";
+import {
+  FieldError,
+  InfoItem,
+  focusRing,
+  invalidRing,
+} from "@/FE/components/customer/booking/booking-parts";
 import type { Profile } from "@/FE/hooks/useAuth";
 import { cn } from "@/FE/lib/utils";
 
@@ -18,7 +23,13 @@ export function OwnerInfoSection({
   onPhoneChange,
   address,
   onAddressChange,
+  errors = {},
+  returnTo,
 }: {
+  /** Địa chỉ form đặt lịch để trang Tài khoản hiện nút quay lại */
+  returnTo: string;
+  /** Lời nhắc cho ô chưa điền (chỉ có sau khi bấm Xác nhận) */
+  errors?: { phone?: string | undefined; address?: string | undefined };
   profile: Profile | null;
   needPhone: boolean;
   needAddress: boolean;
@@ -36,6 +47,7 @@ export function OwnerInfoSection({
         <h2 className="font-display text-lg font-bold tracking-[-0.01em]">Thông tin chủ nuôi</h2>
         <Link
           to="/tai-khoan"
+          search={{ returnTo }}
           className={`inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline ${focusRing}`}
         >
           Sửa thông tin
@@ -53,7 +65,7 @@ export function OwnerInfoSection({
             Lần đầu đặt lịch, bạn điền thêm thông tin liên hệ. Chúng tôi lưu lại cho các lần sau.
           </p>
           {needPhone && (
-            <div className="space-y-2">
+            <div id="field-phone" className="scroll-mt-28 space-y-2">
               <Label htmlFor="phone">Số điện thoại</Label>
               <Input
                 id="phone"
@@ -63,12 +75,18 @@ export function OwnerInfoSection({
                 value={phone}
                 onChange={(e) => onPhoneChange(e.target.value)}
                 placeholder="Ví dụ: 0912 345 678"
-                className="h-12 rounded-xl"
+                aria-invalid={!!errors.phone}
+                aria-describedby={errors.phone ? "phone-error" : undefined}
+                className={cn("h-12 rounded-xl", errors.phone && invalidRing)}
               />
+              <FieldError id="phone-error" message={errors.phone} />
             </div>
           )}
           {needAddress && (
-            <div className={cn("space-y-2", !needPhone && "sm:col-span-2")}>
+            <div
+              id="field-address"
+              className={cn("scroll-mt-28 space-y-2", !needPhone && "sm:col-span-2")}
+            >
               <Label htmlFor="address">Địa chỉ</Label>
               <Input
                 id="address"
@@ -76,8 +94,11 @@ export function OwnerInfoSection({
                 value={address}
                 onChange={(e) => onAddressChange(e.target.value)}
                 placeholder="Số nhà, đường, quận"
-                className="h-12 rounded-xl"
+                aria-invalid={!!errors.address}
+                aria-describedby={errors.address ? "address-error" : undefined}
+                className={cn("h-12 rounded-xl", errors.address && invalidRing)}
               />
+              <FieldError id="address-error" message={errors.address} />
             </div>
           )}
         </div>

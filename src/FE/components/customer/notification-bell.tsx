@@ -75,7 +75,9 @@ export function NotificationBell() {
         }
       }
     }
-    if (item.appointment_id) void navigate({ to: "/lich-hen" });
+    // Mở danh sách lịch hẹn, cuộn tới đúng lịch của thông báo và làm nổi bật (xem /lich-hen ?focus)
+    if (item.appointment_id)
+      void navigate({ to: "/lich-hen", search: { focus: item.appointment_id } });
   };
 
   return (

@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Bell,
   CalendarCheck,
@@ -62,8 +62,10 @@ export function BellPopover({
   footer?: ReactNode;
 }) {
   const unread = items.filter((i) => !i.is_read).length;
+  // Tự điều khiển việc mở/đóng: bấm một thông báo hoặc liên kết ở chân (Xem lịch hẹn...) thì thu chuông lại
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -116,7 +118,10 @@ export function BellPopover({
                 <li key={item.key}>
                   <button
                     type="button"
-                    onClick={() => onOpenItem(item)}
+                    onClick={() => {
+                      setOpen(false);
+                      onOpenItem(item);
+                    }}
                     className={cn(
                       `flex w-full gap-4 px-4 py-2 text-left transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${quick}`,
                       !item.is_read && "bg-primary/[0.06]",
@@ -160,7 +165,17 @@ export function BellPopover({
           </ul>
         )}
 
-        {footer && <div className="border-t border-border p-2">{footer}</div>}
+        {/* Bấm liên kết ở chân (sự kiện nổi lên tới đây) thì thu chuông lại */}
+        {footer && (
+          <div
+            className="border-t border-border p-2"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a, button")) setOpen(false);
+            }}
+          >
+            {footer}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

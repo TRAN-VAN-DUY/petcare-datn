@@ -13,7 +13,7 @@ import {
   usePaged,
   EmptyState,
   ErrorBlock,
-  FilterChips,
+  FilterSelect,
   IconButton,
   LoadingBlock,
   PageHeader,
@@ -22,6 +22,10 @@ import {
   StatusPill,
   tdClass,
   thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
   trClass,
   rowProps,
 } from "@/FE/components/admin/admin-ui";
@@ -37,10 +41,18 @@ function StaffPage() {
   const [keyword, setKeyword] = useState("");
   const [role, setRole] = useState<RoleFilter>("all");
   const [editing, setEditing] = useState<User | "new" | null>(null);
-  const { data, isLoading, isError, refetch } = useStaff({ keyword: useDebounced(keyword) });
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useStaff({
+    keyword: useDebounced(keyword),
+  });
 
   const list = data ?? [];
   const rows = list.filter((u) => role === "all" || u.role === role);
+  const filtered = !!(keyword || role !== "all");
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setKeyword("");
+    setRole("all");
+  };
   const paged = usePaged(rows);
   const count = (r: Role) => list.filter((u) => u.role === r).length;
 
@@ -55,24 +67,27 @@ function StaffPage() {
         }
       />
 
-      <Panel bodyClassName="space-y-4">
+      <Panel bodyClassName="flex flex-wrap items-center gap-4">
         <SearchBox
           value={keyword}
           onChange={setKeyword}
           label="Tìm nhân viên"
           placeholder="Tên hoặc email"
+          className="lg:max-w-md"
         />
-        <FilterChips
+        <FilterSelect
           label="Vai trò"
+          className="min-w-[260px]"
           value={role}
           onChange={setRole}
           options={[
-            { value: "all", label: "Tất cả", count: list.length },
+            { value: "all", label: "Mọi vai trò", count: list.length },
             { value: "DOCTOR", label: "Bác sĩ", count: count("DOCTOR") },
             { value: "NURSE", label: "Y tá", count: count("NURSE") },
             { value: "ADMIN", label: "Quản trị viên", count: count("ADMIN") },
           ]}
         />
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -80,7 +95,7 @@ function StaffPage() {
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : rows.length === 0 ? (
+        ) : list.length === 0 && !filtered ? (
           <EmptyState
             icon={keyword || role !== "all" ? SearchX : UserCog}
             title={
@@ -89,9 +104,10 @@ function StaffPage() {
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={820} scrollKey={paged.page}>
+            <DataTable minWidth={820} scrollKey={paged.page} busy={isPlaceholderData}>
               <thead>
                 <tr>
+                  <th className={sttThClass}>STT</th>
                   <th className={thClass}>Nhân viên</th>
                   <th className={thClass}>Vai trò</th>
                   <th className={thClass}>Kinh nghiệm · thành tựu</th>
@@ -102,12 +118,21 @@ function StaffPage() {
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map((u) => (
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={6}
+                    icon={SearchX}
+                    title={"Không tìm thấy nhân viên"}
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((u, i) => (
                   <tr
                     key={u.id}
                     {...rowProps(() => setEditing(u))}
                     className={cn(trClass, "cursor-pointer")}
                   >
+                    <SttCell n={paged.offset + i + 1} />
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         {u.avatar_url ? (

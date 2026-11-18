@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import type { ServiceReviewFilter } from "@/FE/types";
 import {
   publicService,
   type BookingSlots,
@@ -19,9 +20,11 @@ export const publicKeys = {
   categories: ["public-categories"] as const,
   services: (filters: ServiceFilters) => ["public-services", filters] as const,
   service: (id: number | string | undefined) => ["public-service", String(id)] as const,
+  oftenBookedWith: (id: number | string) => ["public-service-often-with", String(id)] as const,
   serviceReviews: (id: number | string | undefined, limit: number, offset: number) =>
     ["public-service-reviews", String(id), limit, offset] as const,
-  serviceReviewPages: (id: number | string) => ["public-service-reviews-pages", id] as const,
+  serviceReviewPages: (id: number | string, filter: ServiceReviewFilter = {}, pageSize = 5) =>
+    ["public-service-reviews-pages", id, filter, pageSize] as const,
   allBookingSlots: ["booking-slots"] as const,
   bookingSlots: (date: string, serviceIds: string) => ["booking-slots", date, serviceIds] as const,
   allBookingDoctors: ["booking-doctors"] as const,
@@ -85,6 +88,16 @@ export function useService(id: number | string | undefined) {
   });
 }
 
+/** Dịch vụ hay được đặt kèm (đếm từ lịch hẹn thật). Lỗi thì không thử lại, trang dùng gợi ý cùng loại */
+export function useOftenBookedWith(id: number | string) {
+  return useQuery({
+    queryKey: publicKeys.oftenBookedWith(id),
+    queryFn: () => publicService.oftenBookedWith(id, 3),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useServiceReviews(
   id: number | string | undefined,
   options: { limit?: number; offset?: number } = {},
@@ -97,11 +110,17 @@ export function useServiceReviews(
 }
 
 /** Đánh giá của một dịch vụ, tải từng trang `pageSize` nhận xét (limit/offset), gọi fetchNextPage để tải tiếp */
-export function useServiceReviewPages(id: number | string, pageSize: number) {
+export function useServiceReviewPages(
+  id: number | string,
+  pageSize: number,
+  filter: ServiceReviewFilter = {},
+) {
   return useInfiniteQuery({
-    queryKey: publicKeys.serviceReviewPages(id),
+    queryKey: publicKeys.serviceReviewPages(id, filter, pageSize),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => publicService.serviceReviews(id, pageSize, pageParam),
+    // Đổi bộ lọc vẫn giữ danh sách cũ trên màn hình tới khi có dữ liệu mới, không nháy trắng
+    placeholderData: keepPreviousData,
+    queryFn: ({ pageParam }) => publicService.serviceReviews(id, pageSize, pageParam, filter),
     getNextPageParam: (last, pages) =>
       last.items.length < pageSize ? undefined : pages.length * pageSize,
   });

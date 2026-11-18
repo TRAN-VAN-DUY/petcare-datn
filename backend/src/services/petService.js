@@ -47,7 +47,7 @@ export const PetService = {
   async ownDetail(user, id) {
     const pet = await ownPet(user, id);
     // history: hồ sơ khám bệnh (lịch hẹn + dịch vụ + ghi chú bác sĩ). appointments, records giữ cho client cũ.
-    const [history, records] = await Promise.all([getPetHistory(pet.id), MedicalRecordModel.listByPet(pet.id)]);
+    const [history, records] = await Promise.all([getPetHistory(pet.id, { hideHolds: true }), MedicalRecordModel.listByPet(pet.id)]);
     return { pet, history, appointments: history.map(({ services, record, ...a }) => a), records };
   },
 

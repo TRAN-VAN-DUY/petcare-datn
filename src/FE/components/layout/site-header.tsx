@@ -133,11 +133,6 @@ export function SiteHeader() {
                     <DropdownMenuItem asChild>
                       <Link to="/lich-hen">Lịch hẹn của tôi</Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/tai-khoan" hash="cai-dat">
-                        Cài đặt
-                      </Link>
-                    </DropdownMenuItem>
                   </>
                 )}
                 {hasRole("doctor") && (

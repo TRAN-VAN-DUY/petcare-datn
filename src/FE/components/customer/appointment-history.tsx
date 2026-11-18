@@ -380,7 +380,12 @@ function ReviewForm({ appt }: { appt: AppointmentDetail }) {
   if (values.length === 0) return null;
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-4 rounded-xl bg-surface-2 p-4">
+    // id="danh-gia": thông báo "Đánh giá dịch vụ" mở /lich-hen/:id#danh-gia và cuộn tới đây
+    <form
+      id="danh-gia"
+      onSubmit={(e) => void submit(e)}
+      className="scroll-mt-28 space-y-4 rounded-xl bg-surface-2 p-4"
+    >
       <p className="font-semibold">
         {hasReviews ? "Đánh giá của bạn" : "Bạn thấy dịch vụ thế nào?"}
       </p>

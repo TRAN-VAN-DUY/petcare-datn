@@ -11,9 +11,9 @@ const footerLinks = [
   { to: "/goc-cham-soc", label: "Góc chăm sóc" },
 ] as const;
 
-// Giờ làm việc theo đặc tả hệ thống: Thứ 2 – Thứ 7, 08:00 – 16:00, Chủ nhật nghỉ
+// Giờ làm việc theo đặc tả hệ thống: Thứ 2 – Thứ 7, 08:00 – 17:00, Chủ nhật nghỉ
 const OPEN_HOUR = 8;
-const CLOSE_HOUR = 16;
+const CLOSE_HOUR = 17;
 
 // Những trang không hiện thẻ "Bé cưng cần khám? Đặt lịch…" (đã có nút đặt lịch theo dịch vụ riêng)
 const HIDE_CTA_ON = ["/dich-vu", "/thu-cung", "/ho-so-kham"];
@@ -164,7 +164,7 @@ export function SiteFooter() {
                     className={`relative inline-flex size-2.5 rounded-full ${openNow === false ? "bg-warning" : "bg-primary"}`}
                   />
                 </span>
-                {openNow === false ? "Đã đóng cửa · mở lại lúc 08:00" : "Đang mở cửa · đến 16:00"}
+                {openNow === false ? "Đã đóng cửa · mở lại lúc 08:00" : "Đang mở cửa · đến 17:00"}
               </p>
               <button
                 type="button"
@@ -236,7 +236,7 @@ export function SiteFooter() {
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/18 text-primary">
                   <Clock className="size-5" />
                 </span>
-                <span className="text-[15px]">Thứ 2 – Thứ 7, 08:00 – 16:00 · Chủ nhật nghỉ</span>
+                <span className="text-[15px]">Thứ 2 – Thứ 7, 08:00 – 17:00 · Chủ nhật nghỉ</span>
               </li>
             </ul>
           </div>

@@ -13,7 +13,13 @@ import {
 } from "@/FE/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/FE/components/ui/popover";
 import { Calendar } from "@/FE/components/ui/calendar";
-import { Hint, focusRing, quick } from "@/FE/components/customer/booking/booking-parts";
+import {
+  FieldError,
+  Hint,
+  focusRing,
+  invalidRing,
+  quick,
+} from "@/FE/components/customer/booking/booking-parts";
 import {
   dateToIso,
   formatDuration,
@@ -32,19 +38,35 @@ import type { Doctor, Pet } from "@/FE/types";
 // Các ô chọn của khối Thông tin lịch hẹn: bé cưng → ngày → giờ → bác sĩ
 
 /** Bé cưng: danh sách Thú cưng của tôi */
+/** "Tên · loài · giống", bỏ phần trùng (bé tên "Mèo" thuộc loài Mèo thì không lặp "Mèo · Mèo") */
+function petOptionLabel(p: Pet) {
+  const parts: string[] = [];
+  for (const part of [p.name, p.species, p.breed]) {
+    const text = part?.trim();
+    if (text && !parts.some((x) => x.toLocaleLowerCase("vi") === text.toLocaleLowerCase("vi")))
+      parts.push(text);
+  }
+  return parts.join(" · ");
+}
+
 export function PetField({
   pets,
   loading,
   petId,
   onChange,
+  error,
+  returnTo,
 }: {
+  /** Địa chỉ form đặt lịch để trang Thú cưng hiện nút quay lại */
+  returnTo: string;
   pets: Pet[];
   loading: boolean;
   petId: string;
   onChange: (petId: string) => void;
+  error?: string | undefined;
 }) {
   return (
-    <div className="space-y-2 sm:col-span-2">
+    <div id="field-pet" className="scroll-mt-28 space-y-2 sm:col-span-2">
       <Label htmlFor="pet">Bé cưng</Label>
       {loading ? (
         <div className="h-12 animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
@@ -60,7 +82,7 @@ export function PetField({
             </span>
           </p>
           <Button asChild className="h-11 shrink-0 gap-2 rounded-xl">
-            <Link to="/thu-cung">
+            <Link to="/thu-cung" search={{ returnTo, add: true }}>
               <Plus className="size-4" />
               Thêm thú cưng
             </Link>
@@ -68,19 +90,24 @@ export function PetField({
         </div>
       ) : (
         <Select value={petId} onValueChange={onChange}>
-          <SelectTrigger id="pet" className="h-12 rounded-xl">
+          <SelectTrigger
+            id="pet"
+            aria-invalid={!!error}
+            aria-describedby={error ? "pet-error" : undefined}
+            className={cn("h-12 rounded-xl", error && invalidRing)}
+          >
             <SelectValue placeholder="Chọn bé cưng của bạn" />
           </SelectTrigger>
           <SelectContent>
             {pets.map((p) => (
               <SelectItem key={p.id} value={String(p.id)} className="min-h-11">
-                {p.name} · {p.species}
-                {p.breed ? ` · ${p.breed}` : ""}
+                {petOptionLabel(p)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       )}
+      <FieldError id="pet-error" message={error} />
     </div>
   );
 }
@@ -89,22 +116,27 @@ export function PetField({
 export function BookingDateField({
   date,
   onChange,
+  error,
 }: {
   date: string;
   onChange: (date: string) => void;
+  error?: string | undefined;
 }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   return (
-    <div className="space-y-2">
+    <div id="field-date" className="scroll-mt-28 space-y-2">
       <Label htmlFor="date">Ngày hẹn</Label>
       <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
         <PopoverTrigger asChild>
           <button
             id="date"
             type="button"
+            aria-invalid={!!error}
+            aria-describedby={error ? "date-error" : undefined}
             className={cn(
               `flex h-12 w-full items-center gap-2.5 rounded-xl border border-input bg-background px-3 text-left text-sm transition-colors hover:border-primary/50 ${quick} ${focusRing}`,
               !date && "text-muted-foreground",
+              error && invalidRing,
             )}
           >
             <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -130,6 +162,7 @@ export function BookingDateField({
           />
         </PopoverContent>
       </Popover>
+      <FieldError id="date-error" message={error} />
       <p className="text-xs text-muted-foreground">Chủ nhật phòng khám nghỉ.</p>
     </div>
   );
@@ -151,6 +184,7 @@ export function SlotField({
   slots,
   slotsQuery,
   totalMinutes,
+  error,
 }: {
   date: string;
   slot: string;
@@ -158,16 +192,22 @@ export function SlotField({
   slots: BookingSlots["slots"];
   slotsQuery: SlotsQuery;
   totalMinutes: number;
+  error?: string | undefined;
 }) {
   return (
-    <div className="space-y-2">
+    <div id="field-slot" className="scroll-mt-28 space-y-2">
       <Label htmlFor="slot">Giờ hẹn</Label>
       <Select
         value={slot}
         onValueChange={onChange}
         disabled={!date || slotsQuery.isFetching || slotsQuery.isError || slots.length === 0}
       >
-        <SelectTrigger id="slot" className="h-12 rounded-xl">
+        <SelectTrigger
+          id="slot"
+          aria-invalid={!!error}
+          aria-describedby={error ? "slot-error" : undefined}
+          className={cn("h-12 rounded-xl", error && invalidRing)}
+        >
           <SelectValue
             placeholder={
               !date
@@ -197,6 +237,7 @@ export function SlotField({
           ))}
         </SelectContent>
       </Select>
+      <FieldError id="slot-error" message={error} />
       {date && totalMinutes > 0 && (
         <p className="text-xs text-muted-foreground">
           Mỗi khung dài {formatDuration(totalMinutes)} theo các dịch vụ đã chọn.
@@ -246,6 +287,7 @@ export function DoctorField({
   error,
   doctorId,
   onChange,
+  required,
 }: {
   doctors: Doctor[];
   loading: boolean;
@@ -253,9 +295,11 @@ export function DoctorField({
   error: unknown;
   doctorId: string;
   onChange: (doctorId: string) => void;
+  /** Lời nhắc khi chưa chọn bác sĩ */
+  required?: string | undefined;
 }) {
   return (
-    <div className="admin-enter space-y-2 sm:col-span-2">
+    <div id="field-doctor" className="admin-enter scroll-mt-28 space-y-2 sm:col-span-2">
       <Label htmlFor="doctor">Bác sĩ</Label>
       {loading ? (
         <div className="h-12 animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
@@ -265,7 +309,12 @@ export function DoctorField({
         <Hint warn>Không còn bác sĩ rảnh vào giờ này. Bạn chọn giờ hoặc ngày khác nhé.</Hint>
       ) : (
         <Select value={doctorId} onValueChange={onChange}>
-          <SelectTrigger id="doctor" className="h-12 rounded-xl">
+          <SelectTrigger
+            id="doctor"
+            aria-invalid={!!required}
+            aria-describedby={required ? "doctor-error" : undefined}
+            className={cn("h-12 rounded-xl", required && invalidRing)}
+          >
             <SelectValue placeholder={`Chọn bác sĩ (${doctors.length} bác sĩ rảnh)`} />
           </SelectTrigger>
           <SelectContent>
@@ -299,6 +348,7 @@ export function DoctorField({
           </SelectContent>
         </Select>
       )}
+      <FieldError id="doctor-error" message={required} />
     </div>
   );
 }

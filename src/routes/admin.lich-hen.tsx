@@ -10,9 +10,11 @@ import { cn } from "@/FE/lib/utils";
 import {
   AdminButton,
   usePaged,
+  ClearFiltersButton,
   EmptyState,
+  TableEmptyRow,
   ErrorBlock,
-  FilterChips,
+  FilterSelect,
   LoadingBlock,
   PageHeader,
   Panel,
@@ -70,7 +72,7 @@ function AppointmentsPage() {
         : span === "week"
           ? { from: monday, to: addDaysIso(monday, 6) }
           : monthRange(month);
-  const { data, isLoading, isError, refetch } = useAdminAppointments({
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useAdminAppointments({
     keyword: debouncedKeyword,
     ...range,
     doctorId,
@@ -80,6 +82,15 @@ function AppointmentsPage() {
   const rows = list.filter((a) => status === "all" || a.status === status);
   const paged = usePaged(rows);
   const filtered = !!(keyword || doctorId || (view === "list" && (from || to)));
+  const anyFilter = filtered || status !== "all";
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setKeyword("");
+    setFrom("");
+    setTo("");
+    setDoctorId("");
+    setStatus("all");
+  };
 
   const chips = [
     { value: "all" as StatusFilter, label: "Tất cả", count: list.length },
@@ -138,80 +149,66 @@ function AppointmentsPage() {
         }
       />
 
-      <Panel bodyClassName="space-y-4">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <div className="flex-1">
-            <SearchBox
-              value={keyword}
-              onChange={setKeyword}
-              label="Tìm lịch hẹn"
-              placeholder="Tìm theo tên khách hoặc tên bé"
-            />
-          </div>
-          <label htmlFor="appt-doctor" className="sr-only">
-            Bác sĩ
-          </label>
-          <select
-            id="appt-doctor"
-            className={cn(fieldClass, "lg:w-60")}
-            value={doctorId}
-            onChange={(e) => setDoctorId(e.target.value ? Number(e.target.value) : "")}
-          >
-            <option value="">Tất cả bác sĩ</option>
-            {(doctors ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.full_name}
-              </option>
-            ))}
-          </select>
-          {view === "list" && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="appt-from" className="sr-only">
-                Từ ngày
-              </label>
-              <input
-                id="appt-from"
-                type="date"
-                className={cn(fieldClass, "lg:w-44")}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-              <span className="text-muted-foreground" aria-hidden>
-                –
-              </span>
-              <label htmlFor="appt-to" className="sr-only">
-                Đến ngày
-              </label>
-              <input
-                id="appt-to"
-                type="date"
-                className={cn(fieldClass, "lg:w-44")}
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </div>
-          )}
-          {filtered && (
-            <AdminButton
-              variant="ghost"
-              icon={X}
-              onClick={() => {
-                setKeyword("");
-                setFrom("");
-                setTo("");
-                setDoctorId("");
-              }}
-            >
-              Bỏ lọc
-            </AdminButton>
-          )}
-        </div>
-        <FilterChips
-          label="Lọc theo trạng thái"
+      {/* Một hàng: ô tìm kiếm gọn, bác sĩ, trạng thái, khoảng ngày (cách xem Danh sách); hẹp thì tự xuống dòng */}
+      <Panel bodyClassName="flex flex-wrap items-center gap-4">
+        <SearchBox
+          value={keyword}
+          onChange={setKeyword}
+          label="Tìm lịch hẹn"
+          placeholder="Tên khách hoặc tên bé"
+          className="lg:max-w-xs"
+        />
+        <label htmlFor="appt-doctor" className="sr-only">
+          Bác sĩ
+        </label>
+        <select
+          id="appt-doctor"
+          className={cn(fieldClass, "w-full sm:w-auto sm:min-w-52 sm:flex-1")}
+          value={doctorId}
+          onChange={(e) => setDoctorId(e.target.value ? Number(e.target.value) : "")}
+        >
+          <option value="">Tất cả bác sĩ</option>
+          {(doctors ?? []).map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.full_name}
+            </option>
+          ))}
+        </select>
+        <FilterSelect
+          label="Trạng thái"
+          className="min-w-[240px]"
           value={status}
           onChange={setStatus}
           options={chips}
         />
+        {view === "list" && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="appt-from" className="sr-only">
+              Từ ngày
+            </label>
+            <input
+              id="appt-from"
+              type="date"
+              className={cn(fieldClass, "lg:w-44")}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <span className="text-muted-foreground" aria-hidden>
+              –
+            </span>
+            <label htmlFor="appt-to" className="sr-only">
+              Đến ngày
+            </label>
+            <input
+              id="appt-to"
+              type="date"
+              className={cn(fieldClass, "lg:w-44")}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </div>
+        )}
+        <ClearFiltersButton active={anyFilter} onClear={clearFilters} />
       </Panel>
 
       {view === "week" ? (
@@ -252,17 +249,22 @@ function AppointmentsPage() {
             <LoadingBlock />
           ) : isError ? (
             <ErrorBlock onRetry={() => void refetch()} />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              icon={filtered || status !== "all" ? CalendarSearch : CalendarClock}
-              title={
-                filtered || status !== "all"
-                  ? "Không có lịch hẹn khớp bộ lọc"
-                  : "Chưa có lịch hẹn nào"
+          ) : rows.length === 0 && !anyFilter ? (
+            <EmptyState icon={CalendarClock} title="Chưa có lịch hẹn nào" />
+          ) : (
+            <AppointmentListTable
+              paged={paged}
+              onOpen={setOpenId}
+              busy={isPlaceholderData}
+              empty={
+                <TableEmptyRow
+                  colSpan={8}
+                  icon={CalendarSearch}
+                  title="Không có lịch hẹn khớp bộ lọc"
+                  onClear={clearFilters}
+                />
               }
             />
-          ) : (
-            <AppointmentListTable paged={paged} onOpen={setOpenId} />
           )}
         </Panel>
       )}

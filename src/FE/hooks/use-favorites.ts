@@ -84,6 +84,8 @@ export function useFavorites() {
     services,
     ids,
     isLoading: isCustomer && query.isLoading,
+    /** Đã tải xong danh sách từ máy chủ (khác isLoading: lúc chưa đăng nhập xong cũng là false) */
+    isReady: isCustomer && query.isSuccess,
     isError: query.isError,
     refetch: query.refetch,
     isCustomer,

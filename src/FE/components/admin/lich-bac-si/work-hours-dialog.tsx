@@ -34,7 +34,7 @@ export function WorkHoursDialog({
         weekday,
         on: !!s,
         startTime: s?.start_time.slice(0, 5) ?? "08:00",
-        endTime: s?.end_time.slice(0, 5) ?? "16:00",
+        endTime: s?.end_time.slice(0, 5) ?? "17:00",
       };
     }),
   );

@@ -73,7 +73,7 @@ export const ChatbotService = {
       .map((a) => `- ${a.title} (đăng ${a.publish_at.slice(0, 16)}${a.expire_at ? `, hiệu lực đến ${a.expire_at.slice(0, 16)}` : ''}): ${a.content.slice(0, 400)}`)
       .join('\n');
     const clinic = `Hôm nay: ${new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}.
-Giờ làm việc: thứ Hai đến thứ Bảy, 08:00–16:00, Chủ nhật nghỉ. Hotline: ${env.clinicHotline}.
+Giờ làm việc: thứ Hai đến thứ Bảy, 08:00–17:00, Chủ nhật nghỉ. Hotline: ${env.clinicHotline}.
 Thông báo của phòng khám (ưu tiên hơn giờ làm việc thường lệ nếu có nghỉ, đóng cửa):
 ${notices || '- Không có'}`;
     const transcript = history

@@ -1,7 +1,7 @@
 import { QrCode, Store } from "lucide-react";
 import { Label } from "@/FE/components/ui/label";
 import { Textarea } from "@/FE/components/ui/textarea";
-import { focusRing, quick } from "@/FE/components/customer/booking/booking-parts";
+import { FieldError, focusRing, quick } from "@/FE/components/customer/booking/booking-parts";
 import { ChosenServices } from "@/FE/components/customer/booking/chosen-services";
 import {
   BookingDateField,
@@ -57,7 +57,12 @@ export function AppointmentInfoSection({
   onPaymentChange,
   note,
   onNoteChange,
+  errors = {},
+  returnTo,
 }: {
+  returnTo: string;
+  /** Lời nhắc cho các ô bắt buộc chưa điền (chỉ có sau khi bấm Xác nhận) */
+  errors?: Partial<Record<"pet" | "date" | "slot" | "doctor" | "payment", string>>;
   chosen: Service[];
   catalogLoading: boolean;
   totalMinutes: number;
@@ -95,8 +100,15 @@ export function AppointmentInfoSection({
           totalMinutes={totalMinutes}
           totalPrice={totalPrice}
         />
-        <PetField pets={pets} loading={petsLoading} petId={petId} onChange={onPetChange} />
-        <BookingDateField date={date} onChange={onDateChange} />
+        <PetField
+          pets={pets}
+          loading={petsLoading}
+          petId={petId}
+          onChange={onPetChange}
+          error={errors.pet}
+          returnTo={returnTo}
+        />
+        <BookingDateField date={date} onChange={onDateChange} error={errors.date} />
         <SlotField
           date={date}
           slot={slot}
@@ -104,6 +116,7 @@ export function AppointmentInfoSection({
           slots={slots}
           slotsQuery={slotsQuery}
           totalMinutes={totalMinutes}
+          error={errors.slot}
         />
         <SlotNotices date={date} slots={slots} slotsQuery={slotsQuery} />
 
@@ -115,16 +128,19 @@ export function AppointmentInfoSection({
             error={doctorsQuery.error}
             doctorId={doctorId}
             onChange={onDoctorChange}
+            required={errors.doctor}
           />
         )}
 
         {/* Phương thức thanh toán */}
-        <fieldset className="sm:col-span-2">
+        <fieldset id="field-payment" className="scroll-mt-28 space-y-2 sm:col-span-2">
           <legend className="mb-2 text-sm font-medium">Phương thức thanh toán</legend>
           <div
             className="grid gap-3 sm:grid-cols-2"
             role="radiogroup"
             aria-label="Phương thức thanh toán"
+            aria-invalid={!!errors.payment}
+            aria-describedby={errors.payment ? "payment-error" : undefined}
           >
             {PAYMENT_OPTIONS.map((option) => {
               const active = payment === option.id;
@@ -139,7 +155,9 @@ export function AppointmentInfoSection({
                     `flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors ${quick} ${focusRing}`,
                     active
                       ? "border-primary bg-primary/[0.08]"
-                      : "border-border bg-card hover:border-primary/50",
+                      : errors.payment
+                        ? "border-destructive bg-card ring-2 ring-destructive/20"
+                        : "border-border bg-card hover:border-primary/50",
                   )}
                 >
                   <span
@@ -158,6 +176,7 @@ export function AppointmentInfoSection({
               );
             })}
           </div>
+          <FieldError id="payment-error" message={errors.payment} />
         </fieldset>
 
         <div className="space-y-2 sm:col-span-2">

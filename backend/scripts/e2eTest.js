@@ -108,7 +108,7 @@ try {
   r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${s15.id}&petId=${petId}`);
   check('giờ thú cưng đã có lịch hẹn không hiện khi đặt', !r.data.slots.some((x) => ['08:00', '08:30'].includes(x.time)) && r.data.slots.some((x) => x.time === '09:00'));
   // Admin sửa lịch làm việc làm lịch hẹn đã đặt rơi ra ngoài giờ làm thì bị chặn
-  const allDays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startTime: '08:00', endTime: '16:00' }));
+  const allDays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startTime: '08:00', endTime: '17:00' }));
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.filter((d) => d.weekday !== weekdayOf(date)) });
   check('sửa lịch bỏ ngày đã có lịch hẹn bị chặn', r.status === 409 && r.message.includes(`#${apptId}`), r.message);
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.map((d) => ({ ...d, startTime: '09:00' })) });
@@ -198,6 +198,8 @@ try {
   check('khách nhận thông báo đổi lịch', r.data.items.some((n) => n.type === 'APPOINTMENT_CHANGED' && n.appointment_id === moveId));
 
   // Khách hủy lịch kèm lý do
+  r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: '  ' });
+  check('hủy lịch thiếu lý do bị từ chối', r.status === 400, r.message);
   r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: 'Bận việc đột xuất' });
   check('khách hủy lịch kèm lý do', r.status === 200, r.message);
   r = await call(cust, 'GET', `/me/appointments/${moveId}`);

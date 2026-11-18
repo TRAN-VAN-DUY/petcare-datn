@@ -40,7 +40,7 @@ export function ServiceCard({
   return (
     <article
       className={cn(
-        `group flex h-full gap-4 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_12px_32px_-28px_rgb(0_0_0/0.5)] transition-[transform,box-shadow,border-color] hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_24px_40px_-28px_rgb(0_0_0/0.5)] motion-reduce:hover:translate-y-0 ${quick}`,
+        `group relative flex h-full gap-4 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_12px_32px_-28px_rgb(0_0_0/0.5)] transition-[transform,box-shadow,border-color] hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_24px_40px_-28px_rgb(0_0_0/0.5)] motion-reduce:hover:translate-y-0 ${quick}`,
         list ? "flex-col sm:flex-row" : "flex-col",
       )}
     >
@@ -50,20 +50,19 @@ export function ServiceCard({
           list && "sm:w-64",
         )}
       >
-        <Link to="/dich-vu/$serviceId" params={{ serviceId: id }} tabIndex={-1} aria-hidden="true">
-          {s.image_url ? (
-            <img
-              src={s.image_url}
-              alt={`Ảnh minh hoạ dịch vụ ${s.name}`}
-              width={600}
-              height={450}
-              loading="lazy"
-              className={`aspect-[4/3] h-full w-full object-cover transition-transform group-hover:scale-[1.05] motion-reduce:group-hover:scale-100 ${quick}`}
-            />
-          ) : (
-            <div className="aspect-[4/3] w-full" />
-          )}
-        </Link>
+        {/* Ảnh không cần link riêng: lớp phủ của tên dịch vụ (bên dưới) đã phủ cả thẻ */}
+        {s.image_url ? (
+          <img
+            src={s.image_url}
+            alt={`Ảnh minh hoạ dịch vụ ${s.name}`}
+            width={600}
+            height={450}
+            loading="lazy"
+            className={`aspect-[4/3] h-full w-full object-cover transition-transform group-hover:scale-[1.05] motion-reduce:group-hover:scale-100 ${quick}`}
+          />
+        ) : (
+          <div className="aspect-[4/3] w-full" />
+        )}
         {s.category_name && (
           <span className="absolute left-2.5 top-2.5 max-w-[70%] truncate rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">
             {s.category_name}
@@ -77,7 +76,7 @@ export function ServiceCard({
           title={isFav ? "Đã có trong dịch vụ đã chọn" : "Thêm vào dịch vụ đã chọn"}
           aria-pressed={isFav}
           onClick={onToggleFav}
-          className={`absolute right-1.5 top-1.5 flex size-11 items-center justify-center rounded-full ${focusRing}`}
+          className={`absolute right-1.5 top-1.5 z-10 flex size-11 items-center justify-center rounded-full ${focusRing}`}
         >
           <span
             className={`flex size-8 items-center justify-center rounded-full bg-background/90 shadow-sm backdrop-blur transition-transform group-hover:scale-105 ${quick}`}
@@ -98,10 +97,18 @@ export function ServiceCard({
       </div>
 
       <div className={cn("flex flex-1 flex-col px-1 pb-1", list && "sm:py-2")}>
+        {/* Lớp phủ ::after của link này trải kín cả thẻ: bấm chỗ nào cũng mở chi tiết.
+            Nút tim và nút Đặt lịch có z-10 nên nằm trên lớp phủ, bấm vẫn làm việc riêng.
+            Vòng focus bàn phím vẽ quanh cả thẻ. */}
         <Link
           to="/dich-vu/$serviceId"
           params={{ serviceId: id }}
-          className={`rounded font-display text-base font-bold tracking-[-0.01em] hover:text-primary ${focusRing} ${list ? "sm:text-lg" : ""}`}
+          className={cn(
+            "font-display text-base font-bold tracking-[-0.01em] group-hover:text-primary focus-visible:outline-none",
+            "after:absolute after:inset-0 after:rounded-2xl after:content-['']",
+            "focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background",
+            list && "sm:text-lg",
+          )}
         >
           {s.name}
         </Link>
@@ -128,7 +135,10 @@ export function ServiceCard({
           </p>
           <Button
             asChild
-            className={cn("mt-3 h-11 w-full gap-2 rounded-xl", list && "sm:mt-0 sm:w-auto sm:px-6")}
+            className={cn(
+              "relative z-10 mt-3 h-11 w-full gap-2 rounded-xl",
+              list && "sm:mt-0 sm:w-auto sm:px-6",
+            )}
           >
             <Link to="/dat-lich" search={{ services: id }}>
               <CalendarCheck className="size-4" />

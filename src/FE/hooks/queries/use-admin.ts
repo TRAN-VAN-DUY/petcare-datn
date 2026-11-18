@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   adminService,
   type AccountFilter,
@@ -51,6 +57,8 @@ function invalidate(qc: QueryClient, ...names: string[]) {
 export function useAdminAppointments(filter: AppointmentFilter = {}) {
   return useQuery({
     queryKey: adminKeys.appointments(filter),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.appointments(filter),
   });
 }
@@ -83,6 +91,8 @@ export function useWeekSchedules(weekStart: string) {
 export function useLeaves(status: LeaveStatus | "") {
   return useQuery({
     queryKey: adminKeys.leaves(status),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.leaves(status),
   });
 }
@@ -117,6 +127,8 @@ export function useAdminBellLeaves(poll: PollOptions) {
 export function useAdminServices(filter: ServiceFilter = {}) {
   return useQuery({
     queryKey: adminKeys.services(filter),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.services(filter),
   });
 }
@@ -124,6 +136,8 @@ export function useAdminServices(filter: ServiceFilter = {}) {
 export function useCustomers(filter: AccountFilter = {}) {
   return useQuery({
     queryKey: adminKeys.customers(filter),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.customers(filter),
   });
 }
@@ -135,6 +149,8 @@ export function useCustomerDetail(id: number) {
 export function useStaff(filter: AccountFilter = {}) {
   return useQuery({
     queryKey: adminKeys.staff(filter),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.staff(filter),
   });
 }
@@ -142,6 +158,8 @@ export function useStaff(filter: AccountFilter = {}) {
 export function useAdminPets(keyword: string) {
   return useQuery({
     queryKey: adminKeys.pets(keyword),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.pets(keyword),
   });
 }
@@ -157,6 +175,8 @@ export function useAdminPosts() {
 export function useAdminReviews(filter: ReviewFilter) {
   return useQuery({
     queryKey: adminKeys.reviews(filter),
+    // Đổi bộ lọc: giữ dữ liệu cũ trên bảng trong lúc tải, không thay cả bảng bằng ô đang tải
+    placeholderData: keepPreviousData,
     queryFn: () => adminService.reviews(filter),
   });
 }

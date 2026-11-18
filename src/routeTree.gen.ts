@@ -39,6 +39,7 @@ import { Route as AdminTinTucRouteImport } from './routes/admin.tin-tuc'
 import { Route as BacSiAppointmentIdRouteImport } from './routes/bac-si/$appointmentId'
 import { Route as DichVuServiceIdRouteImport } from './routes/dich-vu.$serviceId'
 import { Route as GocChamSocPostIdRouteImport } from './routes/goc-cham-soc_.$postId'
+import { Route as LichHenAppointmentIdRouteImport } from './routes/lich-hen_.$appointmentId'
 import { Route as ThuCungPetIdRouteImport } from './routes/thu-cung_.$petId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -191,6 +192,11 @@ const GocChamSocPostIdRoute = GocChamSocPostIdRouteImport.update({
   path: '/goc-cham-soc/$postId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LichHenAppointmentIdRoute = LichHenAppointmentIdRouteImport.update({
+  id: '/lich-hen_/$appointmentId',
+  path: '/lich-hen/$appointmentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ThuCungPetIdRoute = ThuCungPetIdRouteImport.update({
   id: '/thu-cung_/$petId',
   path: '/thu-cung/$petId',
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
   '/goc-cham-soc/$postId': typeof GocChamSocPostIdRoute
+  '/lich-hen/$appointmentId': typeof LichHenAppointmentIdRoute
   '/thu-cung/$petId': typeof ThuCungPetIdRoute
   '/admin/': typeof AdminIndexRoute
 }
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
   '/goc-cham-soc/$postId': typeof GocChamSocPostIdRoute
+  '/lich-hen/$appointmentId': typeof LichHenAppointmentIdRoute
   '/thu-cung/$petId': typeof ThuCungPetIdRoute
   '/admin': typeof AdminIndexRoute
 }
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/bac-si/$appointmentId': typeof BacSiAppointmentIdRoute
   '/dich-vu/$serviceId': typeof DichVuServiceIdRoute
   '/goc-cham-soc_/$postId': typeof GocChamSocPostIdRoute
+  '/lich-hen_/$appointmentId': typeof LichHenAppointmentIdRoute
   '/thu-cung_/$petId': typeof ThuCungPetIdRoute
   '/admin/': typeof AdminIndexRoute
 }
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/bac-si/$appointmentId'
     | '/dich-vu/$serviceId'
     | '/goc-cham-soc/$postId'
+    | '/lich-hen/$appointmentId'
     | '/thu-cung/$petId'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -360,6 +370,7 @@ export interface FileRouteTypes {
     | '/bac-si/$appointmentId'
     | '/dich-vu/$serviceId'
     | '/goc-cham-soc/$postId'
+    | '/lich-hen/$appointmentId'
     | '/thu-cung/$petId'
     | '/admin'
   id:
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/bac-si/$appointmentId'
     | '/dich-vu/$serviceId'
     | '/goc-cham-soc_/$postId'
+    | '/lich-hen_/$appointmentId'
     | '/thu-cung_/$petId'
     | '/admin/'
   fileRoutesById: FileRoutesById
@@ -415,6 +427,7 @@ export interface RootRouteChildren {
   YTaRoute: typeof YTaRoute
   YeuThichRoute: typeof YeuThichRoute
   GocChamSocPostIdRoute: typeof GocChamSocPostIdRoute
+  LichHenAppointmentIdRoute: typeof LichHenAppointmentIdRoute
   ThuCungPetIdRoute: typeof ThuCungPetIdRoute
 }
 
@@ -630,6 +643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GocChamSocPostIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lich-hen_/$appointmentId': {
+      id: '/lich-hen_/$appointmentId'
+      path: '/lich-hen/$appointmentId'
+      fullPath: '/lich-hen/$appointmentId'
+      preLoaderRoute: typeof LichHenAppointmentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/thu-cung_/$petId': {
       id: '/thu-cung_/$petId'
       path: '/thu-cung/$petId'
@@ -709,6 +729,7 @@ const rootRouteChildren: RootRouteChildren = {
   YTaRoute: YTaRoute,
   YeuThichRoute: YeuThichRoute,
   GocChamSocPostIdRoute: GocChamSocPostIdRoute,
+  LichHenAppointmentIdRoute: LichHenAppointmentIdRoute,
   ThuCungPetIdRoute: ThuCungPetIdRoute,
 }
 export const routeTree = rootRouteImport

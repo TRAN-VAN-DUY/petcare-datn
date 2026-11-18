@@ -10,17 +10,28 @@ import { useAdminPosts, useDeletePostMutation } from "@/FE/hooks/queries/use-adm
 import {
   AdminButton,
   AdminDialog,
+  DataTable,
   EmptyState,
   ErrorBlock,
-  FilterChips,
+  FilterSelect,
   IconButton,
   LoadingBlock,
   PageHeader,
   Panel,
   SearchBox,
+  Pagination,
   StatusPill,
+  tdClass,
+  thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
+  trClass,
+  usePaged,
   type Tone,
 } from "@/FE/components/admin/admin-ui";
+import { cn } from "@/FE/lib/utils";
 import { PostDialog } from "@/FE/components/admin/tin-tuc/post-dialog";
 
 export const Route = createFileRoute("/admin/tin-tuc")({
@@ -56,6 +67,13 @@ function PostsPage() {
   const list = data ?? [];
   const base = list.filter((p) => matches(query, p.title, p.summary, p.author_name));
   const rows = base.filter((p) => phase === "all" || phaseOf(p) === phase);
+  const filtered = !!(query || phase !== "all");
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setQuery("");
+    setPhase("all");
+  };
+  const paged = usePaged(rows, 20, phase);
 
   const remove = async () => {
     if (!deleting) return;
@@ -79,15 +97,17 @@ function PostsPage() {
         }
       />
 
-      <Panel bodyClassName="space-y-4">
+      <Panel bodyClassName="flex flex-wrap items-center gap-4">
         <SearchBox
           value={query}
           onChange={setQuery}
           label="Tìm bài viết"
           placeholder="Tiêu đề, tóm tắt, tác giả"
+          className="lg:max-w-md"
         />
-        <FilterChips
+        <FilterSelect
           label="Trạng thái bài viết"
+          className="min-w-[280px]"
           value={phase}
           onChange={setPhase}
           options={[
@@ -99,6 +119,7 @@ function PostsPage() {
             })),
           ]}
         />
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -106,7 +127,7 @@ function PostsPage() {
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : rows.length === 0 ? (
+        ) : list.length === 0 && !filtered ? (
           <EmptyState
             icon={list.length === 0 ? Newspaper : SearchX}
             title={list.length === 0 ? "Chưa có bài viết nào" : "Không có bài viết khớp bộ lọc"}
@@ -119,57 +140,99 @@ function PostsPage() {
             }
           />
         ) : (
-          <ul className="divide-y divide-border">
-            {rows.map((p) => {
-              const ph = PHASE[phaseOf(p)];
-              return (
-                <li key={p.id} className="flex flex-wrap items-center gap-4 px-4 py-4 md:px-6">
-                  {p.image_url ? (
-                    <img
-                      src={p.image_url}
-                      alt={`Ảnh bìa bài “${p.title}”`}
-                      width={96}
-                      height={64}
-                      loading="lazy"
-                      className="h-16 w-24 shrink-0 rounded-xl object-cover"
-                    />
-                  ) : (
-                    <span className="grid h-16 w-24 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
-                      <Newspaper className="size-6" aria-hidden />
-                    </span>
-                  )}
-                  <div className="min-w-[200px] flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill tone={ph.tone}>{ph.label}</StatusPill>
-                      {!!p.is_pinned && (
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
-                          <Pin className="size-4" aria-hidden /> Đang ghim
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-2 text-balance font-semibold">{p.title}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {p.author_name || "Chưa ghi tác giả"} · đăng {formatApiDateTime(p.publish_at)}
-                      {p.expire_at && ` · hết hạn ${formatApiDateTime(p.expire_at)}`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <IconButton
-                      icon={Pencil}
-                      label={`Sửa bài ${p.title}`}
-                      onClick={() => setEditing(p)}
-                    />
-                    <IconButton
-                      icon={Trash2}
-                      label={`Xoá bài ${p.title}`}
-                      className="hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() => setDeleting(p)}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="px-4 md:px-6">
+            <DataTable minWidth={980} scrollKey={paged.page}>
+              <thead>
+                <tr>
+                  <th className={sttThClass}>STT</th>
+                  <th className={thClass}>Ảnh</th>
+                  <th className={thClass}>Tiêu đề</th>
+                  <th className={thClass}>Tác giả</th>
+                  <th className={thClass}>Ngày đăng</th>
+                  <th className={thClass}>Hết hạn</th>
+                  <th className={thClass}>Trạng thái</th>
+                  <th className={thClass}>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={SearchX}
+                    title={"Không có bài viết khớp bộ lọc"}
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((p, i) => {
+                  const ph = PHASE[phaseOf(p)];
+                  return (
+                    <tr key={p.id} className={trClass}>
+                      <SttCell n={paged.offset + i + 1} />
+                      <td className={tdClass}>
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt={`Ảnh bìa bài “${p.title}”`}
+                            width={72}
+                            height={48}
+                            loading="lazy"
+                            className="h-12 w-[72px] rounded-lg object-cover"
+                          />
+                        ) : (
+                          <span className="grid h-12 w-[72px] place-items-center rounded-lg bg-secondary text-muted-foreground">
+                            <Newspaper className="size-5" aria-hidden />
+                          </span>
+                        )}
+                      </td>
+                      <td className={cn(tdClass, "min-w-[260px] max-w-[420px]")}>
+                        <p title={p.title} className="line-clamp-2 font-semibold leading-5">
+                          {p.title}
+                        </p>
+                        {!!p.is_pinned && (
+                          <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                            <Pin className="size-3.5" aria-hidden /> Đang ghim
+                          </span>
+                        )}
+                      </td>
+                      <td className={tdClass}>{p.author_name || "Chưa ghi tác giả"}</td>
+                      <td className={cn(tdClass, "whitespace-nowrap tabular-nums")}>
+                        {formatApiDateTime(p.publish_at)}
+                      </td>
+                      <td
+                        className={cn(
+                          tdClass,
+                          "whitespace-nowrap tabular-nums text-muted-foreground",
+                        )}
+                      >
+                        {p.expire_at ? formatApiDateTime(p.expire_at) : "Không hết hạn"}
+                      </td>
+                      <td className={tdClass}>
+                        <StatusPill tone={ph.tone}>{ph.label}</StatusPill>
+                      </td>
+                      <td className={cn(tdClass, "text-right")}>
+                        <div className="flex justify-end gap-2">
+                          <IconButton
+                            icon={Pencil}
+                            label={`Sửa bài ${p.title}`}
+                            onClick={() => setEditing(p)}
+                          />
+                          <IconButton
+                            icon={Trash2}
+                            label={`Xoá bài ${p.title}`}
+                            className="hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setDeleting(p)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </DataTable>
+            <Pagination {...paged} />
+          </div>
         )}
       </Panel>
 

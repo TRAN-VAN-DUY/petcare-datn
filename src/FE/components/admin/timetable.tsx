@@ -27,7 +27,7 @@ const headerIcon =
 /** Chiều cao một ô 30 phút (px) */
 const SLOT = 64;
 const DEFAULT_START = 8 * 60;
-const DEFAULT_END = 16 * 60;
+const DEFAULT_END = 17 * 60;
 /** Quá số làn này (lịch trùng giờ) thì thời khoá biểu tuần gộp thành một ô */
 const MAX_LANES = 2;
 
@@ -123,7 +123,7 @@ export function Timetable({
   const today = todayVN();
   const days = WEEKDAYS.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
 
-  // Khung giờ hiển thị: bao trọn giờ làm và lịch hẹn, mặc định 08:00 – 16:00
+  // Khung giờ hiển thị: bao trọn giờ làm và lịch hẹn, mặc định 08:00 – 17:00
   const starts = [DEFAULT_START, ...(schedule ?? []).map((s) => toMin(s.start_time))];
   const ends = [DEFAULT_END, ...(schedule ?? []).map((s) => toMin(s.end_time))];
   for (const a of appointments) {
@@ -373,7 +373,7 @@ function ApptBlock({
   );
 }
 
-/** Khung giờ hiển thị cho một ngày: bao trọn các lịch hẹn, mặc định 08:00 – 16:00 */
+/** Khung giờ hiển thị cho một ngày: bao trọn các lịch hẹn, mặc định 08:00 – 17:00 */
 function dayFrame(appointments: TimetableAppt[]) {
   const starts = [DEFAULT_START];
   const ends = [DEFAULT_END];
@@ -621,12 +621,27 @@ export function DoctorRoster({
 
   return (
     <Panel bodyClassName="p-0 md:p-0">
-      <div className="overflow-x-auto rounded-[15px] [scrollbar-width:thin]">
+      {/* Chú thích màu đặt trên đầu bảng */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border px-4 py-3 text-xs text-muted-foreground md:px-6">
+        <span>Thanh dưới ô: mức kín lịch so với giờ làm</span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full bg-primary" /> Dưới 50%
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full bg-warning" /> 50–80%
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full bg-destructive" /> Từ 80%
+        </span>
+        <span>Bấm vào ô để xem thời khoá biểu của bác sĩ đó.</span>
+      </div>
+      {/* Bảng cuộn riêng (ngang và dọc), hàng ngày trong tuần ghim trên đầu, cột bác sĩ ghim bên trái */}
+      <div className="max-h-[min(640px,calc(100dvh-300px))] overflow-auto overscroll-contain rounded-b-[15px] [scrollbar-width:thin]">
         <div
           className="grid min-w-[1120px]"
           style={{ gridTemplateColumns: "232px repeat(7, minmax(0, 1fr))" }}
         >
-          <div className="sticky left-0 z-20 flex items-center justify-between gap-1 border-r border-primary-foreground/15 bg-primary px-2">
+          <div className="sticky left-0 top-0 z-30 flex items-center justify-between gap-1 border-r border-primary-foreground/15 bg-primary px-2">
             <IconButton
               icon={ArrowLeft}
               label="Tuần trước"
@@ -645,7 +660,7 @@ export function DoctorRoster({
             <div
               key={d.wd}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 border-r border-primary-foreground/15 px-2 py-2 text-sm font-semibold leading-tight text-primary-foreground last:border-r-0",
+                "sticky top-0 z-20 flex min-h-16 flex-col items-center justify-center gap-1 border-r border-primary-foreground/15 px-2 py-2 text-sm font-semibold leading-tight text-primary-foreground last:border-r-0",
                 d.date === today
                   ? "bg-[color-mix(in_oklab,var(--color-primary)_72%,black)]"
                   : "bg-primary",
@@ -790,19 +805,6 @@ export function DoctorRoster({
             );
           })}
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground md:px-6">
-        <span>Thanh dưới ô: mức kín lịch so với giờ làm</span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-primary" /> Dưới 50%
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-warning" /> 50–80%
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-destructive" /> Từ 80%
-        </span>
-        <span>Bấm vào ô để xem thời khoá biểu của bác sĩ đó.</span>
       </div>
       {loading && <LoadingBlock />}
     </Panel>

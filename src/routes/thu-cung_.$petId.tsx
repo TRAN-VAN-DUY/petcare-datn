@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft,
   CalendarCheck,
   CalendarPlus,
   ClipboardList,
@@ -10,6 +9,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
+import { DetailNav } from "@/FE/components/detail-nav";
 import { Dialog, DialogContent } from "@/FE/components/ui/dialog";
 import { AppointmentDetailView } from "@/FE/components/customer/appointment-history";
 import { PetFormView } from "@/FE/components/customer/pet-form";
@@ -58,18 +58,6 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 const filterOf = (a: Appointment): Exclude<Filter, "all"> =>
   a.status === "CANCELLED" ? "cancelled" : a.status === "COMPLETED" ? "done" : "upcoming";
-
-function BackLink() {
-  return (
-    <Link
-      to="/thu-cung"
-      className={`-ml-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${quick} ${focusRing}`}
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Thú cưng của tôi
-    </Link>
-  );
-}
 
 function PetDetailPage() {
   const { petId } = Route.useParams();
@@ -163,7 +151,14 @@ function PetDetailPage() {
     <div className="pb-16">
       <section className="bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%)]">
         <div className="mx-auto max-w-6xl px-4 pb-8 pt-8 sm:px-6 md:pt-10">
-          <BackLink />
+          {/* Quay về trang trước; đường dẫn: Trang chủ > Thú cưng của tôi > tên bé */}
+          <DetailNav
+            fallback="/thu-cung"
+            crumbs={[
+              { label: "Thú cưng của tôi", to: "/thu-cung" },
+              { label: pet ? `Bé ${pet.name}` : "Bé cưng" },
+            ]}
+          />
 
           {isLoading || loading || !pet ? (
             isError ? (

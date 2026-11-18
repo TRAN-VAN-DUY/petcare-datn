@@ -24,11 +24,14 @@ export type BookingDraft = {
 export function BookingSummary({
   draft,
   ready,
+  missingCount,
   submitting,
   onConfirm,
 }: {
   draft: BookingDraft;
   ready: boolean;
+  /** Số mục bắt buộc chưa điền */
+  missingCount: number;
   submitting: boolean;
   onConfirm: () => void;
 }) {
@@ -66,7 +69,7 @@ export function BookingSummary({
       <Button
         size="lg"
         className="mt-5 h-12 w-full gap-2 rounded-xl"
-        disabled={!ready || submitting}
+        disabled={submitting}
         onClick={onConfirm}
       >
         {payment === "ONLINE" ? (
@@ -82,7 +85,7 @@ export function BookingSummary({
       </Button>
       {!ready && (
         <p className="mt-2 text-center text-xs text-muted-foreground">
-          Điền đủ thông tin bên trái để đặt lịch.
+          Còn {missingCount} mục bắt buộc chưa điền. Bấm nút để xem chỗ cần điền.
         </p>
       )}
     </aside>

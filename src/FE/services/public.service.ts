@@ -6,7 +6,9 @@ import type {
   Post,
   PublicReview,
   ReviewSummary,
+  OftenBookedService,
   Service,
+  ServiceReviewFilter,
 } from "@/FE/types";
 
 export type ServiceFilters = {
@@ -40,10 +42,15 @@ export const publicService = {
       maxPrice: filters.maxPrice,
     }),
   service: (id: number | string) => http.get<Service>(`/services/${id}`),
-  serviceReviews: (id: number | string, limit = 10, offset = 0) =>
+  oftenBookedWith: (id: number | string, limit = 3) =>
+    http.get<OftenBookedService[]>(`/services/${id}/often-with`, { limit }),
+  serviceReviews: (id: number | string, limit = 10, offset = 0, filter: ServiceReviewFilter = {}) =>
     http.get<ServiceReviewPage>(`/services/${id}/reviews`, {
       limit,
       offset,
+      ...(filter.rating ? { rating: filter.rating } : {}),
+      ...(filter.withComment ? { withComment: 1 } : {}),
+      ...(filter.sort && filter.sort !== "newest" ? { sort: filter.sort } : {}),
     }),
   // Đặt lịch: các giờ còn bác sĩ rảnh đủ lâu cho tổng thời lượng dịch vụ
   bookingSlots: (date: string, serviceIds: string) =>

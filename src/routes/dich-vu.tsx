@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
@@ -34,6 +34,11 @@ export const Route = createFileRoute("/dich-vu")({
       },
     ],
   }),
+  // ?loai=<id loại dịch vụ>: mở trang và lọc sẵn đúng loại đó (ví dụ bấm tên loại trên đường dẫn ở trang chi tiết)
+  validateSearch: (search: Record<string, unknown>): { loai?: number } => {
+    const loai = Number(search["loai"]);
+    return Number.isInteger(loai) && loai > 0 ? { loai } : {};
+  },
   component: ServicesRoute,
 });
 
@@ -81,6 +86,18 @@ function ServicesPage() {
   const [sort, setSort] = useSessionState<SortId>("sort", "default");
   const [view, setView] = useSessionState<ServiceView>("view", "grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Đến từ đường dẫn có ?loai=: bỏ các bộ lọc cũ, chỉ lọc đúng loại đó, rồi xoá tham số khỏi địa chỉ
+  const { loai } = Route.useSearch();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (loai === undefined) return;
+    setSearch("");
+    setDurations([]);
+    setPriceRange(null);
+    setCategoryId(loai);
+    void navigate({ to: "/dich-vu", search: {}, replace: true, resetScroll: false });
+  }, [loai, navigate, setSearch, setDurations, setPriceRange, setCategoryId]);
 
   // Toàn bộ dịch vụ: dùng để tính khoảng giá và số dịch vụ của từng loại
   const allQuery = useServices();
@@ -247,7 +264,7 @@ function ServicesPage() {
         {/* Bộ lọc: cột trái cố định trên desktop; màn nhỏ dùng ngăn kéo ở cuối trang */}
         <aside
           aria-label="Bộ lọc dịch vụ"
-          className="hidden rounded-2xl border border-border/60 bg-card p-5 shadow-[0_16px_40px_-32px_rgb(0_0_0/0.4)] [scrollbar-width:thin] lg:sticky lg:top-[152px] lg:block lg:max-h-[calc(100dvh-168px)] lg:overflow-y-auto lg:overscroll-contain"
+          className="hidden rounded-2xl border border-border/60 bg-card p-5 shadow-[0_16px_40px_-32px_rgb(0_0_0/0.4)] [scrollbar-gutter:stable] [scrollbar-width:thin] lg:sticky lg:top-[152px] lg:block lg:max-h-[calc(100dvh-168px)] lg:overflow-y-auto lg:overscroll-contain"
         >
           {filterPanel}
         </aside>

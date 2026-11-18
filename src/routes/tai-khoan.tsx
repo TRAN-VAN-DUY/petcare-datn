@@ -10,8 +10,15 @@ import { useUpdateProfileMutation } from "@/FE/hooks/queries/use-customer";
 import { useUploadImage } from "@/FE/hooks/use-upload-image";
 import { errorMessage } from "@/FE/lib/errors";
 import { ROLE_NAME } from "@/FE/lib/format";
+import { safeReturnTo } from "@/FE/lib/return-to";
+import { ReturnToBookingBar } from "@/FE/components/customer/return-to-booking";
 
 export const Route = createFileRoute("/tai-khoan")({
+  // returnTo: đi từ form đặt lịch sang (nút Sửa thông tin) thì hiện thanh Quay lại đặt lịch
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => {
+    const returnTo = safeReturnTo(search["returnTo"]);
+    return returnTo ? { returnTo } : {};
+  },
   head: () => ({
     meta: [
       { title: "Thông tin cá nhân — PetCare Clinic" },
@@ -39,6 +46,9 @@ function AccountPage() {
   const [uploading, setUploading] = useState(false);
   const upload = useUploadImage();
   const updateProfile = useUpdateProfileMutation();
+  const { returnTo } = Route.useSearch();
+  // Vừa lưu xong khi đi từ form đặt lịch: thanh quay lại đổi sang lời mời đặt tiếp
+  const [savedForBooking, setSavedForBooking] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -105,6 +115,7 @@ function AccountPage() {
       });
       setUser(updated);
       toast.success("Đã cập nhật thông tin");
+      setSavedForBooking(true);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -142,6 +153,16 @@ function AccountPage() {
           </p>
         </div>
       </section>
+
+      {returnTo && (
+        <div className="mx-auto mb-6 max-w-6xl px-4 sm:px-6">
+          <ReturnToBookingBar
+            returnTo={returnTo}
+            done={savedForBooking}
+            doneText="Đã cập nhật thông tin liên hệ"
+          />
+        </div>
+      )}
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
         {/* Thẻ hồ sơ: ảnh đại diện, vai trò, cài đặt */}
@@ -198,25 +219,6 @@ function AccountPage() {
               </div>
             )}
           </div>
-
-          <section id="cai-dat" className="scroll-mt-24 border-t border-border pt-6">
-            <h2 className="font-display text-base font-bold">Cài đặt</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Mỗi tài khoản chỉ đăng nhập trên một thiết bị. Đăng nhập ở nơi khác thì phiên trên
-              thiết bị này tự hết hiệu lực.
-            </p>
-            <button
-              type="button"
-              onClick={async () => {
-                await signOut();
-                void navigate({ to: "/" });
-              }}
-              className={`mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive transition-colors duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:bg-destructive/10 motion-reduce:transition-none ${focusRing}`}
-            >
-              <LogOut className="size-4" aria-hidden />
-              Đăng xuất
-            </button>
-          </section>
         </aside>
 
         {/* Form thông tin */}

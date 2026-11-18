@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { BadgeCheck, CircleDollarSign, Hourglass, ReceiptText } from "lucide-react";
+import { BadgeCheck, CircleDollarSign, Hourglass, ReceiptText, SearchX } from "lucide-react";
 import type { Appointment } from "@/FE/types";
 import { PAY_METHOD, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
 import { useAdminAppointments } from "@/FE/hooks/queries/use-admin";
@@ -13,7 +13,7 @@ import {
   usePaged,
   EmptyState,
   ErrorBlock,
-  FilterChips,
+  FilterSelect,
   LoadingBlock,
   PAYMENT_TONE,
   PageHeader,
@@ -23,6 +23,10 @@ import {
   StatusPill,
   tdClass,
   thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
   trClass,
   rowProps,
 } from "@/FE/components/admin/admin-ui";
@@ -43,7 +47,7 @@ function PaymentsPage() {
   const [paying, setPaying] = useState<Appointment | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
 
-  const { data, isLoading, isError, refetch } = useAdminAppointments({
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useAdminAppointments({
     keyword: useDebounced(keyword),
   });
 
@@ -51,6 +55,13 @@ function PaymentsPage() {
   const list = (data ?? []).filter((a) => a.status !== "CANCELLED");
   const base = list.filter((a) => method === "all" || a.payment_method === method);
   const rows = base.filter((a) => status === "all" || a.payment_status === status);
+  const filtered = !!(keyword || status !== "all" || method !== "all");
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setKeyword("");
+    setStatus("all");
+    setMethod("all");
+  };
   const paged = usePaged(rows);
 
   const sum = (items: Appointment[]) => items.reduce((s, a) => s + a.total_amount, 0);
@@ -63,20 +74,20 @@ function PaymentsPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
-          label="Đã thu"
+          label="Tổng tiền đã thu"
           value={formatVND(sum(paid))}
           hint={`${paid.length} lịch hẹn`}
           icon={BadgeCheck}
         />
         <StatCard
-          label="Chờ thu"
+          label="Tổng tiền chờ thu"
           value={formatVND(sum(unpaid))}
           hint={`${unpaid.length} lịch hẹn`}
           icon={Hourglass}
           tone="warn"
         />
         <StatCard
-          label="Chọn trả online"
+          label="Lịch chọn thanh toán online"
           value={list.filter((a) => a.payment_method === "ONLINE").length}
           hint={`${list.filter((a) => a.payment_method === "COUNTER").length} lịch trả tại quầy`}
           icon={CircleDollarSign}
@@ -84,16 +95,18 @@ function PaymentsPage() {
         />
       </div>
 
-      <Panel bodyClassName="space-y-4">
+      <Panel bodyClassName="flex flex-wrap items-center gap-4">
         <SearchBox
           value={keyword}
           onChange={setKeyword}
           label="Tìm giao dịch"
           placeholder="Tên khách, tên bé"
+          className="lg:max-w-sm"
         />
-        <div className="flex flex-wrap gap-x-6 gap-y-4">
-          <FilterChips
-            label="Trạng thái thanh toán"
+        <div className="contents">
+          <FilterSelect
+            label="Trạng thái"
+            className="min-w-[240px]"
             value={status}
             onChange={setStatus}
             options={[
@@ -110,8 +123,9 @@ function PaymentsPage() {
               { value: "all", label: "Tất cả", count: base.length },
             ]}
           />
-          <FilterChips
+          <FilterSelect
             label="Phương thức"
+            className="min-w-[240px]"
             value={method}
             onChange={setMethod}
             options={[
@@ -121,6 +135,7 @@ function PaymentsPage() {
             ]}
           />
         </div>
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -128,18 +143,14 @@ function PaymentsPage() {
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={ReceiptText}
-            title={
-              status === "UNPAID" ? "Không còn khoản nào chờ thu" : "Không có giao dịch khớp bộ lọc"
-            }
-          />
+        ) : list.length === 0 && !filtered ? (
+          <EmptyState icon={ReceiptText} title="Chưa có giao dịch nào" />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={860} scrollKey={paged.page}>
+            <DataTable minWidth={860} scrollKey={paged.page} busy={isPlaceholderData}>
               <thead>
                 <tr>
+                  <th className={sttThClass}>STT</th>
                   <th className={thClass}>Mã lịch</th>
                   <th className={thClass}>Bé cưng · chủ nuôi</th>
                   <th className={thClass}>Ngày khám</th>
@@ -152,12 +163,25 @@ function PaymentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map((a) => (
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={SearchX}
+                    title={
+                      status === "UNPAID" && !keyword && method === "all"
+                        ? "Không còn khoản nào chờ thu"
+                        : "Không có giao dịch khớp bộ lọc"
+                    }
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((a, i) => (
                   <tr
                     key={a.id}
                     {...rowProps(() => setOpenId(a.id))}
                     className={cn(trClass, "cursor-pointer")}
                   >
+                    <SttCell n={paged.offset + i + 1} />
                     <td className={cn(tdClass, "font-mono text-xs")}>#{a.id}</td>
                     <td className={tdClass}>
                       <span className="font-semibold">{a.pet_name}</span>

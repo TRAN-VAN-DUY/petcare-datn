@@ -36,6 +36,29 @@ export const ServiceModel = {
 
   findById: (id) => queryOne(`${SELECT} WHERE s.id = ?`, [id]),
 
+  // Dịch vụ hay được đặt chung một lịch hẹn với dịch vụ serviceId (bỏ lịch đã hủy, chỉ dịch vụ đang hoạt động).
+  // together_count: số lịch hẹn có cả hai dịch vụ.
+  async oftenBookedWith(serviceId, limit = 3) {
+    const rows = await query(
+      `SELECT x.service_id, COUNT(DISTINCT x.appointment_id) AS together_count
+       FROM appointment_services me
+       JOIN appointment_services x ON x.appointment_id = me.appointment_id AND x.service_id <> me.service_id
+       JOIN appointments a ON a.id = me.appointment_id AND a.status <> 'CANCELLED'
+       JOIN services s ON s.id = x.service_id AND s.status = 'ACTIVE'
+       WHERE me.service_id = ?
+       GROUP BY x.service_id
+       ORDER BY together_count DESC, x.service_id
+       LIMIT ?`,
+      [serviceId, Number(limit)],
+    );
+    if (!rows.length) return [];
+    const services = await ServiceModel.findActiveByIds(rows.map((r) => r.service_id));
+    const byId = new Map(services.map((s) => [s.id, s]));
+    return rows
+      .filter((r) => byId.has(r.service_id))
+      .map((r) => ({ ...byId.get(r.service_id), together_count: Number(r.together_count) }));
+  },
+
   findActiveByIds: (ids) => (ids.length ? query(`${SELECT} WHERE s.id IN (?) AND s.status = 'ACTIVE'`, [ids]) : []),
 
   async create(d) {

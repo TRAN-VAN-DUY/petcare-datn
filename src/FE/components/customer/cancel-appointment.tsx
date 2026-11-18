@@ -20,8 +20,6 @@ import type { Appointment } from "@/FE/types";
 import { formatApiDate, formatApiTime, parseApiDate } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 
-const DEFAULT_REASON = "Khách tự hủy lịch hẹn";
-
 /** Khách tự hủy được khi lịch chưa khám, chưa thanh toán và chưa tới giờ hẹn (backend kiểm tra lại) */
 export function canCancelAppointment(appt: Appointment): boolean {
   return (
@@ -31,7 +29,10 @@ export function canCancelAppointment(appt: Appointment): boolean {
   );
 }
 
-/** Nút hủy lịch hẹn kèm hộp xác nhận và ô lý do. POST /me/appointments/{id}/cancel */
+/**
+ * Nút hủy lịch hẹn kèm hộp xác nhận và ô lý do (bắt buộc). POST /me/appointments/{id}/cancel
+ * Lý do lưu vào lịch hẹn, admin xem trong chuông thông báo và danh sách lịch hẹn.
+ */
 export function CancelAppointmentButton({
   appt,
   className,
@@ -43,19 +44,23 @@ export function CancelAppointmentButton({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showError, setShowError] = useState(false);
   const reasonId = `cancel-reason-${appt.id}`;
+  const errorId = `${reasonId}-error`;
+  const missingReason = !reason.trim();
 
   const confirm = async () => {
+    if (missingReason) {
+      setShowError(true);
+      return;
+    }
     setSaving(true);
     try {
-      await cancel.mutateAsync({
-        id: appt.id,
-        petId: appt.pet_id,
-        reason: reason.trim() || DEFAULT_REASON,
-      });
+      await cancel.mutateAsync({ id: appt.id, petId: appt.pet_id, reason: reason.trim() });
       toast.success(`Đã hủy lịch hẹn TC${appt.id}`);
       setOpen(false);
       setReason("");
+      setShowError(false);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -87,15 +92,25 @@ export function CancelAppointmentButton({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-2">
-          <Label htmlFor={reasonId}>Lý do hủy (không bắt buộc)</Label>
+          <Label htmlFor={reasonId}>Lý do hủy</Label>
           <Textarea
             id={reasonId}
             rows={3}
             maxLength={400}
+            required
+            aria-invalid={showError && missingReason}
+            aria-describedby={showError && missingReason ? errorId : undefined}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Ví dụ: bé đã khỏe, tôi bận đột xuất…"
           />
+          {showError && missingReason ? (
+            <p id={errorId} role="alert" className="text-sm text-destructive">
+              Bạn nhập lý do hủy để phòng khám nắm được nhé.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Lý do sẽ được gửi tới phòng khám.</p>
+          )}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11 rounded-xl" disabled={saving}>

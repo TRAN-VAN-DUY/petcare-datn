@@ -500,7 +500,7 @@ await conversation({
   userId: customers[3].id, status: 'BOT', minutesAgo: 4,
   messages: [
     ['USER', 'Phòng khám làm việc đến mấy giờ vậy?'],
-    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Bảy, 08:00–16:00, Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
+    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Bảy, 08:00–17:00, Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
   ],
 });
 await conversation({

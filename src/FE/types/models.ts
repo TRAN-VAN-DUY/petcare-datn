@@ -57,6 +57,10 @@ export type Service = {
   status: "ACTIVE" | "INACTIVE";
   rating_avg: string | null;
   rating_count: number;
+  /** Ảnh phụ (bảng service_images); có ở chi tiết dịch vụ và danh sách của Admin */
+  gallery?: string[];
+  /** Chi tiết dịch vụ: ảnh chính đứng đầu rồi tới ảnh phụ */
+  images?: string[];
 };
 
 export type Pet = {
@@ -144,6 +148,11 @@ export type AppointmentDetail = Appointment & {
   services: AppointmentService[];
   record: MedicalRecord | null;
   reviews: Review[];
+  // Thông tin bé cưng đi kèm khi xem chi tiết một lịch hẹn (GET /me/appointments/:id)
+  pet_gender?: "MALE" | "FEMALE";
+  pet_breed?: string | null;
+  pet_weight_kg?: string | null;
+  pet_avatar_url?: string | null;
 };
 
 export type PaymentQr = {
@@ -159,6 +168,20 @@ export type ReviewSummary = {
   average: number | null;
   count: number;
   distribution: Record<string, number>;
+  /** Số đánh giá có nhận xét bằng chữ */
+  withComment?: number;
+  /** Tỉ lệ đánh giá 4–5 sao (%) */
+  satisfiedPercent?: number | null;
+};
+
+/** Dịch vụ hay được đặt chung lịch hẹn; together_count = số lịch hẹn có cả hai dịch vụ */
+export type OftenBookedService = Service & { together_count: number };
+
+/** Bộ lọc danh sách đánh giá công khai của một dịch vụ */
+export type ServiceReviewFilter = {
+  rating?: 1 | 2 | 3 | 4 | 5 | null | undefined;
+  withComment?: boolean | undefined;
+  sort?: "newest" | "highest" | "lowest" | undefined;
 };
 
 export type PublicReview = {
@@ -171,6 +194,9 @@ export type PublicReview = {
   pet_species: string;
   rating: number;
   comment: string | null;
+  /** Lời phản hồi của phòng khám (nếu có) */
+  reply?: string | null;
+  replied_at?: string | null;
   created_at: string;
   updated_at: string;
 };

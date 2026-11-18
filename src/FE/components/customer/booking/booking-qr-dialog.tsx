@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/FE/comp
 import { SummaryRow } from "@/FE/components/customer/booking/booking-parts";
 import {
   useBookingPaymentStatus,
-  useCancelAppointmentMutation,
+  useDiscardUnpaidMutation,
   useRefreshNotifications,
 } from "@/FE/hooks/queries/use-customer";
 import { ApiError, errorMessage } from "@/FE/lib/errors";
@@ -33,7 +33,7 @@ export function BookingQrDialog({
   onClosed: () => void;
 }) {
   const [cancelling, setCancelling] = useState(false);
-  const cancelAppointment = useCancelAppointmentMutation();
+  const discardUnpaid = useDiscardUnpaidMutation();
   const refreshNotifications = useRefreshNotifications();
 
   // Đang hiện mã QR: hỏi trạng thái thanh toán, có tiền vào thì sang màn hình thành công
@@ -45,21 +45,26 @@ export function BookingQrDialog({
     onPaid(qr.appointment);
   }, [paymentQuery.data, qr, refreshNotifications, onPaid]);
 
-  // Đóng mã QR khi chưa trả tiền: hủy lịch giữ chỗ, quay về form (thông tin vẫn giữ nguyên)
-  // để bạn sửa lại hoặc chọn trả tại quầy
+  // Đóng mã QR (nút X) khi chưa trả tiền: bỏ lịch giữ chỗ, không hỏi lý do, không thông báo,
+  // quay về form (thông tin vẫn giữ nguyên) để bạn sửa lại hoặc chọn trả tại quầy
   const cancelHeld = async () => {
     if (!qr) return;
     setCancelling(true);
+    const id = qr.appointment.id;
     try {
-      await cancelAppointment.mutateAsync({ id: qr.appointment.id });
-      toast.info(
-        "Chưa thanh toán nên lịch hẹn chưa được đặt. Bạn có thể sửa lại hoặc chọn trả tại quầy.",
-      );
+      // Lỗi mạng hoặc máy chủ đang khởi động (5xx) thì thử lại một lần; lỗi 4xx là lỗi thật, không thử lại
+      await discardUnpaid
+        .mutateAsync(id)
+        .catch((error: unknown) =>
+          error instanceof ApiError && error.status >= 400 && error.status < 500
+            ? Promise.reject(error)
+            : discardUnpaid.mutateAsync(id),
+        );
+      // Hủy giữ chỗ thành công: đóng QR, quay lại form, không hiện thông báo
     } catch (error) {
+      // Hiện kèm lời nhắn của máy chủ để biết lý do; lịch giữ chỗ vẫn tự hủy sau 15 phút nếu không thanh toán
       toast.error(
-        error instanceof ApiError && error.status === 404
-          ? `Hệ thống chưa tự hủy được lịch giữ chỗ #${qr.appointment.id}. Bạn gọi phòng khám để hủy giúp nhé.`
-          : errorMessage(error),
+        `Chưa hủy được lịch giữ chỗ #${id} (${errorMessage(error)}). Lịch sẽ tự hủy sau 15 phút nếu bạn không thanh toán.`,
       );
     } finally {
       setCancelling(false);

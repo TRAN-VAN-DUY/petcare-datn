@@ -19,7 +19,7 @@ import {
   usePaged,
   EmptyState,
   ErrorBlock,
-  FilterChips,
+  FilterSelect,
   InfoRow,
   LoadingBlock,
   PageHeader,
@@ -28,6 +28,10 @@ import {
   StatusPill,
   tdClass,
   thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
   trClass,
   rowProps,
 } from "@/FE/components/admin/admin-ui";
@@ -44,13 +48,18 @@ function CustomersPage() {
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [openId, setOpenId] = useState<number | null>(null);
-  const { data, isLoading, isError, refetch } = useCustomers({
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useCustomers({
     keyword: useDebounced(keyword),
     status,
   });
   const list = data ?? [];
   const paged = usePaged(list);
   const filtered = !!(keyword || status);
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setKeyword("");
+    setStatus("");
+  };
 
   return (
     <div className="space-y-6">
@@ -62,17 +71,20 @@ function CustomersPage() {
           onChange={setKeyword}
           label="Tìm khách hàng"
           placeholder="Tên, email, số điện thoại"
+          className="lg:max-w-md"
         />
-        <FilterChips
+        <FilterSelect
           label="Trạng thái tài khoản"
+          className="min-w-[280px]"
           value={status}
           onChange={setStatus}
           options={[
-            { value: "", label: "Tất cả" },
+            { value: "", label: "Tất cả tài khoản" },
             { value: "ACTIVE", label: "Hoạt động" },
             { value: "LOCKED", label: "Đã khoá" },
           ]}
         />
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -80,17 +92,19 @@ function CustomersPage() {
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : list.length === 0 ? (
+        ) : list.length === 0 && !filtered ? (
           <EmptyState
             icon={filtered ? SearchX : Users}
             title={filtered ? "Không tìm thấy khách hàng" : "Chưa có khách hàng nào"}
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={720} scrollKey={paged.page}>
+            <DataTable minWidth={960} scrollKey={paged.page} busy={isPlaceholderData}>
               <thead>
                 <tr>
+                  <th className={sttThClass}>STT</th>
                   <th className={thClass}>Khách hàng</th>
+                  <th className={thClass}>Email</th>
                   <th className={thClass}>Điện thoại</th>
                   <th className={thClass}>Địa chỉ</th>
                   <th className={thClass}>Trạng thái</th>
@@ -100,20 +114,29 @@ function CustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map((c) => (
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={7}
+                    icon={SearchX}
+                    title={"Không tìm thấy khách hàng"}
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((c, i) => (
                   <tr
                     key={c.id}
                     {...rowProps(() => setOpenId(c.id))}
                     className={cn(trClass, "cursor-pointer")}
                   >
+                    <SttCell n={paged.offset + i + 1} />
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         <Avatar user={c} />
-                        <div className="min-w-0">
-                          <span className="font-semibold">{c.full_name || "Chưa đặt tên"}</span>
-                          <span className="block text-xs text-muted-foreground">{c.email}</span>
-                        </div>
+                        <span className="font-semibold">{c.full_name || "Chưa đặt tên"}</span>
                       </div>
+                    </td>
+                    <td className={cn(tdClass, "max-w-[30ch] truncate text-muted-foreground")}>
+                      {c.email}
                     </td>
                     <td className={cn(tdClass, "tabular-nums")}>{c.phone || "—"}</td>
                     <td className={cn(tdClass, "max-w-[28ch] truncate")}>{c.address || "—"}</td>

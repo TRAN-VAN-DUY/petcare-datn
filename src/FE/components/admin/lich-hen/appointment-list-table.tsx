@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Appointment } from "@/FE/types";
 import { APPT_STATUS, PAY_STATUS, formatApiDateTime, formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
@@ -11,6 +12,8 @@ import {
   rowProps,
   tdClass,
   thClass,
+  sttThClass,
+  SttCell,
   trClass,
   type Paged,
 } from "@/FE/components/admin/admin-ui";
@@ -19,15 +22,22 @@ import {
 export function AppointmentListTable({
   paged,
   onOpen,
+  busy = false,
+  empty,
 }: {
   paged: Paged<Appointment>;
   onOpen: (id: number) => void;
+  /** Đang tải lại theo bộ lọc mới: giữ hàng tên cột, chỉ làm mờ dữ liệu */
+  busy?: boolean;
+  /** Dòng hiện khi không có lịch nào khớp bộ lọc */
+  empty?: ReactNode;
 }) {
   return (
     <div className="px-4 md:px-6">
-      <DataTable minWidth={900} scrollKey={paged.page}>
+      <DataTable minWidth={900} scrollKey={paged.page} busy={busy}>
         <thead>
           <tr>
+            <th className={sttThClass}>STT</th>
             <th className={thClass}>Mã · thời gian</th>
             <th className={thClass}>Bé cưng · chủ nuôi</th>
             <th className={thClass}>Bác sĩ</th>
@@ -40,12 +50,14 @@ export function AppointmentListTable({
           </tr>
         </thead>
         <tbody>
-          {paged.items.map((a) => (
+          {paged.items.length === 0 && empty}
+          {paged.items.map((a, i) => (
             <tr
               key={a.id}
               {...rowProps(() => onOpen(a.id))}
               className={cn(trClass, "cursor-pointer")}
             >
+              <SttCell n={paged.offset + i + 1} />
               <td className={cn(tdClass, "whitespace-nowrap tabular-nums")}>
                 <span className="font-mono text-xs text-muted-foreground">#{a.id}</span>
                 <span className="block">{formatApiDateTime(a.start_at)}</span>

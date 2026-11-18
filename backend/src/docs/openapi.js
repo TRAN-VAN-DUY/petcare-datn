@@ -141,6 +141,13 @@ const paths = {
     }),
   },
   '/services/{id}': { get: op('Công khai', 'Chi tiết dịch vụ', { params: [idPath()], data: ref('Service'), responses: { 404: err('Không tìm thấy dịch vụ') } }) },
+  '/services/{id}/often-with': {
+    get: op('Công khai', 'Dịch vụ thường được đặt kèm', {
+      description: 'Các dịch vụ hay nằm chung một lịch hẹn (không tính lịch đã hủy) với dịch vụ này, xếp theo số lịch hẹn chung (together_count). Mảng rỗng nếu chưa có dữ liệu.',
+      params: [idPath()],
+      responses: { 404: err('Không tìm thấy dịch vụ') },
+    }),
+  },
   '/services/{id}/reviews': {
     get: op('Công khai', 'Đánh giá của một dịch vụ', {
       description: 'Điểm trung bình, số lượt theo từng mức sao (luôn tính trên toàn bộ) và danh sách nhận xét đã lọc, sắp xếp (không gồm nhận xét bị Admin ẩn). total: số nhận xét khớp bộ lọc.',
@@ -281,11 +288,13 @@ const paths = {
   '/me/appointments/{id}/cancel': {
     post: op('Khách', 'Khách tự hủy lịch hẹn', {
       auth: 'CUSTOMER',
-      description: 'Chỉ lịch chưa check-in (BOOKED) và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền. '
+      description: 'Dùng ở mục Lịch hẹn của tôi. Lý do bắt buộc (tối đa 400 ký tự), lưu vào cancel_reason dạng "Khách hủy: <lý do>" để admin xem. '
+        + 'Đóng mã QR khi chưa trả tiền thì gọi DELETE /me/appointments/{id}, không cần lý do. '
+        + 'Chỉ lịch chưa check-in (BOOKED) và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền. '
         + 'Lịch thật sự đã đặt (tại quầy hoặc online đã trả tiền) thì báo bác sĩ và gửi email xác nhận hủy. '
         + 'Lưu ý: lịch chưa check-in quá 15 phút so với giờ hẹn sẽ được hệ thống tự hủy.',
       params: [idPath()],
-      requestBody: body({ reason: { type: 'string', maxLength: 400 } }),
+      requestBody: body({ reason: { type: 'string', maxLength: 400, example: 'Bé đã khỏe, không cần khám nữa' } }, ['reason']),
     }),
   },
   '/me/appointments/{id}/payment-qr': {
@@ -483,7 +492,7 @@ const paths = {
       description: 'Trả 409 kèm danh sách nếu lịch hẹn sắp tới của khách nằm ngoài lịch làm mới (bỏ ngày làm hoặc rút ngắn giờ).',
       responses: { 409: err('Còn lịch hẹn của khách nằm ngoài lịch làm mới') },
       requestBody: body(
-        { days: arr({ type: 'object', properties: { weekday: { type: 'integer', minimum: 1, maximum: 7, description: '1 = thứ Hai' }, startTime: { type: 'string', example: '08:00' }, endTime: { type: 'string', example: '16:00' } } }) },
+        { days: arr({ type: 'object', properties: { weekday: { type: 'integer', minimum: 1, maximum: 7, description: '1 = thứ Hai' }, startTime: { type: 'string', example: '08:00' }, endTime: { type: 'string', example: '17:00' } } }) },
         ['days'],
       ),
     }),

@@ -12,7 +12,20 @@ import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import type { Service } from "@/FE/types";
 
+// ?selected=12,15: các dịch vụ đang tick. Giữ trên URL để từ trang Đặt lịch bấm Quay lại / Đổi dịch vụ
+// thì các dịch vụ đã chọn vẫn được tick sẵn.
+const parseIds = (value: string | undefined) =>
+  (value ?? "")
+    .split(",")
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+
 export const Route = createFileRoute("/yeu-thich")({
+  validateSearch: (search: Record<string, unknown>): { selected?: string } => {
+    const value = search["selected"];
+    if (typeof value === "number") return { selected: String(value) };
+    return typeof value === "string" && value ? { selected: value } : {};
+  },
   head: () => ({
     meta: [
       { title: "Dịch vụ đã chọn — PetCare Clinic" },
@@ -47,7 +60,15 @@ function FavoritesPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const favorites = useFavorites();
-  const [selected, setSelected] = useState<number[]>([]);
+  const { selected: selectedParam } = Route.useSearch();
+  const [selected, setSelected] = useState<number[]>(() => parseIds(selectedParam));
+
+  // Ghi lựa chọn lên URL (thay thế, không thêm lịch sử) để quay lại trang này vẫn còn tick
+  useEffect(() => {
+    const next = selected.length ? selected.join(",") : undefined;
+    if (next === selectedParam) return;
+    void navigate({ to: "/yeu-thich", search: next ? { selected: next } : {}, replace: true });
+  }, [selected, selectedParam, navigate]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -57,6 +78,15 @@ function FavoritesPage() {
 
   // GET /me/favorites trả về đủ thông tin dịch vụ (tên, loại, giá, thời lượng)
   const items = favorites.services;
+
+  // Bỏ các id không còn trong danh sách (đã xóa, hoặc dịch vụ đặt thẳng từ trang chi tiết chưa lưu vào đây)
+  useEffect(() => {
+    if (!favorites.isReady) return;
+    setSelected((current) => {
+      const kept = current.filter((id) => items.some((item) => item.id === id));
+      return kept.length === current.length ? current : kept;
+    });
+  }, [items, favorites.isReady]);
 
   // Gom theo loại dịch vụ, giống giỏ hàng gom theo cửa hàng
   const groups = useMemo(() => {
@@ -233,49 +263,60 @@ function FavoritesPage() {
                 <span className="text-right">Thao tác</span>
               </div>
 
-              {groups.map((group, index) => {
-                const groupIds = group.services.map((service) => service.id);
-                const groupChecked = groupIds.every((id) => selected.includes(id));
-                return (
-                  <section
-                    key={group.category}
-                    aria-label={group.category}
-                    className={cn(index > 0 && "border-t border-border")}
-                  >
-                    {/* Tiêu đề nhóm: chọn cả nhóm */}
-                    <div className="flex items-center justify-between gap-3 bg-linear-to-r from-primary/8 via-primary/3 to-transparent px-5 py-1">
-                      <label className="inline-flex min-h-12 cursor-pointer items-center gap-3">
-                        <span className="flex justify-center md:w-[44px]">
-                          <Checkbox
-                            checked={groupChecked}
-                            onCheckedChange={(checked) => setMany(groupIds, checked === true)}
-                            aria-label={`Chọn cả nhóm ${group.category}`}
-                          />
+              {/* Vùng danh sách cuộn riêng bên trong bảng; dòng tên cột ở trên luôn đứng yên.
+                  Chiều cao theo màn hình (trừ thanh đầu trang, tiêu đề và thanh tổng ở đáy), tối thiểu 320px.
+                  tabIndex để cuộn được bằng bàn phím. */}
+              <div
+                role="region"
+                aria-label="Danh sách dịch vụ đã chọn"
+                tabIndex={0}
+                className="max-h-[max(320px,calc(100dvh-400px))] overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {groups.map((group, index) => {
+                  const groupIds = group.services.map((service) => service.id);
+                  const groupChecked = groupIds.every((id) => selected.includes(id));
+                  return (
+                    <section
+                      key={group.category}
+                      aria-label={group.category}
+                      className={cn(index > 0 && "border-t border-border")}
+                    >
+                      {/* Tiêu đề nhóm: chọn cả nhóm */}
+                      {/* Dính ở đầu vùng cuộn khi đang xem nhóm này; nền đặc để dòng bên dưới không lộ qua */}
+                      <label className="sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-3 border-b border-border/60 bg-card bg-linear-to-r from-primary/8 via-primary/3 to-transparent px-5 py-1">
+                        <span className="inline-flex min-h-12 items-center gap-3">
+                          <span className="flex justify-center md:w-[44px]">
+                            <Checkbox
+                              checked={groupChecked}
+                              onCheckedChange={(checked) => setMany(groupIds, checked === true)}
+                              aria-label={`Chọn cả nhóm ${group.category}`}
+                            />
+                          </span>
+                          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                            <Tag className="size-3.5" aria-hidden="true" />
+                          </span>
+                          <span className="text-sm font-semibold">{group.category}</span>
                         </span>
-                        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                          <Tag className="size-3.5" aria-hidden="true" />
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-background/80 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
+                          {group.services.length} dịch vụ
                         </span>
-                        <span className="text-sm font-semibold">{group.category}</span>
                       </label>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-background/80 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
-                        {group.services.length} dịch vụ
-                      </span>
-                    </div>
 
-                    <ul className="divide-y divide-border/60">
-                      {group.services.map((service) => (
-                        <CartRow
-                          key={service.id}
-                          service={service}
-                          checked={selected.includes(service.id)}
-                          onCheck={(on) => setMany([service.id], on)}
-                          onRemove={() => void favorites.toggle(service)}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
+                      <ul className="divide-y divide-border/60">
+                        {group.services.map((service) => (
+                          <CartRow
+                            key={service.id}
+                            service={service}
+                            checked={selected.includes(service.id)}
+                            onCheck={(on) => setMany([service.id], on)}
+                            onRemove={() => void favorites.toggle(service)}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
             </div>
           </>
         )}

@@ -1,31 +1,22 @@
-import {
-  createFileRoute,
-  Link,
-  useCanGoBack,
-  useNavigate,
-  useParams,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  ArrowLeft,
-  CalendarDays,
-  ChevronRight,
-  Clock3,
-  Heart,
-  Home,
-  MapPin,
-  ShieldCheck,
-  Star,
-} from "lucide-react";
+import { CalendarDays, Clock3, Heart, MapPin, ShieldCheck, Star } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { useFavorites } from "@/FE/hooks/use-favorites";
 import { formatVND } from "@/FE/lib/format";
-import { useService, useServiceReviewPages, useServices } from "@/FE/hooks/queries/use-public";
+import {
+  useOftenBookedWith,
+  useService,
+  useServiceReviewPages,
+  useServices,
+} from "@/FE/hooks/queries/use-public";
 import { cn } from "@/FE/lib/utils";
 import { ServiceGallery } from "@/FE/components/service-gallery";
 import { ServiceReviews } from "@/FE/components/customer/service-detail/service-reviews";
+import { ServiceDescription } from "@/FE/components/customer/service-detail/service-description";
+import type { ServiceReviewFilter } from "@/FE/types";
 import { RelatedServices } from "@/FE/components/customer/service-detail/related-services";
+import { DetailNav } from "@/FE/components/detail-nav";
 
 // Token "quick": 200ms cubic-bezier(.2,0,.2,1)
 const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
@@ -33,6 +24,8 @@ const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 const REVIEW_PAGE = 5;
+// Sau khi bấm "Xem tất cả đánh giá": mỗi lần tải 50 nhận xét (tối đa API cho phép), cuộn tới đâu tải tới đó
+const REVIEW_PAGE_ALL = 50;
 
 export const Route = createFileRoute("/dich-vu/$serviceId")({
   head: () => ({
@@ -49,17 +42,20 @@ export const Route = createFileRoute("/dich-vu/$serviceId")({
 
 function ServiceDetailPage() {
   const { serviceId } = useParams({ from: "/dich-vu/$serviceId" });
-  const navigate = useNavigate();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const [tab, setTab] = useState<"description" | "reviews">("description");
+  // Bộ lọc tab Đánh giá: theo số sao hoặc chỉ đánh giá có nhận xét, kèm cách sắp xếp
+  const [reviewFilter, setReviewFilter] = useState<ServiceReviewFilter>({});
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const reviewPageSize = showAllReviews ? REVIEW_PAGE_ALL : REVIEW_PAGE;
 
   const { data: service, isLoading, isError, refetch } = useService(serviceId);
   // Danh sách dịch vụ đầy đủ đã có sẵn trong bộ nhớ đệm khi đi từ trang Dịch vụ sang
   const { data: allServices } = useServices();
 
   // Đánh giá tải từng trang 5 nhận xét (limit/offset), bấm "Xem thêm" để tải tiếp
-  const reviews = useServiceReviewPages(serviceId, REVIEW_PAGE);
+  const reviews = useServiceReviewPages(serviceId, reviewPageSize, reviewFilter);
+  // Dịch vụ thường đi kèm: đếm từ các lịch hẹn có đặt chung với dịch vụ này
+  const oftenWith = useOftenBookedWith(serviceId);
 
   const favorites = useFavorites();
 
@@ -90,6 +86,14 @@ function ServiceDetailPage() {
     );
   }
 
+  const serviceImages = [
+    ...new Set(
+      (service.images?.length
+        ? service.images
+        : [service.image_url, ...(service.gallery ?? [])]
+      ).filter((url): url is string => !!url),
+    ),
+  ];
   const isFavorite = favorites.isFavorite(service.id);
   const related = (allServices ?? [])
     .filter((s) => s.category_id === service.category_id && s.id !== service.id)
@@ -98,65 +102,32 @@ function ServiceDetailPage() {
   const ratingCount = summary?.count ?? service.rating_count;
   const ratingAvg = summary?.average ?? (service.rating_avg ? Number(service.rating_avg) : null);
 
-  // Quay lại đúng chỗ đã đứng ở trang trước (giữ bộ lọc, trang đang xem); mở thẳng link thì về trang Dịch vụ
-  const goBack = () => {
-    if (canGoBack) router.history.back();
-    else void navigate({ to: "/dich-vu" });
-  };
-
-  const crumbLink = `inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground ${quick} ${focusRing}`;
-
   return (
     <>
       <div className="mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <button
-            type="button"
-            onClick={goBack}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card pl-3 pr-4 text-sm font-semibold shadow-[0_8px_20px_-16px_rgb(0_0_0/0.5)] transition-[border-color,color,transform] hover:-translate-x-0.5 hover:border-primary/50 hover:text-primary motion-reduce:hover:translate-x-0 ${quick} ${focusRing}`}
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Quay lại
-          </button>
-
-          {/* Đường dẫn: Trang chủ > Dịch vụ > loại > dịch vụ đang xem */}
-          <nav aria-label="Đường dẫn" className="min-w-0">
-            <ol className="flex flex-wrap items-center text-sm">
-              <li>
-                <Link to="/" className={crumbLink}>
-                  <Home className="size-4" aria-hidden="true" />
-                  Trang chủ
-                </Link>
-              </li>
-              <li className="flex items-center">
-                <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden="true" />
-                <Link to="/dich-vu" className={crumbLink}>
-                  Dịch vụ
-                </Link>
-              </li>
-              <li className="flex items-center">
-                <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden="true" />
-                <span className="px-2 text-muted-foreground">{service.category_name}</span>
-              </li>
-              <li className="flex min-w-0 items-center">
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground/60"
-                  aria-hidden="true"
-                />
-                <span
-                  aria-current="page"
-                  className="ml-1 truncate rounded-lg bg-primary/12 px-2.5 py-1 font-semibold text-primary"
-                >
-                  {service.name}
-                </span>
-              </li>
-            </ol>
-          </nav>
-        </div>
+        {/* Quay lại đúng trang trước; đường dẫn: Trang chủ > Dịch vụ > loại > dịch vụ đang xem */}
+        <DetailNav
+          fallback="/dich-vu"
+          crumbs={[
+            { label: "Dịch vụ", to: "/dich-vu" },
+            // Bấm tên loại: về trang Dịch vụ, lọc sẵn đúng loại này
+            ...(service.category_name
+              ? [
+                  {
+                    label: service.category_name,
+                    to: "/dich-vu" as const,
+                    search: { loai: service.category_id },
+                  },
+                ]
+              : []),
+            { label: service.name },
+          ]}
+        />
 
         <div className="mt-5 grid gap-7 lg:grid-cols-[1.15fr_1fr] lg:items-start">
-          {service.image_url ? (
-            <ServiceGallery images={[service.image_url]} name={service.name} />
+          {/* Lấy hết ảnh của dịch vụ: images (ảnh chính + ảnh phụ); backend chưa có trường này thì tự ghép */}
+          {serviceImages.length ? (
+            <ServiceGallery images={serviceImages} name={service.name} />
           ) : (
             <div className="aspect-[4/3] w-full rounded-2xl bg-surface-2" aria-hidden="true" />
           )}
@@ -263,25 +234,25 @@ function ServiceDetailPage() {
         </div>
 
         {/* Nội dung tab đổi theo lựa chọn: hiện ngay, không gắn hiệu ứng cuộn cho từng đoạn */}
-        <div data-reveal role="tabpanel" className="max-w-3xl py-8">
-          {tab === "description" && (
-            <>
-              <h2 className="text-2xl font-bold">Dịch vụ này làm gì</h2>
-              {service.description ? (
-                <p className="mt-4 max-w-[65ch] whitespace-pre-line leading-[1.65] text-muted-foreground">
-                  {service.description}
-                </p>
-              ) : (
-                <p className="mt-4 text-muted-foreground">Dịch vụ này chưa có mô tả.</p>
-              )}
-            </>
-          )}
+        {/* Rộng bằng cả khối ảnh + giá phía trên */}
+        <div data-reveal role="tabpanel" className="py-8">
+          {tab === "description" && <ServiceDescription description={service.description} />}
 
-          {tab === "reviews" && <ServiceReviews reviews={reviews} />}
+          {tab === "reviews" && (
+            <ServiceReviews
+              reviews={reviews}
+              filter={reviewFilter}
+              onFilterChange={setReviewFilter}
+              showAll={showAllReviews}
+              onShowAll={() => setShowAllReviews(true)}
+            />
+          )}
         </div>
       </div>
 
       <RelatedServices
+        often={oftenWith.data ?? []}
+        loading={oftenWith.isLoading}
         related={related}
         isFavorite={favorites.isFavorite}
         onToggleFav={(item) => void favorites.toggle(item)}

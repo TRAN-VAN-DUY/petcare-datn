@@ -18,6 +18,7 @@ import {
 } from "@/FE/lib/format";
 import { useAdminAppointments, useLeaves } from "@/FE/hooks/queries/use-admin";
 import { cn } from "@/FE/lib/utils";
+import { RevenueChart } from "@/FE/components/admin/revenue-chart";
 import {
   APPOINTMENT_TONE,
   EmptyState,
@@ -78,31 +79,33 @@ function AdminDashboard() {
           <StatCard
             label="Lịch hẹn hôm nay"
             value={todayList.length}
-            hint={`${todayList.filter((a) => a.status === "COMPLETED").length} ca đã hoàn thành`}
+            hint={`Đã khám xong ${todayList.filter((a) => a.status === "COMPLETED").length} / ${todayList.length} ca`}
             icon={CalendarCheck2}
           />
           <StatCard
-            label="Sắp tới, chưa đến"
+            label="Lịch hẹn sắp tới"
             value={waiting.length}
-            hint="Lịch đã đặt, khách chưa check-in"
+            hint="Từ hôm nay trở đi, khách chưa check-in"
             icon={Hourglass}
             tone="warn"
           />
           <StatCard
-            label="Chưa thanh toán"
+            label="Lịch hẹn chưa thanh toán"
             value={unpaid.length}
-            hint={formatVND(unpaid.reduce((s, a) => s + a.total_amount, 0))}
+            hint={`Còn phải thu ${formatVND(unpaid.reduce((s, a) => s + a.total_amount, 0))}`}
             icon={Wallet}
             tone="danger"
           />
           <StatCard
-            label="Đã thu tháng này"
+            label={`Doanh thu tháng ${Number(today.slice(5, 7))}/${today.slice(0, 4)}`}
             value={formatVND(monthRevenue)}
-            hint="Tính theo ngày khám"
+            hint="Tiền đã thu, tính theo ngày khám"
             icon={Wallet}
           />
         </div>
       )}
+
+      <RevenueChart />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <Panel

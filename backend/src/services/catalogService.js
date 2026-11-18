@@ -48,6 +48,14 @@ export const CatalogService = {
     return { ...s, gallery, images: [s.image_url, ...gallery].filter(Boolean) };
   },
 
+  // Dịch vụ thường được đặt kèm, tính từ các lịch hẹn thật (tối đa 6)
+  async oftenBookedWith(id, rawLimit) {
+    const s = await ServiceModel.findById(id);
+    if (!s || s.status !== 'ACTIVE') throw notFound('Không tìm thấy dịch vụ');
+    const limit = Math.min(Math.max(Number(rawLimit) || 3, 1), 6);
+    return ServiceModel.oftenBookedWith(s.id, limit);
+  },
+
   listCategories: () => ServiceModel.listCategories(),
 
   // ---- Admin ----

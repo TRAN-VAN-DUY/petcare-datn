@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { FolderPlus, PackageSearch, Pencil, Plus, Star } from "lucide-react";
+import { FolderPlus, PackageSearch, Pencil, Plus, Star, SearchX } from "lucide-react";
 import type { Service } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
 import { useAdminServices, useCategories } from "@/FE/hooks/queries/use-admin";
@@ -22,6 +22,10 @@ import {
   fieldClass,
   tdClass,
   thClass,
+  TableEmptyRow,
+  ClearFiltersButton,
+  sttThClass,
+  SttCell,
   trClass,
   rowProps,
 } from "@/FE/components/admin/admin-ui";
@@ -39,13 +43,18 @@ function ServicesPage() {
   const [addingCategory, setAddingCategory] = useState(false);
 
   const { data: categories } = useCategories();
-  const { data, isLoading, isError, refetch } = useAdminServices({
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useAdminServices({
     keyword: useDebounced(keyword),
     categoryId,
   });
   const list = data ?? [];
   const paged = usePaged(list);
   const filtered = !!(keyword || categoryId);
+  /** Xoá hết bộ lọc một lần để xem tất cả */
+  const clearFilters = () => {
+    setKeyword("");
+    setCategoryId("");
+  };
 
   return (
     <div className="space-y-6">
@@ -73,6 +82,7 @@ function ServicesPage() {
           onChange={setKeyword}
           label="Tìm dịch vụ"
           placeholder="Tên dịch vụ"
+          className="lg:max-w-md"
         />
         <label htmlFor="svc-cat" className="sr-only">
           Loại dịch vụ
@@ -81,7 +91,7 @@ function ServicesPage() {
           id="svc-cat"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : "")}
-          className={cn(fieldClass, "w-full sm:w-64")}
+          className={cn(fieldClass, "w-full sm:w-auto sm:min-w-56 sm:flex-1")}
         >
           <option value="">Mọi loại dịch vụ</option>
           {(categories ?? []).map((c) => (
@@ -91,6 +101,7 @@ function ServicesPage() {
           ))}
         </select>
         <span className="text-sm text-muted-foreground">{list.length} dịch vụ</span>
+        <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -98,7 +109,7 @@ function ServicesPage() {
           <LoadingBlock />
         ) : isError ? (
           <ErrorBlock onRetry={() => void refetch()} />
-        ) : list.length === 0 ? (
+        ) : list.length === 0 && !filtered ? (
           <EmptyState
             icon={PackageSearch}
             title={filtered ? "Không có dịch vụ khớp bộ lọc" : "Chưa có dịch vụ nào"}
@@ -112,10 +123,12 @@ function ServicesPage() {
           />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={860} scrollKey={paged.page}>
+            <DataTable minWidth={1180} scrollKey={paged.page} busy={isPlaceholderData}>
               <thead>
                 <tr>
-                  <th className={thClass}>Dịch vụ</th>
+                  <th className={sttThClass}>STT</th>
+                  <th className={thClass}>Tên dịch vụ</th>
+                  <th className={thClass}>Mô tả</th>
                   <th className={thClass}>Loại</th>
                   <th className={cn(thClass, "text-right")}>Thời lượng</th>
                   <th className={cn(thClass, "text-right")}>Giá</th>
@@ -127,7 +140,15 @@ function ServicesPage() {
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map((s) => (
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={9}
+                    icon={SearchX}
+                    title={"Không có dịch vụ khớp bộ lọc"}
+                    onClear={filtered ? clearFilters : undefined}
+                  />
+                )}
+                {paged.items.map((s, i) => (
                   <tr
                     key={s.id}
                     {...rowProps(() => setEditing(s))}
@@ -137,6 +158,7 @@ function ServicesPage() {
                       s.status === "INACTIVE" && "text-muted-foreground",
                     )}
                   >
+                    <SttCell n={paged.offset + i + 1} />
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">
                         {s.image_url ? (
@@ -157,15 +179,25 @@ function ServicesPage() {
                         <div className="min-w-0">
                           <span className="font-semibold">{s.name}</span>
                           {!!s.is_featured && (
-                            <span className="ml-2 align-middle">
+                            <span className="mt-1 block">
                               <StatusPill tone="accent">Nổi bật</StatusPill>
                             </span>
                           )}
-                          <span className="line-clamp-1 block max-w-[40ch] text-xs text-muted-foreground">
-                            {s.description}
-                          </span>
                         </div>
                       </div>
+                    </td>
+                    {/* Mô tả cột riêng, tối đa 2 dòng; đầy đủ xem trong hộp sửa dịch vụ */}
+                    <td className={cn(tdClass, "min-w-[280px] max-w-[420px]")}>
+                      {s.description ? (
+                        <p
+                          title={s.description}
+                          className="line-clamp-2 text-xs leading-5 text-muted-foreground"
+                        >
+                          {s.description}
+                        </p>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Chưa có mô tả</span>
+                      )}
                     </td>
                     <td className={tdClass}>{s.category_name}</td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>

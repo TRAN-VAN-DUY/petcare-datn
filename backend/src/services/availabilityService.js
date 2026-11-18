@@ -71,7 +71,7 @@ export const AvailabilityService = {
       ])
       : [];
     const slots = [];
-    for (let m = timeToMinutes('08:00'); m + duration <= timeToMinutes('16:00'); m += SLOT_STEP_MINUTES) {
+    for (let m = timeToMinutes('08:00'); m + duration <= timeToMinutes('17:00'); m += SLOT_STEP_MINUTES) {
       if (isPast(date, m)) continue;
       if (petBusy.some(([s, e]) => overlaps(m, m + duration, s, e))) continue;
       const count = day.doctors.filter((d) => isFree(day, d.id, date, m, duration)).length;

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { PawPrint, Plus } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Dialog, DialogContent } from "@/FE/components/ui/dialog";
@@ -10,8 +10,16 @@ import { EmptyPets } from "@/FE/components/customer/empty-pets";
 import { PetFormView } from "@/FE/components/customer/pet-form";
 import { PetCard } from "@/FE/components/customer/pets/pet-card";
 import { PetFilterBar } from "@/FE/components/customer/pets/pet-filter-bar";
+import { ReturnToBookingBar } from "@/FE/components/customer/return-to-booking";
+import { safeReturnTo } from "@/FE/lib/return-to";
 
 export const Route = createFileRoute("/thu-cung")({
+  // returnTo: đi từ form đặt lịch sang thì hiện thanh Quay lại đặt lịch; add=1: mở sẵn form thêm bé
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; add?: boolean } => {
+    const returnTo = safeReturnTo(search["returnTo"]);
+    const add = search["add"] === true || search["add"] === 1 || search["add"] === "1";
+    return { ...(returnTo ? { returnTo } : {}), ...(add ? { add: true } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "Thú cưng của tôi — PetCare Clinic" },
@@ -32,6 +40,17 @@ function PetsPage() {
   const [search, setSearch] = useState("");
   const [species, setSpecies] = useState("all");
   const [editing, setEditing] = useState<Pet | "new" | null>(null);
+  const { returnTo, add } = Route.useSearch();
+  // Vừa thêm bé xong khi đi từ form đặt lịch: thanh quay lại đổi sang lời mời đặt tiếp
+  const [addedForBooking, setAddedForBooking] = useState(false);
+
+  // Bấm "Thêm thú cưng" ở form đặt lịch: mở sẵn form thêm bé một lần
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!add || autoOpened.current || !user) return;
+    autoOpened.current = true;
+    setEditing("new");
+  }, [add, user]);
 
   const isCustomer = canUseCustomerPages(user);
   const { data: pets = [], isLoading, isError, refetch } = useMyPets();
@@ -121,6 +140,12 @@ function PetsPage() {
       </section>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <ReturnToBookingBar
+          returnTo={returnTo}
+          done={addedForBooking}
+          doneText="Đã thêm bé cưng"
+          className="mb-6"
+        />
         {/* Thanh tìm kiếm + lọc theo loài */}
         {pets.length > 0 && (
           <PetFilterBar
@@ -206,7 +231,10 @@ function PetsPage() {
               key={editing === "new" ? "new" : editing.id}
               pet={editing === "new" ? null : editing}
               // Hook lưu bé tự làm mới danh sách
-              onDone={() => setEditing(null)}
+              onDone={() => {
+                if (editing === "new") setAddedForBooking(true);
+                setEditing(null);
+              }}
             />
           )}
         </DialogContent>

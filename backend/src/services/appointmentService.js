@@ -43,8 +43,9 @@ export async function getAppointmentDetail(id) {
 }
 
 // Hồ sơ khám bệnh của thú cưng: mỗi lịch hẹn (mới nhất trước) kèm dịch vụ và ghi chú của bác sĩ nếu đã khám.
-export async function getPetHistory(petId) {
-  const appointments = await AppointmentModel.list({ petId });
+// hideHolds: trang của khách không hiện lịch giữ chỗ đã hủy (xem AppointmentModel.list); Admin vẫn thấy để đối chiếu.
+export async function getPetHistory(petId, { hideHolds = false } = {}) {
+  const appointments = await AppointmentModel.list({ petId, hideHolds });
   const [services, records] = await Promise.all([
     AppointmentModel.servicesOf(appointments.map((a) => a.id)),
     MedicalRecordModel.listByPet(petId),
@@ -65,7 +66,8 @@ export async function getOwnAppointment(user, id) {
 
 export const AppointmentService = {
   // ---- Danh sách lịch hẹn theo từng vai trò ----
-  listForCustomer: (userId, { petId, status, from, to }) => AppointmentModel.list({ userId, petId, status, from, to }),
+  listForCustomer: (userId, { petId, status, from, to }) =>
+    AppointmentModel.list({ userId, petId, status, from, to, hideHolds: true }),
 
   listForDoctor: (doctorId, { status, from, to }) => AppointmentModel.list({ doctorId, status, from, to }),
 
@@ -108,15 +110,18 @@ export const AppointmentService = {
   // Hồ sơ khám cho y tá, Admin tra cứu.
   searchRecords: ({ keyword, doctorId, paymentStatus, from, to }) => MedicalRecordModel.search({ keyword, doctorId, paymentStatus, from, to }),
 
-  // Khách tự hủy lịch: lúc đóng mã QR khi đặt lịch, hoặc trong mục Lịch hẹn của tôi (gửi kèm lý do).
+  // Khách tự hủy lịch trong mục Lịch hẹn của tôi, bắt buộc kèm lý do (admin xem trong danh sách lịch hẹn).
+  // Đóng mã QR khi chưa trả tiền thì dùng discardUnpaid, không cần lý do.
   // Chỉ lịch chưa check-in và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền.
   async cancelByCustomer(user, id, body) {
     const a = await getOwnAppointment(user, id);
     if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa check-in, chưa bắt đầu khám');
     if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
-    const reason = String(body?.reason ?? '').trim().slice(0, 400);
+    const reason = String(body?.reason ?? '').trim();
+    if (!reason) throw badRequest('Vui lòng nhập lý do hủy lịch');
+    if (reason.length > 400) throw badRequest('Lý do hủy tối đa 400 ký tự');
     const paid = a.payment_status === 'PAID';
-    const text = [reason ? `Khách hủy: ${reason}` : 'Khách hủy lịch', paid ? '(đã thanh toán, chờ hoàn tiền)' : ''].filter(Boolean).join(' ');
+    const text = [`Khách hủy: ${reason}`, paid ? '(đã thanh toán, chờ hoàn tiền)' : ''].filter(Boolean).join(' ');
     await AppointmentModel.setStatus(a.id, 'CANCELLED', text);
     // Vô hiệu mã QR đang chờ: tiền có về sau cũng không đánh dấu đã thanh toán, không gửi mail
     await PaymentModel.cancelPendingByAppointment(a.id);

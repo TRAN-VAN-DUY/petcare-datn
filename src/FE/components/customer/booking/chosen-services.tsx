@@ -18,11 +18,12 @@ export function ChosenServices({
   totalPrice: number;
 }) {
   return (
-    <div className="space-y-2 sm:col-span-2">
+    <div id="field-services" className="scroll-mt-28 space-y-2 sm:col-span-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">Dịch vụ sử dụng ({chosen.length})</span>
         <Link
           to="/yeu-thich"
+          search={chosen.length ? { selected: chosen.map((s) => s.id).join(",") } : {}}
           className={`inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline ${focusRing}`}
         >
           Đổi dịch vụ

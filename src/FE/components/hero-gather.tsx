@@ -168,13 +168,23 @@ export function HeroGather() {
     }
 
     const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-gather-card]"));
-    const start = performance.now();
+    // Chỉ cho các tấm ảnh hiện dần khi ảnh đã giải mã xong, tránh khung trống khi máy đang bận
+    // (ví dụ vừa quay lại từ trang Dịch vụ nhiều ảnh). Chờ tối đa 1,5 giây rồi vẫn hiện.
+    let start = Number.POSITIVE_INFINITY;
+    let cancelled = false;
+    const images = nodes.map((node) => node.querySelector("img")).filter((img) => img !== null);
+    void Promise.race([
+      Promise.all(images.map((img) => img.decode().catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]).then(() => {
+      if (!cancelled) start = performance.now();
+    });
     let mx = 0;
     let my = 0;
     let targetMx = 0;
     let targetMy = 0;
     let gatherProgress = 0;
-    let previousNow = start;
+    let previousNow = performance.now();
     let raf = 0;
 
     const onMove = (e: PointerEvent) => {
@@ -187,7 +197,7 @@ export function HeroGather() {
     }
 
     const tick = (now: number) => {
-      const t = now - start;
+      const t = Math.max(0, now - start);
       const frameSeconds = Math.min(0.05, (now - previousNow) / 1000);
       const follow = 1 - Math.exp(-8 * frameSeconds);
       previousNow = now;
@@ -195,6 +205,11 @@ export function HeroGather() {
       const appear = easeOut(clamp01((t - 150) / 900));
       const r = root.getBoundingClientRect();
       const vh = window.innerHeight || 1;
+      // Hero đã cuộn khuất hẳn: không cập nhật các tấm ảnh, đỡ tốn tài nguyên
+      if (r.bottom < 0) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       // tiến trình "tụ lại" điều khiển bằng cuộn chuột: 0 = tản ra, 1 = chồng ảnh
       // tốc độ thu nhanh hơn: cuộn 1/2 màn hình là đã tụ hoàn toàn
       const sc = clamp01(-r.top / (vh * 0.5));
@@ -231,6 +246,7 @@ export function HeroGather() {
     raf = requestAnimationFrame(tick);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
     };
@@ -245,7 +261,7 @@ export function HeroGather() {
           className={`gather-card${c.hideSm ? " fan-hide-sm" : ""}`}
           style={{ zIndex: c.z }}
         >
-          <img src={c.src} alt="" loading={i < 4 ? "eager" : "lazy"} width={768} height={512} />
+          <img src={c.src} alt="" loading="eager" decoding="async" width={768} height={512} />
         </div>
       ))}
       <div className="fan-dim" />

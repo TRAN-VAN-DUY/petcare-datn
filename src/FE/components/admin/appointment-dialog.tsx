@@ -99,6 +99,15 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
             </StatusPill>
           </div>
 
+          {/* Lịch đã hủy: lý do hủy đặt ngay dưới trạng thái cho dễ thấy
+              (khách hủy thì backend lưu "Khách hủy: <lý do>", hệ thống tự hủy thì ghi rõ nguyên nhân) */}
+          {appt.status === "CANCELLED" && (
+            <p className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
+              <span className="font-semibold">Lý do hủy: </span>
+              {appt.cancel_reason || "Không ghi lý do"}
+            </p>
+          )}
+
           <div className="grid gap-6 md:grid-cols-2">
             <dl>
               <InfoRow label="Chủ nuôi">{appt.customer_name ?? "—"}</InfoRow>
@@ -122,12 +131,6 @@ export function AppointmentDialog({ id, onClose }: { id: number; onClose: () => 
             <p className="rounded-xl bg-secondary p-4 text-sm">
               <span className="font-semibold">Ghi chú của khách: </span>
               {appt.note}
-            </p>
-          )}
-          {appt.cancel_reason && (
-            <p className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
-              <span className="font-semibold">Lý do huỷ: </span>
-              {appt.cancel_reason}
             </p>
           )}
 
@@ -296,6 +299,7 @@ export function AppointmentMiniTable({ appts }: { appts: Appointment[] }) {
         <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
+              <th className={cn(th, "w-12 text-center")}>STT</th>
               <th className={th}>Mã</th>
               <th className={th}>Thời gian</th>
               <th className={th}>Bé cưng</th>
@@ -304,12 +308,15 @@ export function AppointmentMiniTable({ appts }: { appts: Appointment[] }) {
             </tr>
           </thead>
           <tbody>
-            {appts.map((a) => (
+            {appts.map((a, i) => (
               <tr
                 key={a.id}
                 {...rowProps(() => setOpenId(a.id))}
                 className={cn(trClass, "cursor-pointer")}
               >
+                <td className={cn(td, "w-12 text-center tabular-nums text-muted-foreground")}>
+                  {i + 1}
+                </td>
                 <td className={cn(td, "font-mono text-xs text-muted-foreground")}>
                   <button
                     type="button"
@@ -329,6 +336,15 @@ export function AppointmentMiniTable({ appts }: { appts: Appointment[] }) {
                   <StatusPill tone={APPOINTMENT_TONE[a.status] ?? "neutral"}>
                     {APPT_STATUS[a.status] ?? a.status}
                   </StatusPill>
+                  {/* Lịch đã hủy: hiện kèm lý do (rút gọn, rê chuột xem đủ) */}
+                  {a.status === "CANCELLED" && a.cancel_reason && (
+                    <p
+                      title={a.cancel_reason}
+                      className="ml-auto mt-1 max-w-[220px] truncate text-xs text-destructive"
+                    >
+                      {a.cancel_reason}
+                    </p>
+                  )}
                 </td>
               </tr>
             ))}

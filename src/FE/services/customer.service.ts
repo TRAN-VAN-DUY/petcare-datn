@@ -79,8 +79,11 @@ export const customerService = {
   createAppointment: (input: CreateAppointmentInput) =>
     http.post<AppointmentDetail>("/me/appointments", input),
   /** Không truyền lý do thì gửi thân rỗng (lịch giữ chỗ khi bỏ thanh toán QR) */
-  cancelAppointment: (id: number, reason?: string) =>
-    http.post(`/me/appointments/${id}/cancel`, reason === undefined ? undefined : { reason }),
+  /** Khách hủy lịch trong mục Lịch hẹn của tôi, bắt buộc kèm lý do (admin xem được) */
+  cancelAppointment: (id: number, reason: string) =>
+    http.post(`/me/appointments/${id}/cancel`, { reason }),
+  /** Đóng mã QR khi chưa trả tiền: bỏ hẳn lịch online vừa tạo, không cần lý do */
+  discardUnpaid: (id: number) => http.del(`/me/appointments/${id}`),
   paymentQr: (id: number) => http.post<PaymentQr>(`/me/appointments/${id}/payment-qr`),
   paymentStatus: (id: number) =>
     http.get<{ paymentStatus: PaymentStatus }>(`/me/appointments/${id}/payment-status`),

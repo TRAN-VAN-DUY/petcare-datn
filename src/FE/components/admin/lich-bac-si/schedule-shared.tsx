@@ -19,7 +19,7 @@ export function PreviewGrid(props: WeekProps) {
       schedule={[1, 2, 3, 4, 5, 6].map((weekday) => ({
         weekday,
         start_time: "08:00",
-        end_time: "16:00",
+        end_time: "17:00",
       }))}
       leaves={[]}
       appointments={[]}

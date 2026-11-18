@@ -24,6 +24,7 @@ r.get('/home', h(PublicController.home));
 r.get('/services', h(PublicController.services));
 r.get('/services/:id', h(PublicController.serviceDetail));
 r.get('/services/:id/reviews', h(PublicController.serviceReviews));
+r.get('/services/:id/often-with', h(PublicController.oftenWith));
 r.get('/posts', h(PublicController.posts));
 r.get('/posts/:id', h(PublicController.postDetail));
 r.get('/categories', h(PublicController.categories));

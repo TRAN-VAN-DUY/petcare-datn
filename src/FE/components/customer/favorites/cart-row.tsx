@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Clock, Eye, Trash2 } from "lucide-react";
 import { Checkbox } from "@/FE/components/ui/checkbox";
@@ -26,10 +27,19 @@ export function CartRow({
   onCheck: (on: boolean) => void;
   onRemove: () => void;
 }) {
+  // Bấm vào chỗ nào trong dòng cũng tick ô chọn, trừ các nút và liên kết riêng (ô chọn, xem chi tiết, bỏ).
+  // Bàn phím vẫn dùng ô chọn như cũ nên dòng không cần nhận focus.
+  const toggleRow = (e: MouseEvent<HTMLLIElement>) => {
+    if ((e.target as HTMLElement).closest("a, button, input, label")) return;
+    if (window.getSelection()?.toString()) return; // đang bôi đen chữ thì không đổi
+    onCheck(!checked);
+  };
+
   return (
     <li
+      onClick={toggleRow}
       className={cn(
-        `group relative flex items-start gap-3 px-5 py-4 transition-colors ${quick}`,
+        `group relative flex cursor-pointer items-start gap-3 px-5 py-4 transition-colors ${quick}`,
         cartColumns,
         checked ? "bg-primary/[0.05]" : "hover:bg-surface-2/50",
       )}
@@ -52,13 +62,7 @@ export function CartRow({
 
       {/* Ảnh + tên; trên điện thoại kèm giá và thời gian ngay dưới tên */}
       <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4">
-        <Link
-          to="/dich-vu/$serviceId"
-          params={{ serviceId: String(s.id) }}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="shrink-0 self-start overflow-hidden rounded-xl shadow-[0_8px_20px_-12px_rgb(0_0_0/0.5)] md:self-center"
-        >
+        <div className="shrink-0 self-start overflow-hidden rounded-xl shadow-[0_8px_20px_-12px_rgb(0_0_0/0.5)] md:self-center">
           {s.image_url ? (
             <img
               src={s.image_url}
@@ -71,15 +75,11 @@ export function CartRow({
           ) : (
             <div className="aspect-[4/3] w-20 bg-surface-2 sm:w-24" />
           )}
-        </Link>
+        </div>
         <div className="min-w-0 flex-1">
-          <Link
-            to="/dich-vu/$serviceId"
-            params={{ serviceId: String(s.id) }}
-            className={`rounded font-display text-[15px] font-bold tracking-[-0.01em] transition-colors hover:text-primary sm:text-base ${quick} ${focusRing}`}
-          >
+          <p className="font-display text-[15px] font-bold tracking-[-0.01em] sm:text-base">
             {s.name}
-          </Link>
+          </p>
           <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{s.description}</p>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:hidden">
             <span className="font-display font-extrabold">{formatVND(s.price)}</span>
@@ -106,7 +106,7 @@ export function CartRow({
           params={{ serviceId: String(s.id) }}
           aria-label={`Xem chi tiết ${s.name}`}
           title="Xem chi tiết"
-          className={`hidden size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary md:flex ${quick} ${focusRing}`}
+          className={`flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary ${quick} ${focusRing}`}
         >
           <Eye className="size-[18px]" aria-hidden="true" />
         </Link>

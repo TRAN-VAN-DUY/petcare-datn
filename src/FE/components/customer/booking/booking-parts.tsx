@@ -9,6 +9,24 @@ export const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+/** Viền đỏ cho ô bắt buộc chưa điền (sau khi bấm Xác nhận) */
+export const invalidRing = "border-destructive ring-2 ring-destructive/20";
+
+/** Lời nhắc dưới ô bắt buộc chưa điền; id dùng cho aria-describedby của ô */
+export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="flex items-center gap-1.5 text-xs font-medium text-destructive"
+    >
+      <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+      {message}
+    </p>
+  );
+}
+
 export function InfoItem({
   icon: Icon,
   label,
