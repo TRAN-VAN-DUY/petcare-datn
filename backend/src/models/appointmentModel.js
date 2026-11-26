@@ -1,7 +1,7 @@
 import { query, queryOne } from '../config/db.js';
 
 const SELECT = `SELECT a.id, a.user_id, a.pet_id, a.doctor_id, a.start_at, a.end_at, a.total_duration, a.total_amount,
-  a.status, a.payment_method, a.payment_status, a.cancel_reason, a.note, a.created_at,
+  a.status, a.payment_method, a.payment_status, a.source, a.cancel_reason, a.note, a.created_at,
   p.name AS pet_name, p.species AS pet_species, p.gender AS pet_gender, p.breed AS pet_breed,
   DATE_FORMAT(p.birth_date, '%Y-%m-%d') AS pet_birth_date, p.weight_kg AS pet_weight_kg,
   p.identifying_marks AS pet_identifying_marks, p.is_neutered AS pet_is_neutered,
@@ -93,9 +93,10 @@ export const AppointmentModel = {
 
   async create(conn, a, services) {
     const [r] = await conn.query(
-      `INSERT INTO appointments (user_id, pet_id, doctor_id, start_at, end_at, total_duration, total_amount, payment_method, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [a.userId, a.petId, a.doctorId, a.startAt, a.endAt, a.totalDuration, a.totalAmount, a.paymentMethod, a.note || null],
+      `INSERT INTO appointments (user_id, pet_id, doctor_id, start_at, end_at, total_duration, total_amount, payment_method, note, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [a.userId, a.petId, a.doctorId, a.startAt, a.endAt, a.totalDuration, a.totalAmount, a.paymentMethod, a.note || null,
+        a.source === 'CHAT' ? 'CHAT' : 'WEB'],
     );
     for (const s of services) {
       await conn.query(

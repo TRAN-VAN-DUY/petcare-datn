@@ -58,6 +58,9 @@ export const env = {
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
     model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    // Model dự phòng, thử lần lượt khi model chính quá tải (503), hết lượt (429) hoặc không dùng được (404).
+    fallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.6-flash,gemini-3.5-flash,gemini-flash-lite-latest')
+      .split(',').map((s) => s.trim()).filter(Boolean),
     timeoutMs: num(process.env.GEMINI_TIMEOUT_MS, 20000),
   },
 

@@ -1,0 +1,11 @@
+1. Tên dự án : Web dịch vụ + thương mại
+2. Các ngôn ngữ sử dụng
+- FE : ReactJS
+- Ui library : Material UI/Tailwind
+- Giao tiếp BE : Fetch
+- Authentication: JWT
+- BE : NodeJS
+- Database : MySQL
+- Chabot : RAG + sử dụng dữ liệu hệ thống
+- Metadata : Gemini
+- Kiến trúc hệ thống : MVC

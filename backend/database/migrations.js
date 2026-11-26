@@ -10,6 +10,9 @@ export const COLUMNS = [
   ['service_reviews', 'replied_at', 'DATETIME NULL AFTER replied_by'],
   ['doctor_leaves', 'note', 'VARCHAR(500) NULL AFTER reason'],
   ['doctor_leaves', 'admin_note', 'VARCHAR(500) NULL AFTER reject_reason'],
+  // Đặt lịch qua chatbot: bản nháp đặt lịch của hội thoại, và nguồn tạo lịch hẹn (form web hay chatbot).
+  ['conversations', 'booking_draft', 'JSON NULL AFTER bot_fail_count'],
+  ['appointments', 'source', "ENUM('WEB','CHAT') NOT NULL DEFAULT 'WEB' AFTER payment_status"],
 ];
 
 // Bảng thêm sau khi database đã tạo (CREATE TABLE IF NOT EXISTS, chạy lại an toàn).

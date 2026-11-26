@@ -46,6 +46,12 @@ export const ChatController = {
     ok(res, await ChatService.sendFromCustomer(conv, req.user, req.body.content));
   },
 
+  // POST /api/chat/conversations/:id/actions  body: { action, ...giá trị }  → khách bấm nút trên thẻ đặt lịch
+  async bookingAction(req, res) {
+    const conv = await loadOwnConversation(req);
+    ok(res, await ChatService.bookingAction(conv, req.user, req.body || {}));
+  },
+
   async requestStaff(req, res) {
     const conv = await loadOwnConversation(req);
     ok(res, await ChatService.requestStaff(conv, req.user, req.body), 'Đang kết nối nhân viên');
