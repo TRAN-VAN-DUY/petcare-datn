@@ -17,7 +17,11 @@ import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { LeaveModel } from '../models/leaveModel.js';
 import { getAppointmentDetail } from './appointmentService.js';
 import { weekSchedule } from '../controllers/doctorController.js';
-import { addDays, isValidDateStr, todayStr } from '../utils/time.js';
+import { addDays, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
+import { ReviewModel } from '../models/reviewModel.js';
+import { FavoriteModel } from '../models/favoriteModel.js';
+import { NotificationModel } from '../models/notificationModel.js';
+import { AvailabilityService } from './availabilityService.js';
 
 const ALL = ['GUEST', 'CUSTOMER', 'DOCTOR', 'NURSE', 'ADMIN'];
 const STAFF = ['NURSE', 'ADMIN'];
@@ -39,10 +43,38 @@ const deny = (msg = 'Không tìm thấy hoặc bạn không có quyền xem') =>
 
 const normalize = (s) =>
   (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
-const dateRange = ({ date, from, to }) => {
+// Khoảng thời gian do server tính (Gemini chỉ chọn tên khoảng, không tự tính ngày để tránh sai).
+const PERIODS = ['today', 'tomorrow', 'yesterday', 'this_week', 'next_week', 'last_week', 'this_month', 'next_month', 'last_month', 'all'];
+function periodRange(period) {
+  const today = todayStr();
+  const monday = mondayOf(today);
+  const [y, m] = today.split('-').map(Number);
+  const monthStart = (yy, mm) => {
+    const d = new Date(yy, mm - 1, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  };
+  const monthEnd = (yy, mm) => addDays(monthStart(yy, mm + 1), -1);
+  return {
+    today: { from: today, to: today },
+    tomorrow: { from: addDays(today, 1), to: addDays(today, 1) },
+    yesterday: { from: addDays(today, -1), to: addDays(today, -1) },
+    this_week: { from: monday, to: addDays(monday, 6) },
+    next_week: { from: addDays(monday, 7), to: addDays(monday, 13) },
+    last_week: { from: addDays(monday, -7), to: addDays(monday, -1) },
+    this_month: { from: monthStart(y, m), to: monthEnd(y, m) },
+    next_month: { from: monthStart(y, m + 1), to: monthEnd(y, m + 1) },
+    last_month: { from: monthStart(y, m - 1), to: monthEnd(y, m - 1) },
+    all: {},
+  }[period];
+}
+// Ưu tiên period; sau đó ngày cụ thể hoặc from/to; không có gì thì dùng mặc định.
+const dateRange = ({ period, date, from, to }, fallback = 'all') => {
+  if (PERIODS.includes(period)) return periodRange(period);
   if (isValidDateStr(date)) return { from: date, to: date };
-  return { from: isValidDateStr(from) ? from : undefined, to: isValidDateStr(to) ? to : undefined };
+  if (isValidDateStr(from) || isValidDateStr(to)) return { from: isValidDateStr(from) ? from : undefined, to: isValidDateStr(to) ? to : undefined };
+  return periodRange(fallback);
 };
+const rangeLabel = (r) => (r.from || r.to ? `${r.from || '…'} đến ${r.to || '…'}` : 'tất cả thời gian');
 const statusFilter = (status) => STATUS_GROUPS[status] || null;
 
 // Thu gọn dữ liệu trước khi gửi cho Gemini.
@@ -100,6 +132,24 @@ async function doctorIdByName(name) {
   return d.id;
 }
 
+// ['08:00','08:30','09:00','14:00'] -> '08:00–09:00, 14:00' (gọn hơn khi gửi cho Gemini).
+function compactTimes(times = []) {
+  if (!times.length) return 'không còn giờ trống';
+  const parts = [];
+  let start = times[0];
+  let prev = times[0];
+  for (const t of [...times.slice(1), null]) {
+    if (t && timeToMinutes(t) - timeToMinutes(prev) === 30) { prev = t; continue; }
+    parts.push(start === prev ? start : `${start}–${prev}`);
+    start = t;
+    prev = t;
+  }
+  return parts.join(', ');
+}
+
+const SESSION = { MORNING: 'buổi sáng (08:00–12:00)', AFTERNOON: 'buổi chiều (12:00–16:00)' };
+const LEAVE_STATUS = { PENDING: 'chờ duyệt', APPROVED: 'đã duyệt', REJECTED: 'bị từ chối' };
+
 const scheduleText = (s) => s.map((x) => `${WEEKDAY[x.weekday]} ${x.start_time}–${x.end_time}`).join(', ');
 
 const S = Type;
@@ -110,6 +160,7 @@ const STATUS_ARG = str('Lọc theo trạng thái: upcoming (sắp tới), comple
   enum: ['upcoming', 'completed', 'cancelled', 'all'],
 });
 const DATE_ARGS = {
+  period: str('Khoảng thời gian khách hỏi, server tự tính ngày: today (hôm nay), tomorrow, yesterday, this_week (tuần này, thứ Hai đến Chủ nhật), next_week, last_week, this_month, next_month, last_month, all (tất cả). Dùng tham số này thay vì tự tính from/to.', { enum: PERIODS }),
   date: str('Một ngày cụ thể YYYY-MM-DD'),
   from: str('Từ ngày YYYY-MM-DD'),
   to: str('Đến ngày YYYY-MM-DD'),
@@ -176,26 +227,83 @@ const TOOLS = {
     }),
   },
 
-  // ---------- Khách hàng ----------
-  getMyPets: {
-    roles: ['CUSTOMER'],
-    description: 'Danh sách thú cưng của chính người đang chat: loài, giống, giới tính, ngày sinh, cân nặng, triệt sản.',
-    parameters: obj(),
-    run: async (user) => ({ pets: (await PetModel.listByOwner(user.id)).map(petBrief) }),
+  checkDoctorAvailability: {
+    roles: ALL,
+    description:
+      'Giờ còn TRỐNG để đặt lịch của từng bác sĩ (đã trừ ca đã đặt, buổi nghỉ, giờ đã qua, Chủ nhật), tính từ DB. ' +
+      'Dùng cho câu hỏi "bác sĩ X còn trống khi nào", "ngày mai còn giờ nào", "tuần sau ai rảnh". Tối đa 14 ngày mỗi lần.',
+    parameters: obj({
+      doctorName: str('Tên bác sĩ (bỏ trống: tất cả bác sĩ)'),
+      ...DATE_ARGS,
+      serviceIds: { type: S.ARRAY, items: { type: S.INTEGER }, description: 'Id dịch vụ định đặt (để tính đủ thời lượng). Bỏ trống: tính cho ca 30 phút.' },
+    }),
+    run: async (_user, args) => {
+      const range = args.period || args.date || args.from || args.to ? dateRange(args) : periodRange('this_week');
+      let from = range.from && range.from > todayStr() ? range.from : todayStr();
+      const to = range.to || addDays(from, 6);
+      if (addDays(from, 13) < to) deny('Chỉ xem được tối đa 14 ngày mỗi lần, hãy hỏi khoảng ngắn hơn');
+      const doctorId = await doctorIdByName(args.doctorName);
+      let duration = 30;
+      if (args.serviceIds?.length) duration = (await ServiceModel.findActiveByIds(args.serviceIds)).reduce((n, x) => n + x.duration_minutes, 0) || 30;
+      const days = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) {
+        if (weekdayOf(d) === 7) { days.push({ date: d, weekday: WEEKDAY[7], closed: 'Chủ nhật phòng khám nghỉ' }); continue; }
+        const { doctors, freeTimes } = await AvailabilityService.freeTimesByDoctor(d, duration, doctorId ? [doctorId] : null);
+        days.push({
+          date: d, weekday: WEEKDAY[weekdayOf(d)],
+          doctors: doctors.map((doc) => ({ name: doc.full_name, freeStartTimes: compactTimes(freeTimes.get(doc.id)) })),
+        });
+      }
+      return { durationMinutes: duration, range: rangeLabel({ from, to }), note: 'freeStartTimes: các giờ có thể BẮT ĐẦU ca khám, bước 30 phút', days };
+    },
   },
 
-  getMyAppointments: {
+  // ---------- Khách hàng ----------
+  getMyAccountData: {
     roles: ['CUSTOMER'],
-    description: 'Lịch hẹn của chính người đang chat (có thể lọc theo tên bé, trạng thái, khoảng ngày). Trả về số lượng theo trạng thái và danh sách lịch.',
-    parameters: obj({ petName: str('Tên bé'), status: STATUS_ARG, ...DATE_ARGS }),
-    run: async (user, args) => {
-      const { pet } = await ownPetByName(user, args.petName);
-      return appointmentSummary({ userId: user.id, petId: pet?.id, ...dateRange(args) }, { status: args.status });
+    description:
+      'TOÀN BỘ dữ liệu của chính khách đang chat, đọc trực tiếp từ DB: thông tin tài khoản, tất cả thú cưng, tất cả lịch hẹn ' +
+      '(dịch vụ, giá, bác sĩ, trạng thái, thanh toán, lý do hủy, ghi chú, nguồn đặt), hồ sơ khám (lời dặn, tình trạng, cân nặng), ' +
+      'đánh giá đã viết, dịch vụ yêu thích, thông báo gần đây. Dùng cho MỌI câu hỏi về thú cưng, lịch hẹn, chi tiêu, sức khỏe, ' +
+      'lịch sử của khách; tự đọc, đếm, cộng, so sánh trên dữ liệu này để trả lời.',
+    parameters: obj(),
+    run: async (user) => {
+      const [profile, pets, appointments, reviews, favorites, notifications] = await Promise.all([
+        UserModel.findById(user.id),
+        PetModel.listByOwner(user.id),
+        AppointmentModel.list({ userId: user.id, limit: 500 }),
+        ReviewModel.listByUser(user.id),
+        FavoriteModel.listByUser(user.id),
+        NotificationModel.listByUser(user.id, 30),
+      ]);
+      const [services, recordsByPet] = await Promise.all([
+        AppointmentModel.servicesOf(appointments.map((a) => a.id)),
+        Promise.all(pets.map((p) => MedicalRecordModel.listByPet(p.id))),
+      ]);
+      const records = new Map(recordsByPet.flat().map((r) => [r.appointment_id, r]));
+      return {
+        today: todayStr(),
+        account: { name: profile.full_name, email: profile.email, phone: profile.phone, address: profile.address, memberSince: profile.created_at?.slice(0, 10) },
+        pets: pets.map(petBrief),
+        appointments: appointments.map((a) => {
+          const r = records.get(a.id);
+          return {
+            id: a.id, petName: a.pet_name, startAt: a.start_at?.slice(0, 16), endAt: a.end_at?.slice(11, 16), doctorName: a.doctor_name,
+            status: a.status, paymentMethod: a.payment_method, paymentStatus: a.payment_status, totalAmount: a.total_amount,
+            source: a.source, note: a.note, cancelReason: a.cancel_reason, bookedAt: a.created_at?.slice(0, 16),
+            services: services.filter((x) => x.appointment_id === a.id).map((x) => ({ name: x.service_name, price: x.price, done: Boolean(x.is_done) })),
+            ...(r && { record: { notes: r.notes, healthStatus: r.health_status, weightKg: r.weight_kg ? Number(r.weight_kg) : null } }),
+          };
+        }),
+        reviews: reviews.map((r) => ({ appointmentId: r.appointment_id, service: r.service_name, petName: r.pet_name, rating: r.rating, comment: r.comment, date: r.created_at?.slice(0, 10) })),
+        favoriteServices: favorites.map((f) => ({ id: f.id, name: f.name, price: f.price })),
+        recentNotifications: notifications.map((n) => ({ title: n.title, body: n.body, read: Boolean(n.is_read), date: n.created_at?.slice(0, 16) })),
+      };
     },
   },
 
   getAppointmentDetail: {
-    roles: ['CUSTOMER', 'DOCTOR', 'NURSE', 'ADMIN'],
+    roles: ['DOCTOR', 'NURSE', 'ADMIN'],
     description: 'Chi tiết một lịch hẹn theo mã: dịch vụ, trạng thái từng dịch vụ, thanh toán, ghi chú và kết quả khám của bác sĩ.',
     parameters: obj({ appointmentId: int('Mã lịch hẹn') }, ['appointmentId']),
     run: async (user, { appointmentId }) => {
@@ -216,7 +324,7 @@ const TOOLS = {
   },
 
   getPetMedicalHistory: {
-    roles: ['CUSTOMER', 'DOCTOR', 'NURSE', 'ADMIN'],
+    roles: ['DOCTOR', 'NURSE', 'ADMIN'],
     description:
       'Hồ sơ khám bệnh của một thú cưng (mới nhất trước): ngày khám, bác sĩ, ghi chú/lời dặn, tình trạng sức khỏe, cân nặng. ' +
       'Khách: truyền petName. Bác sĩ: truyền appointmentId của một lịch hẹn mình phụ trách. Y tá/Admin: truyền petId (lấy từ searchPets) hoặc appointmentId.',
@@ -242,42 +350,54 @@ const TOOLS = {
   },
 
   // ---------- Bác sĩ ----------
-  getMyWorkSchedule: {
+  getMyWorkData: {
     roles: ['DOCTOR'],
-    description: 'Lịch làm việc trong tuần của bác sĩ đang chat, các buổi nghỉ đã duyệt và các yêu cầu nghỉ đã gửi.',
-    parameters: obj({ weekStart: str('Một ngày bất kỳ trong tuần cần xem, YYYY-MM-DD (mặc định tuần này)') }),
-    run: async (user, { weekStart }) => {
-      const data = await weekSchedule([user.id], weekStart);
-      const requests = await LeaveModel.list({ doctorId: user.id });
-      const d = data.doctors[0];
-      return {
-        weekStart: data.weekStart, weekEnd: data.weekEnd, workingHours: scheduleText(d.schedule),
-        approvedLeaves: d.approvedLeaves.map((l) => ({ date: l.leave_date, session: l.session, reason: l.reason })),
-        leaveRequests: requests.slice(0, 10).map((l) => ({ date: l.leave_date, session: l.session, status: l.status, reason: l.reason })),
-      };
-    },
-  },
-
-  getMyPatients: {
-    roles: ['DOCTOR'],
-    description: 'Lịch hẹn được phân công cho bác sĩ đang chat (mặc định hôm nay), lọc theo ngày hoặc trạng thái.',
-    parameters: obj({ status: STATUS_ARG, ...DATE_ARGS }),
+    description:
+      'Dữ liệu công việc của chính bác sĩ đang chat, đọc trực tiếp từ DB: giờ làm việc theo thứ, buổi nghỉ đã duyệt, yêu cầu nghỉ, ' +
+      'và TẤT CẢ ca khám được phân công trong khoảng thời gian (dịch vụ, bé, chủ, trạng thái, thanh toán, hồ sơ khám đã ghi). ' +
+      'Mặc định 30 ngày trước đến 30 ngày sau hôm nay; câu hỏi xa hơn thì truyền period hoặc from/to. Tự đọc, đếm, so sánh để trả lời mọi câu hỏi về công việc.',
+    parameters: obj({ ...DATE_ARGS }),
     run: async (user, args) => {
-      const range = args.date || args.from || args.to ? dateRange(args) : { from: todayStr(), to: todayStr() };
-      return { ...range, ...(await appointmentSummary({ doctorId: user.id, ...range }, { status: args.status, limit: 40 })) };
+      const range = args.period || args.date || args.from || args.to ? dateRange(args) : { from: addDays(todayStr(), -30), to: addDays(todayStr(), 30) };
+      const [week, requests, appointments] = await Promise.all([
+        weekSchedule([user.id], todayStr()),
+        LeaveModel.list({ doctorId: user.id }),
+        AppointmentModel.list({ doctorId: user.id, ...range, limit: 1000 }),
+      ]);
+      const [services, recordList] = await Promise.all([
+        AppointmentModel.servicesOf(appointments.map((a) => a.id)),
+        Promise.all(appointments.filter((a) => ['IN_PROGRESS', 'COMPLETED'].includes(a.status)).map((a) => MedicalRecordModel.findByAppointment(a.id))),
+      ]);
+      const records = new Map(recordList.filter(Boolean).map((r) => [r.appointment_id, r]));
+      return {
+        today: todayStr(),
+        range: rangeLabel(range),
+        workingHours: scheduleText(week.doctors[0].schedule),
+        leaveRequests: requests.slice(0, 30).map((l) => ({ date: l.leave_date, session: SESSION[l.session] || l.session, status: LEAVE_STATUS[l.status] || l.status, reason: l.reason })),
+        totalAppointments: appointments.length,
+        appointments: appointments.map((a) => {
+          const r = records.get(a.id);
+          return {
+            id: a.id, startAt: a.start_at?.slice(0, 16), endAt: a.end_at?.slice(11, 16), petName: a.pet_name, species: a.pet_species,
+            customerName: a.customer_name, status: a.status, paymentStatus: a.payment_status, totalAmount: a.total_amount, note: a.note,
+            services: services.filter((x) => x.appointment_id === a.id).map((x) => x.service_name),
+            ...(r && { record: { notes: r.notes, healthStatus: r.health_status, weightKg: r.weight_kg ? Number(r.weight_kg) : null } }),
+          };
+        }),
+      };
     },
   },
 
   // ---------- Y tá, Admin ----------
   getAppointments: {
     roles: STAFF,
-    description: 'Lịch hẹn của phòng khám (mặc định hôm nay), lọc theo ngày, trạng thái, bác sĩ, tên khách hoặc tên bé.',
+    description: 'Lịch hẹn của phòng khám kèm tổng số và số lượng theo trạng thái, lọc theo khoảng thời gian (period), trạng thái, bác sĩ, tên khách hoặc tên bé. Không truyền period thì chỉ lấy hôm nay.',
     parameters: obj({ status: STATUS_ARG, doctorName: str('Tên bác sĩ'), keyword: str('Tên khách hoặc tên bé'), ...DATE_ARGS }),
     run: async (_user, args) => {
-      const range = args.date || args.from || args.to ? dateRange(args) : { from: todayStr(), to: todayStr() };
+      const range = dateRange(args, 'today');
       const doctorId = await doctorIdByName(args.doctorName);
       const result = await appointmentSummary({ ...range, doctorId, keyword: args.keyword }, { status: args.status, limit: 40 });
-      return { ...range, ...result };
+      return { range: rangeLabel(range), ...result };
     },
   },
 
@@ -295,7 +415,7 @@ const TOOLS = {
         weekStart: data.weekStart, weekEnd: data.weekEnd,
         doctors: data.doctors.map((d) => ({
           name: names.get(d.doctorId), workingHours: scheduleText(d.schedule),
-          approvedLeaves: d.approvedLeaves.map((l) => ({ date: l.leave_date, session: l.session })),
+          approvedLeaves: d.approvedLeaves.map((l) => ({ date: l.leave_date, session: SESSION[l.session] || l.session })),
         })),
       };
     },
@@ -321,9 +441,9 @@ const TOOLS = {
   getStatistics: {
     roles: ['ADMIN'],
     description: 'Thống kê trong khoảng ngày (mặc định 30 ngày gần nhất): số lịch hẹn theo trạng thái, doanh thu đã thu, số lịch đặt qua web/chatbot, dịch vụ được đặt nhiều nhất.',
-    parameters: obj({ from: str('Từ ngày YYYY-MM-DD'), to: str('Đến ngày YYYY-MM-DD') }),
-    run: async (_user, { from, to }) => {
-      const range = { from: isValidDateStr(from) ? from : addDays(todayStr(), -30), to: isValidDateStr(to) ? to : todayStr() };
+    parameters: obj({ period: DATE_ARGS.period, from: str('Từ ngày YYYY-MM-DD'), to: str('Đến ngày YYYY-MM-DD') }),
+    run: async (_user, args) => {
+      const range = args.period || args.from || args.to ? dateRange(args) : { from: addDays(todayStr(), -30), to: todayStr() };
       const all = await AppointmentModel.list({ ...range, limit: 100000 });
       const services = await AppointmentModel.servicesOf(all.map((a) => a.id));
       const count = (fn) => all.filter(fn).length;
@@ -355,11 +475,14 @@ const TOOLS = {
     roles: ['CUSTOMER'],
     special: true,
     description:
-      'Bắt đầu hoặc cập nhật việc đặt lịch hẹn MỚI trong khung chat (khi khách muốn đặt lịch, hoặc đang đặt dở và muốn đổi dịch vụ, bé, ngày, giờ, hoặc dừng). ' +
-      'Hệ thống sẽ hiện các thẻ để khách chọn tiếp (giờ trống, bác sĩ, thanh toán, xác nhận). Chỉ truyền thông tin khách đã nói, không đoán.',
+      'Đặt lịch hẹn MỚI cho khách (hoặc cập nhật/dừng lịch đang đặt dở). Hệ thống đặt LUÔN: khách không nói dịch vụ thì đặt ' +
+      `"${env.chatDefaultService}", khách không nói bác sĩ thì tự chọn bác sĩ trống, thanh toán tại quầy. Chỉ hỏi lại khi thiếu ngày, khách có nhiều bé mà chưa nói tên, ` +
+      'hoặc giờ đó đã kín. Gọi ngay khi khách nói muốn đặt lịch, không cần hỏi thêm dịch vụ hay bác sĩ. Chỉ truyền thông tin khách đã nói, không đoán.',
     parameters: obj({
-      serviceIds: { type: S.ARRAY, items: { type: S.INTEGER }, description: 'Danh sách ĐẦY ĐỦ id dịch vụ khách muốn (lấy id từ searchServices). Khách nói "thêm X" thì gồm dịch vụ đang chọn + X.' },
+      serviceIds: { type: S.ARRAY, items: { type: S.INTEGER }, description: 'Id dịch vụ khách nhắc tới (tra bằng searchServices). Khách không nói dịch vụ thì để trống.' },
       petName: str('Tên bé đúng như khách nói'),
+      doctorName: str('Tên bác sĩ nếu khách muốn khám với bác sĩ cụ thể'),
+      anyDoctor: { type: S.BOOLEAN, description: 'true nếu khách nói bác sĩ nào cũng được (bỏ yêu cầu bác sĩ cụ thể trước đó)' },
       date: str('Ngày khám YYYY-MM-DD, quy đổi "mai", "thứ 6"... theo ngày hôm nay'),
       time: str('Giờ khám HH:mm 24 giờ ("3h chiều" = "15:00")'),
       note: str('Điều khách muốn dặn bác sĩ'),

@@ -57,9 +57,10 @@ export const env = {
 
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
-    model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    // Bản lite: nhanh, ít bị quá tải, gọi công cụ ổn định (đo ngày 26/11/2026: 1,5–4 giây; các bản flash thường liên tục báo 503).
+    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     // Model dự phòng, thử lần lượt khi model chính quá tải (503), hết lượt (429) hoặc không dùng được (404).
-    fallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.6-flash,gemini-3.5-flash,gemini-flash-lite-latest')
+    fallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-flash-lite-latest,gemini-3.6-flash,gemini-3.5-flash,gemini-3.8-flash')
       .split(',').map((s) => s.trim()).filter(Boolean),
     timeoutMs: num(process.env.GEMINI_TIMEOUT_MS, 20000),
   },
@@ -86,6 +87,8 @@ export const env = {
   // Số phút sau giờ hẹn mà khách chưa check-in thì lịch hẹn tự hủy.
   autoCancelMinutes: num(process.env.AUTO_CANCEL_MINUTES, 15),
   clinicHotline: process.env.CLINIC_HOTLINE || '1900 0000',
+  // Đặt lịch nhanh qua chat: khách không nói dịch vụ thì đặt dịch vụ này.
+  chatDefaultService: process.env.CHAT_DEFAULT_SERVICE || 'Khám tổng quát',
 };
 
 if (!env.jwtSecret || env.jwtSecret.length < 32) {

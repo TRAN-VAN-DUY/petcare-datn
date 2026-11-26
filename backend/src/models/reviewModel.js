@@ -60,6 +60,9 @@ export const ReviewModel = {
     return { average: count ? Math.round((sum / count) * 10) / 10 : null, count, distribution };
   },
 
+  // Đánh giá của một khách (chatbot: hồ sơ của chính khách).
+  listByUser: (userId) => query(`${SELECT} WHERE r.user_id = ? ORDER BY r.id DESC`, [userId]),
+
   listByAppointment: (appointmentId) => query(`${SELECT} WHERE r.appointment_id = ? ORDER BY r.id`, [appointmentId]),
 
   // Lưu hoặc sửa đánh giá của một dịch vụ trong lịch hẹn. Sửa không làm hiện lại nhận xét Admin đã ẩn.
