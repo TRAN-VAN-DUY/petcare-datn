@@ -37,6 +37,7 @@ export const LEAVE_STATUS = {
 };
 export const SESSION_LABEL = { MORNING: 'Buổi sáng', AFTERNOON: 'Buổi chiều' };
 export const ROLE_LABEL = { CUSTOMER: 'Khách hàng', DOCTOR: 'Bác sĩ', NURSE: 'Y tá', ADMIN: 'Admin' };
+export const SPECIES_LABEL = { ALL: 'Chó và mèo', Chó: 'Chó', Mèo: 'Mèo' }; // loài áp dụng của dịch vụ
 export const GENDER_LABEL = { MALE: 'Đực', FEMALE: 'Cái' };
 export const CHAT_STATUS = {
   BOT: { label: 'Chatbot', color: 'default' },

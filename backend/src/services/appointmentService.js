@@ -54,7 +54,8 @@ export async function getPetHistory(petId) {
 
 export const AppointmentService = {
   // Khách đặt lịch: kiểm tra dữ liệu, khóa lịch bác sĩ trong ngày, kiểm tra lại giờ rảnh rồi mới lưu.
-  async book(user, body) {
+  // source: 'WEB' (form đặt lịch) hoặc 'CHAT' (chatbot); do server truyền, không lấy từ body.
+  async book(user, body, { source = 'WEB' } = {}) {
     const { petId, serviceIds, date, startTime, doctorId, paymentMethod, phone, address, note } = body;
     if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và khung giờ');
     if (!['ONLINE', 'COUNTER'].includes(paymentMethod)) throw badRequest('Vui lòng chọn phương thức thanh toán');
@@ -99,6 +100,7 @@ export const AppointmentService = {
           totalAmount,
           paymentMethod,
           note,
+          source,
         },
         services,
       );

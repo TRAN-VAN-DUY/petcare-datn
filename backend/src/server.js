@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { initSocket } from './sockets/index.js';
 import { UserModel } from './models/userModel.js';
 import { startAutoCancelJob } from './jobs/autoCancel.js';
+import { addMissingColumns } from '../database/migrations.js';
 
 const DB_RETRY_MS = 30 * 1000;
 let jobStarted = false;
@@ -14,6 +15,9 @@ let jobStarted = false;
 async function connectDatabase() {
   try {
     await pool.query('SELECT 1');
+    // Thêm cột mới (database/migrations.js) cho database đã có, kể cả trên Render: không cần chạy SQL bằng tay.
+    const added = await addMissingColumns(pool, env.db.database);
+    if (added.length) console.log(`Đã thêm cột: ${added.join(', ')}`);
     await UserModel.ensureAdmin(env.adminEmail);
     console.log('Đã kết nối cơ sở dữ liệu');
     if (!jobStarted) {

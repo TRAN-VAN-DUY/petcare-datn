@@ -1,28 +1,13 @@
 import { env } from '../config/env.js';
 import { ChatModel } from '../models/chatModel.js';
 import { UserModel } from '../models/userModel.js';
-import { AppointmentModel } from '../models/appointmentModel.js';
 import { ChatbotService, isEmergency } from './chatbotService.js';
 import { MailService } from './mailService.js';
-import { emitToConversation, emitToStaff, customerOnline } from '../sockets/index.js';
+import { customerOnline } from '../sockets/index.js';
 import { PHONE_REGEX } from './appointmentService.js';
+import { ChatBookingService } from './chatBookingService.js';
+import { toMessage, post, broadcastConversation } from './chatMessaging.js';
 import { badRequest, conflict, forbidden } from '../utils/httpError.js';
-
-const toMessage = (m) => ({ ...m, meta: typeof m.meta === 'string' ? JSON.parse(m.meta) : m.meta });
-
-async function post(conversationId, senderType, content, { senderId, meta } = {}) {
-  const msg = toMessage(await ChatModel.addMessage({ conversationId, senderType, senderId, content, meta }));
-  emitToConversation(conversationId, 'chat:message', msg);
-  emitToStaff('chat:message', msg);
-  return msg;
-}
-
-async function broadcastConversation(id) {
-  const conv = await ChatModel.findConversation(id);
-  emitToConversation(id, 'chat:conversation', conv);
-  emitToStaff('chat:conversation', conv);
-  return conv;
-}
 
 // Giờ làm việc của nhân viên tư vấn: thứ Hai đến thứ Bảy, 08:00–16:00.
 function isWorkingHours(d = new Date()) {
@@ -32,18 +17,6 @@ function isWorkingHours(d = new Date()) {
 
 // Gửi email báo tin nhắn mới tối đa 10 phút một lần cho mỗi hội thoại.
 const lastNotified = new Map();
-
-// Lịch hẹn sắp tới của khách: trả lời trực tiếp từ DB, không gửi dữ liệu cá nhân cho Gemini.
-async function personalAnswer(user) {
-  const appts = (await AppointmentModel.list({ userId: user.id, limit: 20 })).filter(
-    (a) => ['BOOKED', 'CHECKED_IN', 'IN_PROGRESS'].includes(a.status),
-  );
-  if (!appts.length) return 'Bạn chưa có lịch hẹn nào sắp tới. Bạn có thể đặt lịch ở trang Dịch vụ.';
-  const lines = appts.map(
-    (a) => `• #${a.id} – ${a.pet_name}, ${a.start_at.slice(0, 16)}, BS ${a.doctor_name}, ${a.payment_status === 'PAID' ? 'đã thanh toán' : 'chưa thanh toán'}`,
-  );
-  return `Lịch hẹn sắp tới của bạn:\n${lines.join('\n')}\nXem chi tiết ở mục Lịch hẹn của tôi.`;
-}
 
 export const ChatService = {
   async getOrCreate({ user, guestKey }) {
@@ -71,35 +44,37 @@ export const ChatService = {
       return ChatService.handover(conv.id, 'Dấu hiệu cấp cứu');
     }
 
+    // Đang đặt lịch dở: gửi kèm mô tả bản nháp để Gemini hiểu các câu như "đổi sang 3h chiều", "thêm cắt móng".
+    const fresh = await ChatModel.findConversation(conv.id);
+    const draft = user?.role === 'CUSTOMER' ? ChatBookingService.readDraft(fresh) : null;
     let result;
     try {
-      result = await ChatbotService.answer(text, await ChatModel.messages(conv.id, 12));
+      result = await ChatbotService.answer(text, await ChatModel.messages(conv.id, 12), {
+        user,
+        bookingDraft: draft ? await ChatBookingService.describeDraft(fresh) : null,
+      });
     } catch (err) {
       console.error('[chatbot]', err.message);
-      await post(conv.id, 'SYSTEM', 'Chatbot tạm thời không phản hồi được. Mình đang chuyển bạn sang nhân viên tư vấn.');
-      return ChatService.handover(conv.id, 'Chatbot lỗi hoặc phản hồi chậm');
+      // Không tự chuyển nhân viên (ngoài giờ khách sẽ bị kẹt ở trạng thái chờ) và không đoán câu bằng quy tắc:
+      // hội thoại vẫn ở chế độ bot, khách thử lại sau, dùng nút "Đặt lịch" hoặc tự bấm "Gặp nhân viên tư vấn".
+      const tips = [
+        'Trợ lý AI đang bận, bạn thử hỏi lại sau ít phút nhé.',
+        draft ? 'Lịch bạn đang đặt dở vẫn được giữ, bạn tiếp tục chọn ở thẻ phía trên.' : null,
+        !draft && user?.role === 'CUSTOMER' ? 'Bạn vẫn có thể bấm "Đặt lịch" bên dưới để đặt lịch.' : null,
+        !user || user.role === 'CUSTOMER' ? 'Nếu cần gấp, bạn bấm "Gặp nhân viên tư vấn".' : null,
+      ];
+      return post(conv.id, 'BOT', tips.filter(Boolean).join(' '), { meta: { botUnavailable: true } });
     }
 
-    if (result.intent === 'PERSONAL' && !result.needHuman) {
-      if (!user) {
-        return post(conv.id, 'BOT', 'Để xem lịch hẹn hoặc hồ sơ của bạn, vui lòng đăng nhập rồi hỏi lại nhé.', {
-          meta: { requireLogin: true },
-        });
-      }
-      return post(conv.id, 'BOT', await personalAnswer(user));
+    // Đặt lịch: server điều khiển từng bước (chatBookingService), Gemini chỉ cung cấp thông tin rút từ câu chữ.
+    if (result.type === 'booking') return ChatBookingService.handleIntent(conv, user, result.booking);
+
+    if (result.type === 'handover') {
+      await post(conv.id, 'BOT', result.text || 'Câu hỏi này cần nhân viên tư vấn hỗ trợ, mình đang chuyển bạn sang nhân viên nhé.');
+      return ChatService.handover(conv.id, result.reason);
     }
 
-    await post(conv.id, 'BOT', result.answer, { meta: { serviceIds: result.serviceIds } });
-
-    if (result.needHuman) return ChatService.handover(conv.id, result.reason || 'Cần tư vấn chuyên sâu');
-    if (!result.found) {
-      const fails = conv.bot_fail_count + 1;
-      await ChatModel.update(conv.id, { bot_fail_count: fails });
-      if (fails >= 2) return ChatService.handover(conv.id, 'Chatbot không tìm thấy thông tin hai lần liên tiếp');
-    } else if (conv.bot_fail_count) {
-      await ChatModel.update(conv.id, { bot_fail_count: 0 });
-    }
-    return null;
+    return post(conv.id, 'BOT', result.text, { meta: result.serviceIds.length ? { serviceIds: result.serviceIds } : undefined });
   },
 
   // Chuyển sang nhân viên. Khách vãng lai cần để lại tên và số điện thoại (hỏi ở giao diện).
@@ -126,6 +101,9 @@ export const ChatService = {
     }
     return broadcastConversation(conversationId);
   },
+
+  // Khách bấm nút trên thẻ đặt lịch trong khung chat (chọn giờ, bác sĩ, thanh toán, xác nhận...).
+  bookingAction: (conv, user, body) => ChatBookingService.handleAction(conv, user, body),
 
   // Khách bấm "Gặp nhân viên tư vấn".
   async requestStaff(conv, user, { guestName, guestPhone } = {}) {

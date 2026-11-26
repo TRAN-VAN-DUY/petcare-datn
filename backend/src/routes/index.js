@@ -36,6 +36,7 @@ r.post('/payments/sepay-webhook', h(PaymentController.sepayWebhook));
 // ---- Chat (khách vãng lai hoặc đã đăng nhập) ----
 r.post('/chat/conversations', optionalAuth, h(ChatController.open));
 r.post('/chat/conversations/:id/messages', optionalAuth, h(ChatController.send));
+r.post('/chat/conversations/:id/actions', optionalAuth, h(ChatController.bookingAction));
 r.post('/chat/conversations/:id/request-staff', optionalAuth, h(ChatController.requestStaff));
 r.post('/chat/conversations/:id/close', optionalAuth, h(ChatController.close));
 

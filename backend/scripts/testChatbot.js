@@ -1,19 +1,32 @@
-// Hỏi thử chatbot Gemini: npm run chatbot:test "Giá tiêm phòng dại bao nhiêu?"
+// Hỏi thử chatbot Gemini (function calling): npm run chatbot:test "Giá tiêm phòng dại bao nhiêu?"
+// Hỏi với quyền một tài khoản: npm run chatbot:test -- --user=email@gmail.com "Lịch hẹn sắp tới của tôi"
 import { pool } from '../src/config/db.js';
 import { ChatbotService } from '../src/services/chatbotService.js';
+import { UserModel } from '../src/models/userModel.js';
 import { env } from '../src/config/env.js';
 
-const question = process.argv.slice(2).join(' ') || 'Phòng khám có những dịch vụ tiêm phòng nào, giá bao nhiêu?';
+const args = process.argv.slice(2);
+const email = args.find((a) => a.startsWith('--user='))?.slice(7);
+const question = args.filter((a) => !a.startsWith('--')).join(' ') || 'Phòng khám có những dịch vụ tiêm phòng nào, giá bao nhiêu?';
 if (!ChatbotService.isConfigured()) {
   console.error('Chưa điền GEMINI_API_KEY trong backend/.env');
   process.exit(1);
 }
-console.log(`Model: ${env.gemini.model}\nHỏi: ${question}\n`);
+const user = email ? await UserModel.findByEmail(email) : null;
+if (email && !user) {
+  console.error(`Không có tài khoản ${email}`);
+  process.exit(1);
+}
+console.log(`Model: ${env.gemini.model}\nVai trò: ${user ? `${user.role} (${user.email})` : 'khách vãng lai'}\nHỏi: ${question}\n`);
 const started = Date.now();
 try {
-  const r = await ChatbotService.answer(question);
-  console.log(`Trả lời (${Date.now() - started} ms):\n${r.answer}\n`);
-  console.log(`found=${r.found} needHuman=${r.needHuman} intent=${r.intent} serviceIds=${JSON.stringify(r.serviceIds)}${r.reason ? ` reason=${r.reason}` : ''}`);
+  const r = await ChatbotService.answer(question, [], {
+    user,
+    onToolCall: (name, a, res) => console.log(`→ gọi ${name}(${JSON.stringify(a)}) ${res.error ? `LỖI: ${res.error}` : 'OK'}`),
+  });
+  console.log(`\nKết quả (${Date.now() - started} ms), loại: ${r.type}`);
+  if (r.type === 'answer') console.log(r.text, r.serviceIds.length ? `\nserviceIds=${JSON.stringify(r.serviceIds)}` : '');
+  else console.log(JSON.stringify(r, null, 2));
 } catch (err) {
   console.error('Lỗi:', err.message);
   if (/API key not valid|API_KEY_INVALID/i.test(err.message)) console.error('→ Key sai, kiểm tra lại GEMINI_API_KEY.');

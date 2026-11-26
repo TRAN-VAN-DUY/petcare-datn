@@ -1,7 +1,7 @@
 import { query, queryOne } from '../config/db.js';
 
 const CONV_SELECT = `SELECT c.id, c.user_id, c.guest_key, c.guest_name, c.guest_phone, c.status, c.assigned_staff_id,
-  s.full_name AS staff_name, c.handover_reason, c.bot_fail_count, c.waiting_since, c.created_at, c.updated_at, c.closed_at,
+  s.full_name AS staff_name, c.handover_reason, c.bot_fail_count, c.booking_draft, c.waiting_since, c.created_at, c.updated_at, c.closed_at,
   u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone
   FROM conversations c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN users s ON s.id = c.assigned_staff_id`;
 
@@ -25,6 +25,10 @@ export const ChatModel = {
     const keys = Object.keys(fields);
     return query(`UPDATE conversations SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => fields[k]), id]);
   },
+
+  // Bản nháp đặt lịch qua chatbot (null: không có lịch nào đang đặt dở).
+  setBookingDraft: (id, draft) =>
+    query('UPDATE conversations SET booking_draft = ? WHERE id = ?', [draft ? JSON.stringify(draft) : null, id]),
 
   // Nhận hội thoại: chỉ một nhân viên nhận được (cập nhật có điều kiện).
   claim: (id, staffId) =>

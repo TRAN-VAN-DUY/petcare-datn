@@ -199,10 +199,61 @@ const paths = {
   '/chat/conversations/{id}/messages': {
     post: op('Chat', 'Khách gửi tin nhắn', {
       auth: 'optional',
-      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời; cần tư vấn sâu, bot lỗi hoặc chậm quá 20 giây thì chuyển sang chờ nhân viên.',
+      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Khách cần tư vấn chuyên sâu thì chuyển sang chờ nhân viên. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',
       params: [idPath('id', 'Mã hội thoại')],
       requestBody: body({ content: { type: 'string' } }, ['content'], { content: 'Tiêm phòng dại giá bao nhiêu?' }),
       data: { type: 'object', properties: { conversation: ref('Conversation'), messages: arr(ref('Message')) } },
+    }),
+  },
+  '/chat/conversations/{id}/actions': {
+    post: op('Chat', 'Khách bấm nút trên thẻ đặt lịch trong khung chat', {
+      auth: 'CUSTOMER',
+      description: [
+        'Đặt lịch qua chatbot. Bản nháp lưu ở `conversation.booking_draft`; mọi giá trị đều được server kiểm tra lại.',
+        'Tin nhắn của bot có `meta.type` để giao diện vẽ thẻ: `pick_services`, `pick_pet`, `no_pet`, `pick_date`, `pick_slot`,',
+        '`pick_doctor`, `pick_payment`, `need_contact`, `summary`, `payment_qr`, `booked`, `booking_cancelled`.',
+        '',
+        '| action | dữ liệu kèm theo |',
+        '|---|---|',
+        '| `start` | `serviceIds` (tùy chọn) |',
+        '| `pick_services` | `serviceIds: number[]` |',
+        '| `pick_pet` | `petId` |',
+        '| `pick_date` | `date` (YYYY-MM-DD) |',
+        '| `pick_slot` | `startTime` (HH:mm) |',
+        '| `pick_doctor` | `doctorId` |',
+        '| `pick_payment` | `paymentMethod`: ONLINE \\| COUNTER |',
+        '| `set_contact` | `phone`, `address` |',
+        '| `edit` | `field`: services \\| pet \\| date \\| slot \\| doctor \\| payment \\| contact |',
+        '| `confirm` | (không) – tạo lịch hẹn; ONLINE thì trả thẻ `payment_qr` |',
+        '| `check_payment` | (không) – hỏi trạng thái thanh toán QR; đã trả thì gửi thẻ `booked` |',
+        '| `cancel` | (không) – bỏ bản nháp; đang chờ QR thì bỏ luôn lịch chưa thanh toán |',
+      ].join('\n'),
+      params: [idPath('id', 'Mã hội thoại')],
+      requestBody: body(
+        {
+          action: { type: 'string', enum: ['start', 'pick_services', 'pick_pet', 'pick_date', 'pick_slot', 'pick_doctor', 'pick_payment', 'set_contact', 'edit', 'confirm', 'check_payment', 'cancel'] },
+          serviceIds: { type: 'array', items: { type: 'integer' } },
+          petId: { type: 'integer' },
+          date: { type: 'string', format: 'date' },
+          startTime: { type: 'string', example: '15:00' },
+          doctorId: { type: 'integer' },
+          paymentMethod: { type: 'string', enum: ['ONLINE', 'COUNTER'] },
+          phone: { type: 'string' },
+          address: { type: 'string' },
+          field: { type: 'string', enum: ['services', 'pet', 'date', 'slot', 'doctor', 'payment', 'contact'] },
+        },
+        ['action'],
+        { action: 'pick_slot', startTime: '15:00' },
+      ),
+      data: {
+        type: 'object',
+        properties: {
+          draft: { type: 'object', nullable: true, description: 'Bản nháp sau thao tác (null: đã đặt xong hoặc đã hủy)' },
+          messages: arr(ref('Message')),
+          paymentStatus: { type: 'string', enum: ['UNPAID', 'PAID'], description: 'Chỉ có với check_payment' },
+        },
+      },
+      responses: { 409: err('Đang xử lý thao tác trước') },
     }),
   },
   '/chat/conversations/{id}/request-staff': {
@@ -643,6 +694,7 @@ const schemas = {
       id: { type: 'integer' }, user_id: { type: 'integer' }, pet_id: { type: 'integer' }, doctor_id: { type: 'integer' }, start_at: datetime, end_at: datetime,
       total_duration: { type: 'integer' }, total_amount: { type: 'integer' }, status: ref('AppointmentStatus'),
       payment_method: { type: 'string', enum: ['ONLINE', 'COUNTER'] }, payment_status: { type: 'string', enum: ['UNPAID', 'PAID'] },
+      source: { type: 'string', enum: ['WEB', 'CHAT'], description: 'Đặt từ form web hay chatbot' },
       cancel_reason: { type: 'string', nullable: true }, note: { type: 'string', nullable: true }, pet_name: { type: 'string' }, pet_species: { type: 'string' },
       doctor_name: { type: 'string' }, customer_name: { type: 'string' }, customer_email: { type: 'string' }, customer_phone: { type: 'string' },
       review_count: { type: 'integer', description: 'Số dịch vụ đã được khách đánh giá' },
@@ -721,11 +773,13 @@ const schemas = {
     properties: {
       id: { type: 'integer' }, user_id: { type: 'integer', nullable: true }, status: { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] },
       handover_reason: { type: 'string', nullable: true }, staff_id: { type: 'integer', nullable: true }, guest_name: { type: 'string', nullable: true },
+      booking_draft: { type: 'object', nullable: true, description: 'Lịch đang đặt dở qua chatbot: step, serviceIds, petId, date, startTime, doctorId, paymentMethod, appointmentId' },
     },
   },
   Message: {
     type: 'object',
-    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'STAFF', 'SYSTEM'] }, content: { type: 'string' }, created_at: datetime },
+    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'STAFF', 'SYSTEM'] }, content: { type: 'string' },
+      meta: { type: 'object', nullable: true, description: 'Dữ liệu kèm theo. meta.type: loại thẻ đặt lịch cần vẽ (xem API /chat/conversations/{id}/actions)' }, created_at: datetime },
   },
 };
 
