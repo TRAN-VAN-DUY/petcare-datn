@@ -61,6 +61,19 @@ export const AvailabilityService = {
     return day.doctors.filter((d) => isFree(day, d.id, date, startMin, duration, excludeAppointmentId));
   },
 
+  // Giờ bắt đầu còn trống của TỪNG bác sĩ trong một ngày (chatbot: "bác sĩ X tuần sau trống hôm nào").
+  // Trả về Map doctorId -> ['08:00', '08:30', ...]. doctorIds: chỉ tính các bác sĩ này (bỏ trống: tất cả).
+  async freeTimesByDoctor(date, duration, doctorIds) {
+    const day = await loadDay(date);
+    const doctors = doctorIds?.length ? day.doctors.filter((d) => doctorIds.includes(d.id)) : day.doctors;
+    const result = new Map(doctors.map((d) => [d.id, []]));
+    for (let m = timeToMinutes('08:00'); m + duration <= timeToMinutes('17:00'); m += SLOT_STEP_MINUTES) {
+      if (isPast(date, m)) continue;
+      doctors.forEach((d) => isFree(day, d.id, date, m, duration) && result.get(d.id).push(minutesToTime(m)));
+    }
+    return { doctors, freeTimes: result };
+  },
+
   // Các giờ bắt đầu (bước 30 phút) có ít nhất một bác sĩ rảnh.
   // petId: bỏ các giờ thú cưng này đã có lịch hẹn khác (một bé không thể khám hai nơi cùng lúc).
   async availableSlots(date, duration, { petId } = {}) {

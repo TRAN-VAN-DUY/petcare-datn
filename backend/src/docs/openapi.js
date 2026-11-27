@@ -234,11 +234,13 @@ const paths = {
         '| `confirm` | (không) – tạo lịch hẹn; ONLINE thì trả thẻ `payment_qr` |',
         '| `check_payment` | (không) – hỏi trạng thái thanh toán QR; đã trả thì gửi thẻ `booked` |',
         '| `cancel` | (không) – bỏ bản nháp; đang chờ QR thì bỏ luôn lịch chưa thanh toán |',
+        '| `cancel_booked` | `appointmentId` – hủy lịch vừa đặt nhanh qua chat (nút "Hủy lịch này") |',
       ].join('\n'),
       params: [idPath('id', 'Mã hội thoại')],
       requestBody: body(
         {
-          action: { type: 'string', enum: ['start', 'pick_services', 'pick_pet', 'pick_date', 'pick_slot', 'pick_doctor', 'pick_payment', 'set_contact', 'edit', 'confirm', 'check_payment', 'cancel'] },
+          action: { type: 'string', enum: ['start', 'pick_services', 'pick_pet', 'pick_date', 'pick_slot', 'pick_doctor', 'pick_payment', 'set_contact', 'edit', 'confirm', 'check_payment', 'cancel', 'cancel_booked'] },
+          appointmentId: { type: 'integer' },
           serviceIds: { type: 'array', items: { type: 'integer' } },
           petId: { type: 'integer' },
           date: { type: 'string', format: 'date' },
