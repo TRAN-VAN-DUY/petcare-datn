@@ -61,6 +61,15 @@ const body = (properties, required = [], example) => ({
   required: true,
   content: { 'application/json': { schema: { type: 'object', ...(required.length ? { required } : {}), properties }, ...(example ? { example } : {}) } },
 });
+// Bộ lọc lịch sử hội thoại (khách và y tá/admin dùng chung).
+const CHAT_HISTORY_FILTERS = [
+  q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] }),
+  q('keyword', 'Tìm theo tên, email, số điện thoại của khách hoặc nội dung tin nhắn'),
+  q('from', 'Tạo từ ngày', { type: 'string', format: 'date' }),
+  q('to', 'Tạo đến ngày', { type: 'string', format: 'date' }),
+  q('page', 'Trang, bắt đầu từ 1', { type: 'integer', default: 1 }),
+  q('pageSize', 'Số dòng mỗi trang (tối đa 100)', { type: 'integer', default: 20 }),
+];
 const ROLE_NOTE = { CUSTOMER: 'Khách (CUSTOMER)', DOCTOR: 'Bác sĩ (DOCTOR)', STAFF: 'Y tá hoặc Admin', ADMIN: 'Admin' };
 
 // op: một API. auth: undefined (không cần), 'optional', 'login' hoặc vai trò trong ROLE_NOTE.
@@ -299,6 +308,14 @@ const paths = {
     }),
     put: op('Khách', 'Sửa thú cưng', { auth: 'CUSTOMER', params: [idPath()], requestBody: PET_BODY, data: ref('Pet') }),
   },
+  '/me/chats': {
+    get: op('Khách', 'Lịch sử các cuộc trò chuyện của tôi', { auth: 'CUSTOMER', params: CHAT_HISTORY_FILTERS, data: ref('ConversationPage') }),
+  },
+  '/me/chats/{id}': {
+    get: op('Khách', 'Chi tiết một cuộc trò chuyện của tôi (kèm toàn bộ tin nhắn)', {
+      auth: 'CUSTOMER', params: [idPath()], data: ref('ConversationDetail'), responses: { 404: err('Không có hoặc không phải hội thoại của mình') },
+    }),
+  },
   '/me/favorites': {
     get: op('Khách', 'Dịch vụ đã chọn', { auth: 'CUSTOMER', data: arr(ref('Service')) }),
     post: op('Khách', 'Thêm vào dịch vụ đã chọn', { auth: 'CUSTOMER', requestBody: body({ serviceId: { type: 'integer' } }, ['serviceId']) }),
@@ -465,6 +482,14 @@ const paths = {
     get: op('Y tá', 'Danh sách hội thoại', {
       auth: 'STAFF', params: [q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] })], data: arr(ref('Conversation')),
     }),
+  },
+  '/staff/chats/history': {
+    get: op('Y tá', 'Lịch sử mọi cuộc trò chuyện (lọc, phân trang)', {
+      auth: 'STAFF', params: [...CHAT_HISTORY_FILTERS, q('staffId', 'Nhân viên đã nhận hội thoại', { type: 'integer' })], data: ref('ConversationPage'),
+    }),
+  },
+  '/staff/chats/{id}': {
+    get: op('Y tá', 'Chi tiết một cuộc trò chuyện (kèm toàn bộ tin nhắn)', { auth: 'STAFF', params: [idPath()], data: ref('ConversationDetail'), responses: { 404: err('Không tìm thấy') } }),
   },
   '/staff/chats/{id}/messages': {
     get: op('Y tá', 'Toàn bộ tin nhắn của hội thoại (cả phần chat với bot)', { auth: 'STAFF', params: [idPath()], data: arr(ref('Message')) }),
@@ -782,6 +807,30 @@ const schemas = {
     type: 'object',
     properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'STAFF', 'SYSTEM'] }, content: { type: 'string' },
       meta: { type: 'object', nullable: true, description: 'Dữ liệu kèm theo. meta.type: loại thẻ đặt lịch cần vẽ (xem API /chat/conversations/{id}/actions)' }, created_at: datetime },
+  },
+  ConversationHistoryItem: {
+    allOf: [
+      ref('Conversation'),
+      {
+        type: 'object',
+        properties: {
+          customer_name: { type: 'string', nullable: true }, customer_email: { type: 'string', nullable: true }, customer_phone: { type: 'string', nullable: true },
+          guest_phone: { type: 'string', nullable: true }, assigned_staff_id: { type: 'integer', nullable: true }, staff_name: { type: 'string', nullable: true },
+          message_count: { type: 'integer' }, last_message: { type: 'string', nullable: true }, last_message_at: { ...datetime, nullable: true },
+          created_at: datetime, updated_at: datetime, closed_at: { ...datetime, nullable: true },
+        },
+      },
+    ],
+  },
+  ConversationPage: {
+    type: 'object',
+    properties: {
+      items: arr(ref('ConversationHistoryItem')), page: { type: 'integer' }, pageSize: { type: 'integer' }, total: { type: 'integer' }, totalPages: { type: 'integer' },
+    },
+  },
+  ConversationDetail: {
+    type: 'object',
+    properties: { conversation: ref('ConversationHistoryItem'), messages: arr(ref('Message')) },
   },
 };
 

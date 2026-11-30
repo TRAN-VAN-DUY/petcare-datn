@@ -9,6 +9,7 @@ import { NotificationModel } from '../models/notificationModel.js';
 import { REVIEW_REQUEST } from '../services/notificationService.js';
 import { AppointmentService, PHONE_REGEX, getAppointmentDetail, getPetHistory } from '../services/appointmentService.js';
 import { PaymentService } from '../services/paymentService.js';
+import { ChatService } from '../services/chatService.js';
 import { AuthService } from '../services/authService.js';
 import { toAuthUser } from './authController.js';
 import { badRequest, forbidden, notFound } from '../utils/httpError.js';
@@ -105,6 +106,12 @@ export const CustomerController = {
   },
 
   // ---- Thông báo (chuông) ----
+  // ---- Lịch sử chat của tôi ----
+  // GET /api/me/chats?status=&keyword=&from=&to=&page=&pageSize=
+  chatHistory: async (req, res) => ok(res, await ChatService.history(req.query, { userId: req.user.id })),
+  // GET /api/me/chats/:id → { conversation, messages }
+  chatDetail: async (req, res) => ok(res, await ChatService.detail(Number(req.params.id), { userId: req.user.id })),
+
   async notifications(req, res) {
     const [items, unread] = await Promise.all([NotificationModel.listByUser(req.user.id), NotificationModel.unreadCount(req.user.id)]);
     ok(res, { items, unread });

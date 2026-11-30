@@ -7,7 +7,13 @@ import { customerOnline } from '../sockets/index.js';
 import { PHONE_REGEX } from './appointmentService.js';
 import { ChatBookingService } from './chatBookingService.js';
 import { toMessage, post, broadcastConversation } from './chatMessaging.js';
-import { badRequest, conflict, forbidden } from '../utils/httpError.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
+
+// Bỏ guest_key (mã bí mật của khách vãng lai) khỏi dữ liệu trả về, parse booking_draft.
+const toConversation = ({ guest_key, ...c }) => ({
+  ...c,
+  booking_draft: typeof c.booking_draft === 'string' ? JSON.parse(c.booking_draft) : c.booking_draft,
+});
 
 // Giờ làm việc của nhân viên tư vấn: thứ Hai đến thứ Bảy, 08:00–16:00.
 function isWorkingHours(d = new Date()) {
@@ -25,6 +31,36 @@ export const ChatService = {
   },
 
   messages: async (conversationId) => (await ChatModel.messages(conversationId)).map(toMessage),
+
+  // ---- Lịch sử hội thoại (khách xem của mình; y tá/admin xem tất cả) ----
+  // query: status, staffId, keyword, from, to (YYYY-MM-DD), page (từ 1), pageSize (tối đa 100).
+  async history(query = {}, { userId } = {}) {
+    const STATUSES = ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'];
+    const DATE = /^\d{4}-\d{2}-\d{2}$/;
+    if (query.status && !STATUSES.includes(query.status)) throw badRequest('Trạng thái không hợp lệ');
+    if ((query.from && !DATE.test(query.from)) || (query.to && !DATE.test(query.to))) throw badRequest('Ngày phải có dạng YYYY-MM-DD');
+    const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number.parseInt(query.pageSize, 10) || 20));
+    const { items, total } = await ChatModel.listHistory({
+      userId,
+      status: query.status,
+      staffId: userId ? undefined : Number(query.staffId) || undefined,
+      keyword: (query.keyword || '').trim() || undefined,
+      from: query.from,
+      to: query.to,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+    return { items: items.map(toConversation), page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+  },
+
+  // Chi tiết một hội thoại kèm toàn bộ tin nhắn. userId: khách chỉ xem được hội thoại của mình.
+  async detail(conversationId, { userId } = {}) {
+    const conv = await ChatModel.findConversation(conversationId);
+    if (!conv || (userId && conv.user_id !== userId)) throw notFound('Không tìm thấy hội thoại');
+    const messages = (await ChatModel.messages(conv.id, 5000)).map(toMessage);
+    return { conversation: toConversation(conv), messages };
+  },
 
   // Khách gửi tin. Ở chế độ BOT thì chatbot trả lời; ở chế độ nhân viên thì chỉ chuyển tin.
   async sendFromCustomer(conv, user, content) {
@@ -68,6 +104,8 @@ export const ChatService = {
 
     // Đặt lịch: server điều khiển từng bước (chatBookingService), Gemini chỉ cung cấp thông tin rút từ câu chữ.
     if (result.type === 'booking') return ChatBookingService.handleIntent(conv, user, result.booking);
+    // Hủy lịch đã đặt: hiện thẻ để khách bấm xác nhận.
+    if (result.type === 'cancel') return ChatBookingService.handleCancelIntent(conv, user, result.cancel);
 
     if (result.type === 'handover') {
       await post(conv.id, 'BOT', result.text || 'Câu hỏi này cần nhân viên tư vấn hỗ trợ, mình đang chuyển bạn sang nhân viên nhé.');

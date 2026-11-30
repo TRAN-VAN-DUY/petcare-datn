@@ -34,7 +34,7 @@ const STATUS_GROUPS = {
 };
 
 // Công cụ đặc biệt: không chạy truy vấn, chatService xử lý (hiện thẻ đặt lịch, chuyển nhân viên).
-export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', REQUEST_STAFF: 'requestStaff' };
+export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', REQUEST_STAFF: 'requestStaff', CANCEL_APPOINTMENT: 'cancelAppointment' };
 
 export class ToolError extends Error {}
 const deny = (msg = 'Không tìm thấy hoặc bạn không có quyền xem') => {
@@ -490,12 +490,28 @@ const TOOLS = {
     }),
   },
 
+  // Hủy lịch hẹn đã đặt: server tìm lịch còn hủy được của chính khách và hiện thẻ để khách bấm xác nhận (không hủy ngay).
+  [SPECIAL_TOOLS.CANCEL_APPOINTMENT]: {
+    roles: ['CUSTOMER'],
+    special: true,
+    description:
+      'Khách muốn HỦY một lịch hẹn ĐÃ ĐẶT (chưa check-in). Hệ thống tự tìm lịch của khách và hiện thẻ để khách bấm xác nhận hủy, ' +
+      'không hủy ngay. Truyền thông tin khách đã nói để lọc (mã lịch, tên bé, ngày); khách không nói rõ lịch nào thì để trống, ' +
+      'hệ thống liệt kê các lịch còn hủy được cho khách chọn. Không dùng để dừng lịch đang đặt dở (dùng startBooking với stop).',
+    parameters: obj({
+      appointmentId: int('Mã lịch hẹn nếu khách nói (ví dụ "hủy lịch #12") hoặc đã biết từ getMyAccountData'),
+      petName: str('Tên bé của lịch cần hủy, đúng như khách nói'),
+      date: str('Ngày khám của lịch cần hủy YYYY-MM-DD, quy đổi "mai", "thứ 6"... theo ngày hôm nay'),
+      reason: str('Lý do hủy nếu khách có nói'),
+    }),
+  },
+
   [SPECIAL_TOOLS.REQUEST_STAFF]: {
     roles: ['GUEST', 'CUSTOMER'],
     special: true,
     description:
       'Chuyển khách sang nhân viên tư vấn. Dùng khi khách hỏi về triệu chứng, bệnh, chẩn đoán, thuốc, liều dùng, khiếu nại, hoàn tiền, ' +
-      'đổi hoặc hủy lịch hẹn đã đặt, hoặc khách muốn gặp người thật.',
+      'đổi lịch hẹn đã đặt, hoặc khách muốn gặp người thật. (Hủy lịch hẹn: dùng cancelAppointment.)',
     parameters: obj({ reason: str('Lý do chuyển, ngắn gọn') }, ['reason']),
   },
 };
