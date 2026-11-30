@@ -24,6 +24,10 @@ export const StaffController = {
 
   // ---- Chat ----
   chats: async (req, res) => ok(res, await ChatService.listForStaff(req.query.status)),
+  // GET /api/staff/chats/history?status=&staffId=&keyword=&from=&to=&page=&pageSize=
+  chatHistory: async (req, res) => ok(res, await ChatService.history(req.query)),
+  // GET /api/staff/chats/:id → { conversation, messages }
+  chatDetail: async (req, res) => ok(res, await ChatService.detail(Number(req.params.id))),
   chatMessages: async (req, res) => ok(res, await ChatService.messages(Number(req.params.id))),
   claimChat: async (req, res) => ok(res, await ChatService.claim(Number(req.params.id), req.user), 'Đã nhận hội thoại'),
   sendChat: async (req, res) => ok(res, await ChatService.sendFromStaff(Number(req.params.id), req.user, req.body.content)),

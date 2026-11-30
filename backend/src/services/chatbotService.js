@@ -46,7 +46,9 @@ ${role === 'CUSTOMER' ? `- Mọi câu hỏi về dữ liệu của chính khách
 - Khách muốn ĐẶT LỊCH (ví dụ "đặt lịch 15h chiều thứ 6", "đặt với BS Vân sáng thứ 3"), hoặc đang đặt dở và muốn đổi bé, bác sĩ,
   ngày, giờ, hoặc dừng: gọi startBooking NGAY, không hỏi thêm dịch vụ hay bác sĩ. Chỉ khi khách có nhắc tên dịch vụ thì gọi searchServices trước để lấy id.
   Không tự kiểm tra giờ trống hay chọn bác sĩ, hệ thống tự làm.
-- Khách hỏi triệu chứng, bệnh, thuốc, liều dùng, khiếu nại, hoàn tiền, đổi/hủy lịch đã đặt, hoặc muốn gặp người thật: gọi requestStaff.
+- Khách muốn HỦY lịch hẹn đã đặt (ví dụ "hủy lịch mai của bé Mướp", "hủy lịch #12"): gọi cancelAppointment NGAY với thông tin khách nói.
+  Hệ thống hiện thẻ để khách bấm xác nhận, bạn không tự hủy và không cần hỏi lại.
+- Khách hỏi triệu chứng, bệnh, thuốc, liều dùng, khiếu nại, hoàn tiền, đổi lịch đã đặt, hoặc muốn gặp người thật: gọi requestStaff.
 ` : ''}${role === 'GUEST' ? `- Khách hỏi triệu chứng, bệnh, thuốc, khiếu nại hoặc muốn gặp người thật: gọi requestStaff.
 - Khách muốn đặt lịch: mời họ đăng nhập rồi bấm "Đặt lịch" trong khung chat, hoặc vào trang Dịch vụ.
 ` : ''}${role === 'DOCTOR' ? `- Mọi câu hỏi về công việc của bác sĩ (ca khám, bệnh nhân, giờ làm, nghỉ phép, hồ sơ đã ghi...): gọi getMyWorkData
@@ -123,6 +125,14 @@ const bookingHints = (b = {}) => ({
   stop: Boolean(b.stop),
 });
 
+// Gợi ý hủy lịch từ Gemini: chỉ giữ giá trị đúng định dạng, server kiểm tra lịch thuộc khách khi hủy.
+const cancelHints = (c = {}) => ({
+  appointmentId: Number.isInteger(Number(c.appointmentId)) && Number(c.appointmentId) > 0 ? Number(c.appointmentId) : null,
+  petName: typeof c.petName === 'string' ? c.petName.trim() || null : null,
+  date: isValidDateStr(c.date) ? c.date : null,
+  reason: typeof c.reason === 'string' ? c.reason.trim().slice(0, 300) || null : null,
+});
+
 export const ChatbotService = {
   isConfigured: () => Boolean(ai),
 
@@ -130,6 +140,7 @@ export const ChatbotService = {
   //   { type: 'answer', text, serviceIds }   câu trả lời (serviceIds: dịch vụ được nhắc tới, để hiện liên kết)
   //   { type: 'booking', booking }           khách muốn đặt lịch, chatBookingService hiện thẻ
   //   { type: 'handover', reason, text }     chuyển nhân viên
+  //   { type: 'cancel', cancel }             khách muốn hủy lịch đã đặt, chatBookingService hiện thẻ xác nhận
   // Ném lỗi khi Gemini lỗi hoặc quá thời gian chờ.
   async answer(question, history = [], { user = null, bookingDraft = null, onToolCall } = {}) {
     if (!ai) throw new Error('GEMINI_NOT_CONFIGURED');
@@ -155,6 +166,8 @@ export const ChatbotService = {
       // Công cụ đặc biệt: dừng vòng lặp, chatService xử lý.
       const booking = calls.find((c) => c.name === SPECIAL_TOOLS.START_BOOKING);
       if (booking && isSpecialTool(booking.name) && user?.role === 'CUSTOMER') return { type: 'booking', booking: bookingHints(booking.args) };
+      const cancel = calls.find((c) => c.name === SPECIAL_TOOLS.CANCEL_APPOINTMENT);
+      if (cancel && user?.role === 'CUSTOMER') return { type: 'cancel', cancel: cancelHints(cancel.args) };
       const staff = calls.find((c) => c.name === SPECIAL_TOOLS.REQUEST_STAFF);
       if (staff && (!user || user.role === 'CUSTOMER')) {
         return { type: 'handover', reason: String(staff.args?.reason || 'Cần tư vấn chuyên sâu').slice(0, 200), text: textOf(res) || null };

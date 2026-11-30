@@ -47,6 +47,44 @@ export const ChatModel = {
       status ? [status] : [],
     ),
 
+  // Lịch sử hội thoại có lọc và phân trang. userId: chỉ lấy hội thoại của một khách.
+  // Trả { items, total }; mỗi dòng kèm số tin nhắn, tin nhắn cuối và thời điểm tin nhắn cuối.
+  async listHistory({ userId, status, staffId, keyword, from, to, limit = 20, offset = 0 }) {
+    const where = [];
+    const params = [];
+    const add = (sql, ...v) => {
+      where.push(sql);
+      params.push(...v);
+    };
+    if (userId) add('c.user_id = ?', userId);
+    if (status) add('c.status = ?', status);
+    if (staffId) add('c.assigned_staff_id = ?', staffId);
+    if (from) add('c.created_at >= ?', `${from} 00:00:00`);
+    if (to) add('c.created_at <= ?', `${to} 23:59:59`);
+    if (keyword) {
+      const k = `%${keyword}%`;
+      add(
+        `(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR c.guest_name LIKE ? OR c.guest_phone LIKE ?
+          OR EXISTS (SELECT 1 FROM messages mk WHERE mk.conversation_id = c.id AND mk.content LIKE ?))`,
+        k, k, k, k, k, k,
+      );
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const fromSql = 'FROM conversations c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN users s ON s.id = c.assigned_staff_id';
+    const items = await query(
+      `${CONV_SELECT.replace(
+        'FROM conversations c',
+        `, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
+           (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+           (SELECT created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message_at
+         FROM conversations c`,
+      )} ${whereSql} ORDER BY c.updated_at DESC, c.id DESC LIMIT ? OFFSET ?`,
+      [...params, Number(limit), Number(offset)],
+    );
+    const { total } = await queryOne(`SELECT COUNT(*) AS total ${fromSql} ${whereSql}`, params);
+    return { items, total: Number(total) };
+  },
+
   async addMessage({ conversationId, senderType, senderId, content, meta }) {
     const r = await query('INSERT INTO messages (conversation_id, sender_type, sender_id, content, meta) VALUES (?, ?, ?, ?, ?)', [
       conversationId,

@@ -5,6 +5,7 @@ import { AppointmentService } from '../services/appointmentService.js';
 import { ReviewService } from '../services/reviewService.js';
 import { NotificationService } from '../services/notificationService.js';
 import { PaymentService } from '../services/paymentService.js';
+import { ChatService } from '../services/chatService.js';
 import { ok, created } from '../utils/response.js';
 
 export const CustomerController = {
@@ -36,6 +37,12 @@ export const CustomerController = {
   appointmentDetail: async (req, res) => ok(res, await AppointmentService.customerDetail(req.user, req.params.id)),
 
   // ---- Thông báo (chuông) ----
+  // ---- Lịch sử chat của tôi ----
+  // GET /api/me/chats?status=&keyword=&from=&to=&page=&pageSize=
+  chatHistory: async (req, res) => ok(res, await ChatService.history(req.query, { userId: req.user.id })),
+  // GET /api/me/chats/:id → { conversation, messages }
+  chatDetail: async (req, res) => ok(res, await ChatService.detail(Number(req.params.id), { userId: req.user.id })),
+
   notifications: async (req, res) => ok(res, await NotificationService.inbox(req.user.id)),
 
   readNotification: async (req, res) => ok(res, await NotificationService.markRead(req.user.id, req.params.id)),

@@ -63,6 +63,8 @@ customer.post('/appointments/:id/cancel', h(CustomerController.cancelAppointment
 customer.post('/appointments/:id/payment-qr', h(CustomerController.createPaymentQr));
 customer.get('/appointments/:id/payment-status', h(CustomerController.paymentStatus));
 customer.put('/appointments/:id/reviews', h(CustomerController.saveReviews));
+customer.get('/chats', h(CustomerController.chatHistory));
+customer.get('/chats/:id', h(CustomerController.chatDetail));
 customer.get('/notifications', h(CustomerController.notifications));
 customer.put('/notifications/read-all', h(CustomerController.readAllNotifications));
 customer.put('/notifications/:id/read', h(CustomerController.readNotification));
@@ -96,6 +98,8 @@ staff.post('/appointments/:id/confirm-payment', h(StaffController.confirmPayment
 staff.get('/doctor-schedules', h(StaffController.doctorSchedules));
 staff.get('/records', h(StaffController.records));
 staff.get('/chats', h(StaffController.chats));
+staff.get('/chats/history', h(StaffController.chatHistory));
+staff.get('/chats/:id', h(StaffController.chatDetail));
 staff.get('/chats/:id/messages', h(StaffController.chatMessages));
 staff.post('/chats/:id/claim', h(StaffController.claimChat));
 staff.post('/chats/:id/messages', h(StaffController.sendChat));

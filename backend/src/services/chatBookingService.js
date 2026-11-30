@@ -508,6 +508,78 @@ export const ChatBookingService = {
     });
   },
 
+  // Gemini gọi công cụ cancelAppointment (khách nhắn "hủy lịch cho tôi"...). hints: { appointmentId, petName, date, reason }.
+  // Chỉ một lịch khớp thì hủy luôn (giống đặt nhanh); nhiều lịch thì liệt kê để khách nói rõ lịch nào; không có thì báo.
+  // Hủy bằng đúng AppointmentService.customerCancel của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
+  async handleCancelIntent(conv, user, hints = {}) {
+    const ctx = context(conv, user);
+    if (!(await ensureCustomer(ctx))) return ctx.out;
+    return exclusive(conv.id, async () => {
+      // Lịch đang chờ QR của lần đặt dở thì để luồng đặt lịch xử lý (nút "Hủy, không đặt nữa").
+      const draft = readDraft(await ChatModel.findConversation(conv.id));
+      const pendingId = draft?.step === 'paying' ? draft.appointmentId : null;
+      const cancellable = (await AppointmentModel.list({ userId: user.id, status: 'BOOKED', limit: 500 }))
+        .filter((a) => a.id !== pendingId)
+        .sort((a, b) => a.start_at.localeCompare(b.start_at));
+
+      if (!cancellable.length) {
+        await say(ctx, 'Bạn không có lịch hẹn nào còn hủy được (chỉ hủy được lịch chưa check-in). Bạn cần gì thêm cứ nhắn cho mình nhé.');
+        return ctx.out;
+      }
+
+      let matches = cancellable;
+      const notes = [];
+      if (hints.appointmentId) {
+        matches = matches.filter((a) => a.id === Number(hints.appointmentId));
+        if (!matches.length) notes.push(`Mình không tìm thấy lịch hẹn #${hints.appointmentId} còn hủy được trong tài khoản của bạn.`);
+      } else {
+        if (hints.petName) {
+          const pets = matchPets(await PetModel.listByOwner(user.id), hints.petName).map((p) => p.id);
+          matches = matches.filter((a) => pets.includes(a.pet_id));
+          if (!matches.length) notes.push(`Bé "${hints.petName}" không có lịch hẹn nào còn hủy được.`);
+        }
+        if (hints.date && matches.length) {
+          const sameDay = matches.filter((a) => a.start_at.startsWith(hints.date));
+          if (!sameDay.length) notes.push(`Không có lịch hẹn nào ${viDate(hints.date)}${hints.petName ? ` của bé ${hints.petName}` : ''}.`);
+          matches = sameDay;
+        }
+      }
+
+      const line = (a) => `• #${a.id}: bé ${a.pet_name}, ${a.start_at.slice(11, 16)} ${viDate(a.start_at.slice(0, 10))}, bác sĩ ${a.doctor_name}`;
+
+      // Không khớp hoặc khớp nhiều lịch: liệt kê để khách nói rõ (khách trả lời bằng lời, Gemini gọi lại công cụ với mã lịch).
+      if (matches.length !== 1) {
+        const list = matches.length ? matches : cancellable;
+        await say(ctx, [
+          ...notes,
+          matches.length ? 'Bạn có nhiều lịch hẹn khớp yêu cầu:' : 'Các lịch hẹn bạn còn hủy được:',
+          ...list.slice(0, 10).map(line),
+          'Bạn muốn hủy lịch nào? Nhắn mã lịch (ví dụ "hủy lịch #' + list[0].id + '") giúp mình nhé.',
+        ].join('\n'));
+        return ctx.out;
+      }
+
+      const a = matches[0];
+      const reason = `Hủy qua chatbot${hints.reason ? `: ${hints.reason}` : ''}`;
+      try {
+        await AppointmentService.customerCancel(user, a.id, reason);
+      } catch (err) {
+        if (err instanceof HttpError && err.status < 500) {
+          await say(ctx, `Không hủy được lịch hẹn #${a.id}: ${err.message}`);
+          return ctx.out;
+        }
+        throw err;
+      }
+      await say(ctx, [
+        `Đã hủy lịch hẹn #${a.id}:`,
+        line(a).replace(/^• #\d+: /, '• '),
+        ...(a.payment_status === 'PAID' ? [`Lịch này đã thanh toán, bạn liên hệ hotline ${env.clinicHotline} để được hỗ trợ hoàn tiền nhé.`] : []),
+        'Email xác nhận hủy đã được gửi tới bạn. Muốn đặt lại lịch khác, bạn cứ nhắn cho mình nhé.',
+      ].join('\n'), { type: 'booking_cancelled', appointmentId: a.id });
+      return ctx.out;
+    });
+  },
+
   // Khách bấm nút trên thẻ. Giá trị từ trình duyệt đều được kiểm tra lại ở server.
   async handleAction(conv, user, body = {}) {
     if (!user) throw forbidden('Vui lòng đăng nhập để đặt lịch');
