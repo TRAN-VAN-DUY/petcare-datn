@@ -12,6 +12,41 @@ const ai = env.gemini.apiKey ? new GoogleGenAI({ apiKey: env.gemini.apiKey }) : 
 const EMERGENCY = /(khó thở|co giật|ngộ độc|chảy máu|bất tỉnh|ngất|nôn ra máu|sốc|tai nạn)/i;
 export const isEmergency = (text) => EMERGENCY.test(text);
 
+// Câu chào, cảm ơn, tạm biệt: trả lời ngay, không gọi Gemini (gọi Gemini mất vài giây cho một câu "chào").
+// So khớp cả câu sau khi bỏ dấu và dấu câu, nên "Hello bệnh viện", "chào shop ạ", "cảm ơn nhé" đều nhận ra;
+// câu có hỏi thêm ("chào, giá tiêm phòng bao nhiêu") không khớp và vẫn đi qua Gemini.
+const normalize = (s) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const POLITE = '( (ban|ad|admin|shop|em|anh|chi|ca nha|moi nguoi|phong kham|benh vien|bac si|petcare|tro ly|bot|nhe|nha|nhieu|a|ah|oi))*';
+const SMALL_TALK = [
+  {
+    re: new RegExp(`^(xin chao|chao|hello|helo|hi|hii|hey|alo|a lo|chao buoi (sang|trua|chieu|toi))${POLITE}$`),
+    reply:
+      'Chào bạn, chúng tôi là trợ lý của PetCare Clinic. Chúng tôi có thể giúp gì cho bạn và bé cưng hôm nay?',
+  },
+  {
+    re: new RegExp(`^(ok |oke |vang |da )?(cam on|thanks|thank you|thank|tks|thanks you)${POLITE}$`),
+    reply: 'Không có gì ạ. Bạn cần hỗ trợ thêm gì cho bé cưng thì cứ nhắn chúng tôi nhé.',
+  },
+  {
+    re: new RegExp(`^(tam biet|bye|bye bye|goodbye|hen gap lai)${POLITE}$`),
+    reply: 'Chúc bạn và bé cưng một ngày vui vẻ. Khi cần, bạn cứ nhắn chúng tôi nhé.',
+  },
+];
+export const smallTalkReply = (text) => {
+  const t = normalize(text);
+  if (!t || t.length > 60) return null;
+  return SMALL_TALK.find((s) => s.re.test(t))?.reply ?? null;
+};
+
 const MAX_TOOL_ROUNDS = 5;
 const WEEKDAY = ['', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật'];
 

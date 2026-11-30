@@ -97,6 +97,25 @@ export const ChatModel = {
     return queryOne('SELECT * FROM messages WHERE id = ?', [r.insertId]);
   },
 
+  // Lịch sử chat của một người (tài khoản hoặc mã khách vãng lai), mới nhất trước. Bỏ các cuộc chưa có tin nào.
+  // title: câu đầu tiên khách gõ (làm tiêu đề), last_message: tin cuối cùng (xem nhanh).
+  listForOwner: ({ userId, guestKey }) =>
+    query(
+      `SELECT c.id, c.status, c.created_at, c.updated_at, c.closed_at,
+         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.sender_type = 'USER' ORDER BY m.id LIMIT 1) AS title,
+         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+         (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
+       FROM conversations c
+       WHERE ${userId ? 'c.user_id = ?' : 'c.guest_key = ? AND c.user_id IS NULL'}
+       HAVING message_count > 0
+       ORDER BY c.updated_at DESC, c.id DESC LIMIT 50`,
+      [userId || guestKey],
+    ),
+
+  // Tin nhắn mới hơn afterId (câu trả lời vừa tạo sau tin của khách)
+  messagesAfter: (conversationId, afterId) =>
+    query('SELECT * FROM messages WHERE conversation_id = ? AND id > ? ORDER BY id LIMIT 50', [conversationId, afterId]),
+
   messages: (conversationId, limit = 200) =>
     query('SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?) t ORDER BY id', [
       conversationId,

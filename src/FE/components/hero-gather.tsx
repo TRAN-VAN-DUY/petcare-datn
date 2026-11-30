@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
-import heroPets from "@/FE/assets/hero-pets.jpg";
-import petCorgi from "@/FE/assets/pet-corgi.jpg";
-import petCat from "@/FE/assets/pet-cat.jpg";
-import petVet from "@/FE/assets/pet-vet.jpg";
-import petRabbit from "@/FE/assets/pet-rabbit.jpg";
-import petSpa from "@/FE/assets/pet-spa.jpg";
-import slideGroom from "@/FE/assets/slide-groom.jpg";
+import { HERO_IMG } from "@/FE/components/hero-images";
+
+const { heroPets, petCorgi, petCat, petVet, petRabbit, petSpa, slideGroom } = HERO_IMG;
 
 type Card = {
   src: string;
@@ -169,13 +165,13 @@ export function HeroGather() {
 
     const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-gather-card]"));
     // Chỉ cho các tấm ảnh hiện dần khi ảnh đã giải mã xong, tránh khung trống khi máy đang bận
-    // (ví dụ vừa quay lại từ trang Dịch vụ nhiều ảnh). Chờ tối đa 1,5 giây rồi vẫn hiện.
+    // (ví dụ vừa quay lại từ trang Dịch vụ nhiều ảnh). Ảnh đã được tải trước từ HTML (preload) nên thường xong ngay; chờ tối đa 0,6 giây rồi vẫn hiện.
     let start = Number.POSITIVE_INFINITY;
     let cancelled = false;
     const images = nodes.map((node) => node.querySelector("img")).filter((img) => img !== null);
     void Promise.race([
       Promise.all(images.map((img) => img.decode().catch(() => undefined))),
-      new Promise((resolve) => setTimeout(resolve, 1500)),
+      new Promise((resolve) => setTimeout(resolve, 600)),
     ]).then(() => {
       if (!cancelled) start = performance.now();
     });
@@ -202,7 +198,7 @@ export function HeroGather() {
       const follow = 1 - Math.exp(-8 * frameSeconds);
       previousNow = now;
       // hiện dần các tấm ảnh khi vừa vào trang (vẫn đang tản ra)
-      const appear = easeOut(clamp01((t - 150) / 900));
+      const appear = easeOut(clamp01(t / 600)); // token story 600ms, không chờ thêm
       const r = root.getBoundingClientRect();
       const vh = window.innerHeight || 1;
       // Hero đã cuộn khuất hẳn: không cập nhật các tấm ảnh, đỡ tốn tài nguyên

@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import { ChatModel } from '../models/chatModel.js';
 import { UserModel } from '../models/userModel.js';
-import { ChatbotService, isEmergency } from './chatbotService.js';
+import { ChatbotService, isEmergency, smallTalkReply } from './chatbotService.js';
 import { MailService } from './mailService.js';
 import { customerOnline, canAccessConversation } from '../sockets/index.js';
 import { PHONE_REGEX } from './appointmentService.js';
@@ -69,6 +69,13 @@ export const ChatService = {
     return { conversation: toConversation(conv), messages };
   },
 
+  // Lịch sử chat của chính người gọi. Khách vãng lai chưa có mã khách (chưa chat lần nào) thì danh sách rỗng.
+  async ownerHistory({ user, guestKey }) {
+    if (!user && !guestKey) return [];
+    const rows = await ChatModel.listForOwner({ userId: user?.id, guestKey });
+    return rows.map((r) => ({ ...r, message_count: Number(r.message_count) }));
+  },
+
   // Khách gửi tin. Ở chế độ BOT thì chatbot trả lời; ở chế độ nhân viên thì chỉ chuyển tin.
   async sendFromCustomer(conv, user, content) {
     const text = (content || '').trim();
@@ -78,7 +85,11 @@ export const ChatService = {
 
     const userMsg = await post(conv.id, 'USER', text, { senderId: user?.id });
     if (conv.status === 'BOT') await ChatService.botReply(conv, user, text);
-    return userMsg;
+    // Trả luôn tin của khách và câu trả lời (kèm thẻ đặt lịch nếu có) để giao diện không phải gọi thêm request tải lại
+    return {
+      conversation: await ChatModel.findConversation(conv.id),
+      messages: (await ChatModel.messagesAfter(conv.id, userMsg.id - 1)).map(toMessage),
+    };
   },
 
   async botReply(conv, user, text) {
@@ -86,6 +97,10 @@ export const ChatService = {
       await post(conv.id, 'BOT', `Đây có thể là tình huống khẩn cấp. Vui lòng gọi ngay hotline ${env.clinicHotline}. Mình đang chuyển bạn sang nhân viên.`);
       return ChatService.handover(conv.id, 'Dấu hiệu cấp cứu');
     }
+
+    // Chào hỏi, cảm ơn, tạm biệt: trả lời ngay, không chờ Gemini
+    const quick = smallTalkReply(text);
+    if (quick) return post(conv.id, 'BOT', quick);
 
     // Đang đặt lịch dở: gửi kèm mô tả bản nháp để Gemini hiểu các câu như "đổi sang 3h chiều", "thêm cắt móng".
     const fresh = await ChatModel.findConversation(conv.id);
@@ -104,7 +119,7 @@ export const ChatService = {
         'Trợ lý AI đang bận, bạn thử hỏi lại sau ít phút nhé.',
         draft ? 'Lịch bạn đang đặt dở vẫn được giữ, bạn tiếp tục chọn ở thẻ phía trên.' : null,
         !draft && user?.role === 'CUSTOMER' ? 'Bạn vẫn có thể bấm "Đặt lịch" bên dưới để đặt lịch.' : null,
-        !user || user.role === 'CUSTOMER' ? 'Nếu cần gấp, bạn bấm "Gặp nhân viên tư vấn".' : null,
+        !user || user.role === 'CUSTOMER' ? `Nếu cần gấp, bạn gọi hotline ${env.clinicHotline}.` : null,
       ];
       return post(conv.id, 'BOT', tips.filter(Boolean).join(' '), { meta: { botUnavailable: true } });
     }

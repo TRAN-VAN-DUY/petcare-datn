@@ -1,5 +1,5 @@
 import { http, guestKeyStore } from "./http-client";
-import type { Conversation, Message } from "@/FE/types";
+import type { ChatBookingAction, ChatBookingResult, Conversation, Message } from "@/FE/types";
 
 export type ChatData = {
   conversation: Conversation;
@@ -9,6 +9,19 @@ export type ChatData = {
 
 /** Gửi tin có thể trả cả hội thoại kèm tin mới, hoặc chỉ một tin */
 export type SendMessageResult = { conversation?: Conversation; messages?: Message[] } | Message;
+
+/** Một cuộc trò chuyện trong lịch sử chat (GET /chat/conversations) */
+export type ChatHistoryItem = {
+  id: number;
+  status: Conversation["status"];
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  /** Câu đầu tiên khách gõ, dùng làm tiêu đề */
+  title: string | null;
+  last_message: string | null;
+  message_count: number;
+};
 
 export type GuestContact = { guestName: string; guestPhone: string };
 
@@ -38,6 +51,18 @@ export const chatService = {
       guest ?? {},
       guestHeaders(),
     ),
+  /** Khách bấm nút trên thẻ đặt lịch của chatbot; trả các tin mới (thẻ bước tiếp theo) */
+  bookingAction: (conversationId: number, body: ChatBookingAction) =>
+    http.post<ChatBookingResult>(
+      `/chat/conversations/${conversationId}/actions`,
+      body,
+      guestHeaders(),
+    ),
+  /** Lịch sử chat của chính người dùng (tài khoản hoặc khách vãng lai trên trình duyệt này), mới nhất trước */
+  history: () => http.get<ChatHistoryItem[]>("/chat/conversations", undefined, guestHeaders()),
+  /** Xem lại tin nhắn của một cuộc trò chuyện cũ */
+  conversationMessages: (conversationId: number) =>
+    http.get<ChatData>(`/chat/conversations/${conversationId}/messages`, undefined, guestHeaders()),
   close: (conversationId: number) =>
     http.post(`/chat/conversations/${conversationId}/close`, {}, guestHeaders()),
 };

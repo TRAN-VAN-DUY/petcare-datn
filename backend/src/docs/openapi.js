@@ -205,6 +205,11 @@ const paths = {
 
   // ---------- Chat ----------
   '/chat/conversations': {
+    get: op('Chat', 'Lịch sử chat của chính người gọi', {
+      auth: 'optional',
+      description: 'Các cuộc trò chuyện (có ít nhất một tin) của tài khoản đang đăng nhập, hoặc của khách vãng lai theo header `X-Guest-Key`, mới nhất trước. Mỗi mục có `title` (câu đầu tiên khách gõ), `last_message`, `message_count`.',
+      params: [{ name: 'X-Guest-Key', in: 'header', schema: { type: 'string', format: 'uuid' }, description: 'Mã khách vãng lai' }],
+    }),
     post: op('Chat', 'Mở hội thoại (lấy hội thoại đang mở hoặc tạo mới)', {
       auth: 'optional',
       description: 'Khách vãng lai: lưu `data.guestKey` và gửi header `X-Guest-Key` ở các lần sau.',
@@ -213,6 +218,11 @@ const paths = {
     }),
   },
   '/chat/conversations/{id}/messages': {
+    get: op('Chat', 'Xem lại tin nhắn của một cuộc trò chuyện', {
+      auth: 'optional',
+      description: 'Cuộc trò chuyện phải thuộc về người gọi (tài khoản hoặc mã khách vãng lai), nếu không trả 403.',
+      params: [idPath('id', 'Mã hội thoại')],
+    }),
     post: op('Chat', 'Khách gửi tin nhắn', {
       auth: 'optional',
       description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Khách cần tư vấn chuyên sâu thì chuyển sang chờ nhân viên. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',

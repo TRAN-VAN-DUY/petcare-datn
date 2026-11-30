@@ -9,6 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { startPublicCache } from "@/FE/lib/public-cache";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
@@ -131,10 +132,24 @@ function AnimatedMain() {
   );
 }
 
+// Tải lại trang: xóa vị trí cuộn TanStack Router lưu trong sessionStorage (khóa "tsr-scroll-restoration-..."),
+// tắt việc trình duyệt tự khôi phục vị trí, rồi cuộn lên đầu (thêm một lần sau khi tải xong ảnh, phòng trình duyệt cuộn lại).
+const RELOAD_TO_TOP = `(function(){try{
+var nav=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];
+if(!nav||nav.type!=="reload")return;
+for(var i=sessionStorage.length-1;i>=0;i--){var k=sessionStorage.key(i);if(k&&k.indexOf("tsr-scroll-restoration")===0)sessionStorage.removeItem(k);}
+if("scrollRestoration" in history)history.scrollRestoration="manual";
+window.scrollTo(0,0);
+window.addEventListener("load",function(){window.scrollTo(0,0);});
+}catch(e){}})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="vi" suppressHydrationWarning>
       <head>
+        {/* Bấm tải lại trang (F5) thì luôn về đầu trang. Chạy trước khi router tải để xóa vị trí cuộn router đã lưu;
+            nút Back/Forward và nút "Quay lại" vẫn giữ vị trí cũ như bình thường. */}
+        <script dangerouslySetInnerHTML={{ __html: RELOAD_TO_TOP }} />
         <HeadContent />
       </head>
       <body>
@@ -153,6 +168,8 @@ function RootComponent() {
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
   useScrollReveal(!isPortal);
+  // Tải lại trang: hiện ngay dữ liệu công khai lần trước (số liệu, dịch vụ, giới thiệu) trong lúc chờ API
+  useEffect(() => startPublicCache(queryClient), [queryClient]);
 
   if (isPortal) {
     return (

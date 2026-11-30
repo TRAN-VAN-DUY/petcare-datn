@@ -107,7 +107,8 @@ async function request<T>(
 }
 
 export const http = {
-  get: <T>(path: string, query?: Query) => request<T>("GET", path, { query }),
+  get: <T>(path: string, query?: Query, headers?: Record<string, string>) =>
+    request<T>("GET", path, { query, headers }),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>("POST", path, { body: body ?? {}, headers }),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body: body ?? {} }),

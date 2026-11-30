@@ -8,6 +8,13 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 
+// Windows: terminal (ví dụ VS Code) có thể mở dự án với ổ đĩa chữ thường "c:\dev\...", trong khi Vite gọi tên file
+// là "C:/dev/...". Bộ tách trang của TanStack Router so khớp đường dẫn phân biệt hoa/thường nên không nhận ra file
+// route nào và gộp cả web thành một file JS 1,7 MB. Chuẩn hóa ổ đĩa thành chữ hoa để build luôn tách theo trang.
+if (process.platform === "win32" && /^[a-z]:/.test(process.cwd())) {
+  process.chdir(process.cwd()[0]!.toUpperCase() + process.cwd().slice(1));
+}
+
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
 // Dev: chuyển /api sang backend thật (cùng địa chỉ với VITE_API_BASE_URL) để tránh CORS

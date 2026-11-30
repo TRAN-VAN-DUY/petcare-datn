@@ -1,0 +1,114 @@
+' Hình 4a. Controller gọi nhóm Service nào (UML component)
+' Nhãn trên mũi tên: các service cụ thể được gọi (bỏ hậu tố "Service")
+' Xem trong VS Code: Alt+D. Xuất ảnh: Ctrl+Shift+P → "PlantUML: Export Current Diagram"
+
+@startuml 4a-controller-goi-service
+!pragma layout smetana
+top to bottom direction
+title Hình 4a. Controller gọi các nhóm Service
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam ArrowColor #3C4855
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #475569
+skinparam nodesep 30
+skinparam ranksep 110
+skinparam rectangle {
+  BackgroundColor #F2FAF7
+  BorderColor #0C8E6C
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #3C4855
+}
+
+' ---------- Hàng trên: Controllers ----------
+component "auth\nController" as cAuth
+component "profile\nController" as cProfile
+component "public\nController" as cPublic
+component "customer\nController" as cCustomer
+component "admin\nController" as cAdmin
+component "doctor\nController" as cDoctor
+component "staff\nController" as cStaff
+component "chat\nController" as cChat
+component "payment\nController" as cPayment
+component "upload\nController" as cUpload
+
+' ---------- Hàng dưới: nhóm Service ----------
+rectangle GAuth [
+  **Xác thực**
+  ----
+  authService
+]
+rectangle GKH [
+  **Khách hàng**
+  ----
+  userService
+  petService
+  favoriteService
+  reviewService
+]
+rectangle GND [
+  **Nội dung công khai**
+  ----
+  homeService
+  catalogService
+  contentService
+]
+rectangle GLH #D9F2E8 [
+  **Lịch hẹn & thanh toán**
+  ----
+  appointmentService
+  scheduleService
+  leaveService
+  paymentService
+]
+rectangle GHT [
+  **Hạ tầng dùng chung**
+  ----
+  notificationService
+  uploadService
+]
+rectangle GChat [
+  **Chat**
+  ----
+  chatService
+]
+
+' Giữ thứ tự trái → phải cho gọn
+cAuth -[hidden]right- cProfile
+cProfile -[hidden]right- cPublic
+cPublic -[hidden]right- cCustomer
+cCustomer -[hidden]right- cAdmin
+cAdmin -[hidden]right- cDoctor
+cDoctor -[hidden]right- cStaff
+cStaff -[hidden]right- cChat
+cChat -[hidden]right- cPayment
+cPayment -[hidden]right- cUpload
+GAuth -[hidden]right- GKH
+GKH -[hidden]right- GND
+GND -[hidden]right- GLH
+GLH -[hidden]right- GHT
+GHT -[hidden]right- GChat
+
+' ---------- Đường gọi ----------
+cAuth --> GAuth : auth
+cProfile --> GKH : user
+cPublic --> GKH : user, review
+cPublic --> GND : home, catalog, content
+cPublic --> GLH : appointment
+cCustomer --> GKH : user, pet,\nfavorite, review
+cCustomer --> GLH : appointment, payment
+cCustomer --> GHT : notification
+cAdmin --> GKH : user, pet, review
+cAdmin --> GND : catalog, content
+cAdmin --> GLH : appointment,\nschedule, leave
+cDoctor --> GLH : appointment,\nschedule, leave
+cDoctor --> GHT : notification
+cStaff --> GLH : appointment,\npayment, schedule
+cStaff --> GChat : chat
+cChat --> GChat : chat
+cPayment --> GLH : payment\n(webhook)
+cUpload --> GHT : upload
+@enduml

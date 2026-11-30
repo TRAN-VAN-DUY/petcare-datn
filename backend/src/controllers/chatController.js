@@ -41,6 +41,16 @@ export const ChatController = {
     ok(res, { conversation: conv, messages: await ChatService.messages(conv.id), guestKey });
   },
 
+  // GET /api/chat/conversations: lịch sử chat của chính người gọi (tài khoản hoặc mã khách vãng lai)
+  history: async (req, res) =>
+    ok(res, await ChatService.ownerHistory({ user: req.user, guestKey: req.user ? null : guestKeyFromRequest(req) })),
+
+  // GET /api/chat/conversations/:id/messages: xem lại tin nhắn của một cuộc trò chuyện (phải thuộc về người gọi)
+  async conversationMessages(req, res) {
+    const conv = await loadOwnConversation(req);
+    ok(res, { conversation: conv, messages: await ChatService.messages(conv.id) });
+  },
+
   async send(req, res) {
     const conv = await loadOwnConversation(req);
     ok(res, await ChatService.sendFromCustomer(conv, req.user, req.body.content));

@@ -4,6 +4,7 @@ import { ArrowRight, Newspaper, Sparkles } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { CountUp } from "@/FE/components/motion-extra";
 import { HeroGather } from "@/FE/components/hero-gather";
+import { HERO_IMAGE_URLS } from "@/FE/components/hero-images";
 import { DirectorSlider } from "@/FE/components/director-slider";
 import { ReviewMarquee } from "@/FE/components/customer/review-marquee";
 import { useCategories, useHome, useServices } from "@/FE/hooks/queries/use-public";
@@ -28,6 +29,13 @@ export const Route = createFileRoute("/")({
         content: "Đặt lịch khám, spa, tiêm phòng cho thú cưng chỉ trong vài bước.",
       },
     ],
+    // Tải trước ảnh phần đầu trang ngay khi đọc HTML, không chờ JavaScript chạy xong mới tải
+    links: HERO_IMAGE_URLS.map((href) => ({
+      rel: "preload",
+      as: "image",
+      href,
+      fetchPriority: "high" as const,
+    })),
   }),
   component: Home,
 });

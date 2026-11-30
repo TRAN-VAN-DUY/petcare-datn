@@ -253,6 +253,102 @@ export type Message = {
   sender_type: "USER" | "BOT" | "STAFF" | "SYSTEM";
   content: string;
   created_at: string;
+  /** Dữ liệu kèm tin nhắn: thẻ đặt lịch của chatbot, dịch vụ được nhắc tới… */
+  meta?: ChatMeta | null;
+};
+
+/* ---------- Đặt lịch trong khung chat (chatBookingService) ---------- */
+
+export type ChatPet = {
+  id: number;
+  name: string;
+  species: string;
+  breed: string | null;
+  avatarUrl: string | null;
+};
+export type ChatDoctor = {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  experienceYears: number | null;
+};
+export type ChatServiceItem = {
+  id: number;
+  name: string;
+  categoryName?: string;
+  price: number;
+  durationMinutes: number;
+  imageUrl?: string | null;
+};
+
+/** Thẻ chatbot gửi theo từng bước; type cho biết thẻ nào */
+export type ChatCard =
+  | { type: "pick_services"; services: ChatServiceItem[]; selected: number[] }
+  | { type: "pick_pet"; pets: ChatPet[] }
+  | { type: "pick_date"; minDate: string; maxDate: string; closedWeekdays: number[] }
+  | {
+      type: "pick_slot";
+      date: string;
+      totalDuration: number;
+      slots: { time: string; doctorCount: number }[];
+      suggested: string[];
+    }
+  | { type: "pick_doctor"; date: string; startTime: string; doctors: ChatDoctor[] }
+  | { type: "pick_payment"; options: { value: "ONLINE" | "COUNTER"; label: string }[] }
+  | { type: "need_contact"; phone: string | null; address: string | null }
+  | {
+      type: "summary";
+      services: ChatServiceItem[];
+      pet: ChatPet;
+      date: string;
+      startTime: string;
+      totalDuration: number;
+      doctor: ChatDoctor;
+      paymentMethod: "ONLINE" | "COUNTER";
+      paymentLabel: string;
+      phone: string;
+      address: string;
+      note: string | null;
+      totalAmount: number;
+    }
+  | ({ type: "payment_qr"; appointmentId: number } & Partial<PaymentQr>)
+  | { type: "booked"; appointmentId: number; paymentStatus: string; link: string }
+  | { type: "no_pet"; link: string }
+  | { type: "booking_cancelled" };
+
+export type ChatMeta =
+  | ChatCard
+  | {
+      type?: undefined;
+      serviceIds?: number[];
+      requireLogin?: boolean;
+      botUnavailable?: boolean;
+      staffName?: string;
+      action?: string;
+    };
+
+/** Thao tác khi khách bấm nút trên thẻ (POST /chat/conversations/:id/actions) */
+export type ChatBookingAction =
+  | { action: "start"; serviceIds?: number[] }
+  | { action: "pick_services"; serviceIds: number[] }
+  | { action: "pick_pet"; petId: number }
+  | { action: "pick_date"; date: string }
+  | { action: "pick_slot"; startTime: string }
+  | { action: "pick_doctor"; doctorId: number }
+  | { action: "pick_payment"; paymentMethod: "ONLINE" | "COUNTER" }
+  | { action: "set_contact"; phone: string; address: string }
+  | {
+      action: "edit";
+      field: "services" | "pet" | "date" | "slot" | "doctor" | "payment" | "contact";
+    }
+  | { action: "confirm" }
+  | { action: "check_payment" }
+  | { action: "cancel" };
+
+export type ChatBookingResult = {
+  draft: unknown;
+  messages: Message[];
+  paymentStatus?: "PAID" | "UNPAID" | string;
 };
 
 export type HomeContent = { content_key: string; title: string; body: string };

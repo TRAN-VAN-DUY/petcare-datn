@@ -14,7 +14,7 @@ import { chatService, type GuestContact } from "@/FE/services/chat.service";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { publicKeys } from "@/FE/hooks/queries/use-public";
 import { ApiError } from "@/FE/lib/errors";
-import type { PetInput } from "@/FE/types";
+import type { ChatBookingAction, PetInput } from "@/FE/types";
 
 export type {
   AppointmentFilters,
@@ -304,6 +304,41 @@ export function useRequestStaffMutation() {
   return useMutation({
     mutationFn: ({ conversationId, guest }: { conversationId: number; guest?: GuestContact }) =>
       chatService.requestStaff(conversationId, guest),
+  });
+}
+
+/** Bấm nút trên thẻ đặt lịch trong khung chat */
+export function useChatBookingActionMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, body }: { conversationId: number; body: ChatBookingAction }) =>
+      chatService.bookingAction(conversationId, body),
+    onSuccess: (_data, { body }) => {
+      // Đặt xong (hoặc đã thanh toán) thì làm mới lịch hẹn, giờ trống và chuông thông báo
+      if (body.action === "confirm" || body.action === "check_payment") {
+        void qc.invalidateQueries({ queryKey: customerKeys.allAppointments });
+        void qc.invalidateQueries({ queryKey: publicKeys.allBookingSlots });
+      }
+    },
+  });
+}
+
+/** Lịch sử chat của người dùng; chỉ tải khi mở mục Lịch sử trong khung chat */
+export function useChatHistory(enabled: boolean) {
+  return useQuery({
+    queryKey: ["chat-history"],
+    queryFn: () => chatService.history(),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** Tin nhắn của một cuộc trò chuyện cũ (xem lại, không gửi tiếp được) */
+export function useChatConversation(conversationId: number | null) {
+  return useQuery({
+    queryKey: ["chat-conversation", conversationId],
+    queryFn: () => chatService.conversationMessages(conversationId!),
+    enabled: conversationId !== null,
   });
 }
 

@@ -1,0 +1,142 @@
+' Hình 4b. Phụ thuộc giữa các Service và dịch vụ bên ngoài (UML component)
+' Xếp theo tầng: trên gọi xuống dưới. Nét liền = import và gọi hàm; nét đứt = gọi ngược chiều.
+' Xem trong VS Code: Alt+D. Xuất ảnh: Ctrl+Shift+P → "PlantUML: Export Current Diagram"
+
+@startuml 4b-phu-thuoc-giua-service
+!pragma layout smetana
+top to bottom direction
+title Hình 4b. Phụ thuộc giữa các Service
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam ArrowColor #3C4855
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #475569
+skinparam nodesep 40
+skinparam ranksep 70
+skinparam component {
+  BackgroundColor #F2FAF7
+  BorderColor #0C8E6C
+}
+skinparam rectangle {
+  BackgroundColor #F7F9FA
+  BorderColor #B9C4CC
+}
+skinparam NoteBackgroundColor #FFF8E6
+skinparam NoteBorderColor #C9A55A
+
+' ---------- Luồng chung: phía trên ----------
+rectangle "**Frontend (React)**\nTrình duyệt của khách, bác sĩ, y tá, admin" as FE #E8F1FB
+rectangle "**Routes → Middleware → Controllers**\nNhận request, xác thực, phân quyền" as CTRL #FFFFFF
+
+' ---------- Tầng Service (phần chi tiết) ----------
+rectangle "Tầng Service" as SVC {
+  ' Tầng 1: service dùng lại service khác
+  component "chatService" as chat
+  component "userService" as user
+  component "petService" as pet
+  component "reviewService" as review
+  component "paymentService" as pay
+
+  ' Tầng 2: trung tâm nghiệp vụ
+  component "appointmentService" as appt #CDEFE2
+
+  ' Tầng 3: service nền
+  component "chatbotService" as bot
+  component "availabilityService" as avail
+  component "authService" as auth
+  component "notificationService" as notif
+  component "mailService" as mail
+
+  ' Tầng 4: hạ tầng thấp nhất
+  component "jwtService" as jwt
+  component "sessionCache" as cache
+  component "Socket.IO" as sock #FFFFFF
+
+  ' Service độc lập: chỉ gọi Model, không gọi service khác
+  rectangle "Service độc lập (chỉ gọi Model)" as IND {
+    component "scheduleService" as sched
+    component "leaveService" as leave
+    component "catalogService" as catalog
+    component "contentService" as content
+    component "homeService" as home
+    component "favoriteService" as fav
+    component "uploadService" as upload
+  }
+}
+
+' ---------- Luồng chung: phía dưới ----------
+rectangle "**Models**\nCâu lệnh SQL có tham số" as MODEL #FFFFFF
+database "**MySQL**" as DB
+
+' ---------- Dịch vụ bên ngoài ----------
+cloud "Gemini API" as xGemini
+cloud "Google Identity" as xGoogle
+cloud "Gmail SMTP / Brevo" as xMail
+cloud "payOS / SePay" as xPay
+cloud "Cloudinary" as xCloud
+
+' ---------- Luồng từ trên xuống dưới ----------
+FE --> CTRL : HTTP / REST (JSON)
+CTRL --> SVC : gọi hàm
+SVC --> MODEL : gọi hàm
+MODEL --> DB : SQL
+
+' Giữ thứ tự trong hàng
+chat -[hidden]right- user
+user -[hidden]right- pet
+pet -[hidden]right- review
+review -[hidden]right- pay
+bot -[hidden]right- avail
+avail -[hidden]right- auth
+auth -[hidden]right- notif
+notif -[hidden]right- mail
+sched -[hidden]right- leave
+leave -[hidden]right- catalog
+catalog -[hidden]right- content
+content -[hidden]right- home
+home -[hidden]right- fav
+fav -[hidden]right- upload
+
+' ---------- Tầng 1 → Tầng 2 ----------
+chat --> appt : PHONE_REGEX
+user --> appt
+pet --> appt
+review --> appt
+pay --> appt
+
+' ---------- Gọi tắt xuống tầng 3 ----------
+chat --> bot
+chat --> mail
+user --> auth : thu hồi phiên
+review --> notif
+pay --> notif
+pay --> mail
+
+' ---------- Tầng 2 → Tầng 3 ----------
+appt --> avail : tính giờ trống
+appt --> auth : làm mới cache
+appt --> notif
+appt --> mail
+appt ..> pay : syncWithProvider\n(phụ thuộc vòng)
+
+' ---------- Tầng 3 → Tầng 4 ----------
+auth --> jwt
+auth --> cache
+notif --> sock : đẩy thông báo
+chat --> sock : đẩy tin nhắn
+sock ..> auth : xác thực kết nối
+
+' ---------- Ra bên ngoài ----------
+bot --> xGemini
+auth --> xGoogle
+mail --> xMail
+pay --> xPay
+upload --> xCloud
+
+note right of appt
+  Trung tâm nghiệp vụ: 5 service
+  ở tầng trên dùng lại hàm
+  getOwnAppointment, getAppointmentDetail.
+end note
+@enduml
