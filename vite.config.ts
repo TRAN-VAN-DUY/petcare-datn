@@ -71,6 +71,9 @@ export default defineConfig({
       },
     },
   },
+  // Deploy lên Render (Node): build ra server Node ở .output/server/index.mjs thay vì Cloudflare Worker
+  // (mặc định của @lovable.dev/vite-tanstack-config). Chạy bằng: npm start
+  nitro: { preset: "node-server" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
