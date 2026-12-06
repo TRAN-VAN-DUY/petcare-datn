@@ -99,7 +99,9 @@ Luồng hiển thị: URL → router tìm route → layout gốc → component t
 | Khách hàng | `/api/me/*` | Thú cưng, đặt lịch, thanh toán, yêu thích, đánh giá |
 | Bác sĩ | `/api/doctor/*` | Lịch làm, ghi hồ sơ khám, đăng ký nghỉ |
 | Y tá | `/api/staff/*` | Check-in, thu tiền tại quầy, chuông thông báo lịch hủy |
-| Admin | `/api/admin/*` | Tài khoản, dịch vụ, lịch làm, duyệt nghỉ, thống kê |
+| Admin | `/api/admin/*`, `/api/staff/*`, `/api/me/*` | Tài khoản, dịch vụ, lịch làm, duyệt nghỉ, thống kê; dùng được chức năng của y tá và của khách |
+
+Admin vừa là quản trị vừa là khách: đăng nhập xong vào trang quản trị trước, bấm "Về trang chủ" thì dùng trang khách như một khách hàng (thú cưng, dịch vụ đã chọn, đặt lịch của chính mình). Bác sĩ, y tá thì chỉ dùng cổng riêng, mở trang khách sẽ bị chuyển về cổng.
 
 Mỗi nhóm gắn `requireAuth` và `requireRole(...)` **một lần cho cả nhóm route**, nên không thể quên kiểm quyền ở một API lẻ.
 

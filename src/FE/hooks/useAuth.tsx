@@ -110,10 +110,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 /**
  * Được dùng các trang của khách (dịch vụ đã chọn, đặt lịch, thú cưng, hồ sơ khám…).
  * Admin cũng xem được vì đang ở trang người dùng. Bác sĩ, y tá dùng cổng riêng.
- * Lưu ý: backend phải cho ADMIN gọi /me/* thì admin mới có dữ liệu (xem backend/src/routes/index.js).
+ * Backend cho cả CUSTOMER và ADMIN gọi /me/* (backend/src/routes/index.js): admin vừa là quản trị vừa là khách.
  */
 export function canUseCustomerPages(user: Pick<AuthUser, "role"> | null | undefined) {
   return user?.role === "CUSTOMER" || user?.role === "ADMIN";
+}
+
+/**
+ * Cổng riêng của bác sĩ, y tá. Hai vai trò này chỉ dùng cổng của mình, không xem trang của khách
+ * (layout gốc tự chuyển về đây). Vai trò khác trả null.
+ */
+export function staffPortalPath(user: Pick<AuthUser, "role"> | null | undefined) {
+  if (user?.role === "DOCTOR") return "/bac-si" as const;
+  if (user?.role === "NURSE") return "/y-ta" as const;
+  return null;
 }
 
 export function useAuth() {

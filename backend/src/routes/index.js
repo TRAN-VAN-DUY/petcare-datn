@@ -46,8 +46,9 @@ r.post('/chat/conversations/:id/close', optionalAuth, h(ChatController.close));
 r.post('/uploads/image', requireAuth, UploadController.parse, h(UploadController.image));
 
 // ---- Khách (chủ thú cưng) ----
+// Admin vừa là quản trị vừa là khách: dùng được mọi chức năng của khách với chính tài khoản của mình.
 const customer = Router();
-customer.use(requireAuth, requireRole('CUSTOMER'));
+customer.use(requireAuth, requireRole('CUSTOMER', 'ADMIN'));
 customer.put('/profile', h(CustomerController.updateProfile));
 customer.get('/pets', h(CustomerController.listPets));
 customer.post('/pets', h(CustomerController.createPet));

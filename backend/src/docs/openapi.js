@@ -70,7 +70,7 @@ const CHAT_HISTORY_FILTERS = [
   q('page', 'Trang, bắt đầu từ 1', { type: 'integer', default: 1 }),
   q('pageSize', 'Số dòng mỗi trang (tối đa 100)', { type: 'integer', default: 20 }),
 ];
-const ROLE_NOTE = { CUSTOMER: 'Khách (CUSTOMER)', DOCTOR: 'Bác sĩ (DOCTOR)', STAFF: 'Y tá hoặc Admin', ADMIN: 'Admin' };
+const ROLE_NOTE = { CUSTOMER: 'Khách (CUSTOMER) hoặc Admin', DOCTOR: 'Bác sĩ (DOCTOR)', STAFF: 'Y tá hoặc Admin', ADMIN: 'Admin' };
 
 // op: một API. auth: undefined (không cần), 'optional', 'login' hoặc vai trò trong ROLE_NOTE.
 function op(tag, summary, { description = '', params, requestBody, auth, data, responses = {} } = {}) {

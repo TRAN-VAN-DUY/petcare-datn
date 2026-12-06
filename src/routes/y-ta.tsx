@@ -24,7 +24,7 @@ import {
   useStaffWeek,
   useStaffWeekAppointments,
 } from "@/FE/hooks/queries/use-staff";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { staffPortalPath, useAuth } from "@/FE/hooks/useAuth";
 import { toDateKey } from "@/FE/lib/staff-format";
 import type { AppointmentRow } from "@/FE/types";
 
@@ -107,7 +107,12 @@ function NursePortalPage() {
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Button asChild className="min-h-11 bg-primary text-white hover:bg-primary/90">
-              <Link to="/">Về trang chủ</Link>
+              {/* Bác sĩ, y tá về cổng của mình; không dẫn sang trang của khách */}
+              {staffPortalPath(authUser) ? (
+                <Link to={staffPortalPath(authUser)!}>Về trang của tôi</Link>
+              ) : (
+                <Link to="/">Về trang chủ</Link>
+              )}
             </Button>
             <Button
               type="button"
@@ -137,7 +142,8 @@ function NursePortalPage() {
 
   const handleSignOut = async () => {
     await signOut();
-    void navigate({ to: "/" });
+    // Ở lại cổng y tá (hiện màn đăng nhập), không chuyển sang trang của khách
+    void navigate({ to: "/y-ta" });
   };
 
   return (

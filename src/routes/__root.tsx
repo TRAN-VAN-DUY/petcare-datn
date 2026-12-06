@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useNavigate,
   useRouter,
   useRouterState,
   HeadContent,
@@ -13,7 +14,7 @@ import { startPublicCache } from "@/FE/lib/public-cache";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
-import { AuthProvider } from "@/FE/hooks/useAuth";
+import { AuthProvider, staffPortalPath, useAuth } from "@/FE/hooks/useAuth";
 import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
 import { SiteHeader } from "@/FE/components/layout/site-header";
 import { AnnouncementBar } from "@/FE/components/layout/announcement-bar";
@@ -160,6 +161,20 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Bác sĩ, y tá chỉ dùng cổng của mình: mở bất kỳ trang nào của khách (trang chủ, dịch vụ, đặt lịch...)
+ * thì chuyển ngay về /bac-si hoặc /y-ta, không hiện trang khách.
+ */
+function CustomerSiteGate({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const portal = staffPortalPath(user);
+  useEffect(() => {
+    if (portal) void navigate({ to: portal, replace: true });
+  }, [portal, navigate]);
+  return portal ? null : <>{children}</>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -185,17 +200,19 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ScrollProgress />
-        <CursorGlow />
-        <div className="relative z-10 flex min-h-screen flex-col">
-          {/* Hoạ tiết dễ thương ở hai bên lề trống của trang (chỉ màn rộng) */}
-          <GutterDoodles />
-          <AnnouncementBar />
-          <SiteHeader />
-          <AnimatedMain />
-          <SiteFooter />
-        </div>
-        <ChatWidget />
+        <CustomerSiteGate>
+          <ScrollProgress />
+          <CursorGlow />
+          <div className="relative z-10 flex min-h-screen flex-col">
+            {/* Hoạ tiết dễ thương ở hai bên lề trống của trang (chỉ màn rộng) */}
+            <GutterDoodles />
+            <AnnouncementBar />
+            <SiteHeader />
+            <AnimatedMain />
+            <SiteFooter />
+          </div>
+          <ChatWidget />
+        </CustomerSiteGate>
         <Toaster position="top-right" richColors />
       </AuthProvider>
     </QueryClientProvider>

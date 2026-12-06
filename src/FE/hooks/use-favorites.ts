@@ -12,7 +12,7 @@ const NO_SERVICES: Service[] = [];
 
 /**
  * "Dịch vụ đã chọn" (đặc tả 3.1.5) của tài khoản khách đang đăng nhập, dùng chung cho mọi trang.
- * API: GET/POST /me/favorites, DELETE /me/favorites/{serviceId}. Chỉ tài khoản Khách dùng được.
+ * API: GET/POST /me/favorites, DELETE /me/favorites/{serviceId}. Khách và Admin dùng được.
  * Đặt lịch xong danh sách vẫn giữ nguyên để dùng lại cho bé cưng khác.
  */
 export function useFavorites() {

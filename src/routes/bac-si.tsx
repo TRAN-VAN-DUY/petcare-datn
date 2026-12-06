@@ -22,7 +22,7 @@ import { LeaveDialog } from "@/FE/components/doctor/leave-dialog";
 import { StaffLoginCard } from "@/FE/components/portal/staff-login-card";
 import { Button } from "@/FE/components/ui/button";
 import { useDoctorAppointments, useDoctorWeek } from "@/FE/hooks/queries/use-doctor";
-import { useAuth } from "@/FE/hooks/useAuth";
+import { staffPortalPath, useAuth } from "@/FE/hooks/useAuth";
 
 export const Route = createFileRoute("/bac-si")({
   // Tab nằm trên URL (?tab=...) để khi mở hồ sơ rồi quay lại vẫn đúng tab cũ.
@@ -114,7 +114,12 @@ function DoctorPortalPage() {
           <p className="mt-3 text-sm text-slate-700">Trang này dành riêng cho vai trò bác sĩ.</p>
           <div className="mt-6 flex justify-center gap-3">
             <Button asChild className="min-h-11 bg-primary text-white hover:bg-primary/90">
-              <Link to="/">Về trang chủ</Link>
+              {/* Bác sĩ, y tá về cổng của mình; không dẫn sang trang của khách */}
+              {staffPortalPath(user) ? (
+                <Link to={staffPortalPath(user)!}>Về trang của tôi</Link>
+              ) : (
+                <Link to="/">Về trang chủ</Link>
+              )}
             </Button>
             <Button
               type="button"
@@ -143,7 +148,8 @@ function DoctorPortalPage() {
 
   const handleSignOut = async () => {
     await signOut();
-    void navigate({ to: "/" });
+    // Ở lại cổng bác sĩ (hiện màn đăng nhập), không chuyển sang trang của khách
+    void navigate({ to: "/bac-si" });
   };
 
   const openLeaveDialog = () => setLeaveDialogOpen(true);
