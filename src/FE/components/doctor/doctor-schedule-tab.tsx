@@ -1,7 +1,8 @@
 import { PlaneTakeoff, Printer } from "lucide-react";
 import { useState } from "react";
 import { AdminButton, Panel } from "@/FE/components/admin/admin-ui";
-import { Timetable, WeekPicker } from "@/FE/components/admin/timetable";
+import { Timetable } from "@/FE/components/admin/timetable";
+import { WeekSelect } from "@/FE/components/portal/staff-table";
 import { AppointmentPopup } from "@/FE/components/doctor/appointment-popup";
 import {
   addDays,
@@ -52,13 +53,9 @@ export function DoctorScheduleTab({
         </h2>
       </div>
 
-      {/* Thanh lọc và thời khoá biểu dùng chung với trang admin */}
-      <Panel bodyClassName="flex flex-wrap items-center gap-2">
-        <WeekPicker
-          monday={scheduleMonday}
-          setMonday={setScheduleMonday}
-          className="min-w-0 flex-1 sm:flex-none"
-        />
+      {/* Thanh lọc trải hết chiều ngang: tuần | về tuần này | in | đăng kí nghỉ */}
+      <Panel bodyClassName="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center">
+        <WeekSelect monday={scheduleMonday} setMonday={setScheduleMonday} />
         <AdminButton
           variant="secondary"
           className="shrink-0 whitespace-nowrap"
@@ -66,14 +63,12 @@ export function DoctorScheduleTab({
         >
           Tuần này
         </AdminButton>
-        <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <AdminButton variant="secondary" icon={Printer} onClick={() => window.print()}>
-            In
-          </AdminButton>
-          <AdminButton icon={PlaneTakeoff} onClick={onOpenLeave}>
-            Đăng kí lịch nghỉ
-          </AdminButton>
-        </div>
+        <AdminButton variant="secondary" icon={Printer} onClick={() => window.print()}>
+          In
+        </AdminButton>
+        <AdminButton icon={PlaneTakeoff} onClick={onOpenLeave}>
+          Đăng kí lịch nghỉ
+        </AdminButton>
       </Panel>
 
       <Timetable

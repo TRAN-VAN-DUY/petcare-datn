@@ -1,58 +1,54 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Clock3, X } from "lucide-react";
+import { CalendarX2, FileText, SearchX } from "lucide-react";
 import { type Dispatch, type SetStateAction } from "react";
-import { AdminButton, Panel, SearchBox, fieldClass } from "@/FE/components/admin/admin-ui";
 import {
-  addDays,
-  createDateKey,
-  formatDayMonth,
-  parseDateKey,
-  weekdayLabels,
+  ClearFiltersButton,
+  DataTable,
+  ErrorBlock,
+  LoadingBlock,
+  Pagination,
+  Panel,
+  SearchBox,
+  SttCell,
+  TableEmptyRow,
+  rowProps,
+  sttThClass,
+  tdClass,
+  thClass,
+  trClass,
+  usePaged,
+} from "@/FE/components/admin/admin-ui";
+import {
+  defaultDoctorAppointmentFilter,
   type AppointmentFilter,
   type AppointmentView,
-  type UpcomingAppointment,
 } from "@/FE/components/doctor/doctor-portal-model";
-import { Button } from "@/FE/components/ui/button";
-import { Card, CardContent } from "@/FE/components/ui/card";
-import { formatDateTime } from "@/FE/lib/format";
-import { dateKeyOf } from "@/FE/lib/staff-format";
+import { inRange, presetOf, sortByStart } from "@/FE/components/nurse/nurse-format";
+import {
+  AppointmentStatusPill,
+  DateRangeFilter,
+  OwnerCell,
+  PaymentStatusPill,
+  PetCell,
+  TimeCell,
+} from "@/FE/components/portal/staff-table";
+import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
+import type { AppointmentRow } from "@/FE/types";
 
-/** Lọc theo tên bé/chủ và khoảng ngày, rồi gom lịch hẹn liên tiếp cùng ngày thành nhóm */
-function groupAppointmentsByDay(items: UpcomingAppointment[], filter: AppointmentFilter) {
-  const keyword = filter.search.trim().toLowerCase();
-  const filtered = items.filter((item) => {
-    const dateKey = dateKeyOf(item.scheduled_at);
-    const matchesName =
-      !keyword ||
-      (item.pets?.name ?? "").toLowerCase().includes(keyword) ||
-      (item.profiles?.full_name ?? "").toLowerCase().includes(keyword);
-    const matchesFrom = !filter.from || dateKey >= filter.from;
-    const matchesTo = !filter.to || dateKey <= filter.to;
-    return matchesName && matchesFrom && matchesTo;
-  });
-  return filtered.reduce<Array<{ key: string; items: UpcomingAppointment[] }>>((groups, item) => {
-    const key = dateKeyOf(item.scheduled_at);
-    const lastGroup = groups[groups.length - 1];
-    if (lastGroup && lastGroup.key === key) {
-      lastGroup.items.push(item);
-    } else {
-      groups.push({ key, items: [item] });
-    }
-    return groups;
-  }, []);
-}
-
-// Tab Lịch hẹn khám bệnh: mục Sắp tới (chưa hoàn thành) hoặc Đã hoàn thành (mới nhất trước), chọn ở menu bên trái. Có thanh lọc và nhóm theo ngày.
+/**
+ * Tab Lịch hẹn khám bệnh của bác sĩ: bảng như trang admin (hàng tên cột cố định, cuộn bên trong, phân trang).
+ * Mục Sắp tới (chưa hoàn thành) hoặc Đã hoàn thành (mới nhất trước), chọn ở menu bên trái. Mở ra là tuần này.
+ */
 export function DoctorAppointmentsTab({
   appointments,
   view,
   filter,
   setFilter,
-  loading: appointmentsLoading,
-  error: appointmentsError,
+  loading,
+  error,
 }: {
-  appointments: UpcomingAppointment[];
+  appointments: AppointmentRow[];
   view: AppointmentView;
   filter: AppointmentFilter;
   setFilter: Dispatch<SetStateAction<AppointmentFilter>>;
@@ -60,27 +56,28 @@ export function DoctorAppointmentsTab({
   error: boolean;
 }) {
   const navigate = useNavigate();
-  const { search: appointmentSearch, from: appointmentFrom, to: appointmentTo } = filter;
-  const setAppointmentSearch = (search: string) =>
-    setFilter((previous) => ({ ...previous, search }));
-  const setAppointmentFrom = (from: string) => setFilter((previous) => ({ ...previous, from }));
-  const setAppointmentTo = (to: string) => setFilter((previous) => ({ ...previous, to }));
-
-  // Sắp tới: lịch chưa hoàn thành, theo thứ tự thời gian. Đã hoàn thành: toàn bộ lịch đã xong, mới nhất trước.
   const isCompletedView = view === "completed";
+  const sorted = sortByStart(appointments.filter((a) => a.status !== "CANCELLED"));
   const viewItems = isCompletedView
-    ? appointments.filter((item) => item.status === "COMPLETED").reverse()
-    : appointments.filter((item) => item.status !== "COMPLETED");
-  const appointmentGroups = groupAppointmentsByDay(viewItems, filter);
-
-  const todayKey = createDateKey(new Date());
-  const tomorrowKey = createDateKey(addDays(parseDateKey(todayKey), 1));
-  const formatGroupLabel = (key: string) => {
-    if (key === todayKey) return "Hôm nay";
-    if (key === tomorrowKey) return "Ngày mai";
-    const date = parseDateKey(key);
-    return `${weekdayLabels[(date.getDay() + 6) % 7]}, ${formatDayMonth(date)}/${date.getFullYear()}`;
-  };
+    ? sorted.filter((a) => a.status === "COMPLETED").reverse()
+    : sorted.filter((a) => a.status !== "COMPLETED");
+  const keyword = filter.search.trim().toLowerCase();
+  const rows = viewItems.filter(
+    (a) =>
+      (!keyword ||
+        a.pet_name.toLowerCase().includes(keyword) ||
+        a.customer_name.toLowerCase().includes(keyword)) &&
+      inRange(a.start_at, filter.from, filter.to),
+  );
+  const isDefault = !keyword && presetOf(filter.from, filter.to) === "week";
+  const reset = () => setFilter(defaultDoctorAppointmentFilter());
+  const paged = usePaged(rows, 20, `${view}|${JSON.stringify(filter)}`);
+  const open = (id: number) =>
+    void navigate({
+      to: "/bac-si/$appointmentId",
+      params: { appointmentId: String(id) },
+      search: { tab: "appointments" },
+    });
 
   return (
     <div className="space-y-6">
@@ -91,116 +88,103 @@ export function DoctorAppointmentsTab({
         </h2>
       </div>
 
-      {/* Thanh lọc cùng kiểu trang admin */}
-      <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="flex-1">
-          <SearchBox
-            value={appointmentSearch}
-            onChange={setAppointmentSearch}
-            label="Tìm lịch hẹn"
-            placeholder="Tìm theo tên thú cưng"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="appointment-from" className="sr-only">
-            Từ ngày
-          </label>
-          <input
-            id="appointment-from"
-            type="date"
-            className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
-            value={appointmentFrom}
-            onChange={(event) => setAppointmentFrom(event.target.value)}
-          />
-          <span className="text-muted-foreground" aria-hidden>
-            –
-          </span>
-          <label htmlFor="appointment-to" className="sr-only">
-            Đến ngày
-          </label>
-          <input
-            id="appointment-to"
-            type="date"
-            className={cn(fieldClass, "min-w-0 flex-1 sm:w-44 sm:flex-none")}
-            value={appointmentTo}
-            onChange={(event) => setAppointmentTo(event.target.value)}
-          />
-        </div>
-        {(appointmentSearch || appointmentFrom || appointmentTo) && (
-          <AdminButton
-            variant="ghost"
-            icon={X}
-            onClick={() => {
-              setAppointmentSearch("");
-              setAppointmentFrom("");
-              setAppointmentTo("");
-            }}
-          >
-            Bỏ lọc
-          </AdminButton>
-        )}
+      <Panel bodyClassName="flex flex-col gap-2 xl:flex-row xl:items-center">
+        <SearchBox
+          value={filter.search}
+          onChange={(search) => setFilter((prev) => ({ ...prev, search }))}
+          label="Tìm lịch hẹn"
+          placeholder="Tìm theo tên thú cưng hoặc chủ"
+          className="min-w-0 flex-1"
+        />
+        <DateRangeFilter
+          idPrefix="doctor-appointment"
+          from={filter.from}
+          to={filter.to}
+          onChange={(range) => setFilter((prev) => ({ ...prev, ...range }))}
+        />
+        <ClearFiltersButton active={!isDefault} onClear={reset} />
       </Panel>
 
-      {appointmentsLoading && (
-        <p className="py-10 text-center text-sm text-slate-700">Đang tải lịch hẹn…</p>
-      )}
-
-      {!appointmentsLoading && appointmentsError && (
-        <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-          Không tải được lịch hẹn. Vui lòng thử lại sau.
-        </p>
-      )}
-
-      {!appointmentsLoading && !appointmentsError && appointmentGroups.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-          {isCompletedView
-            ? "Chưa có lịch hẹn đã hoàn thành nào phù hợp."
-            : "Không có lịch hẹn sắp tới nào phù hợp."}
-        </p>
-      )}
-
-      {appointmentGroups.map((group) => (
-        <section key={group.key} className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-700">
-            {formatGroupLabel(group.key)} · {group.items.length} lịch hẹn
-          </h3>
-          {group.items.map((item) => (
-            <Card
-              key={item.id}
-              className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] dr-lift"
-            >
-              <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0">
-                  <p className="text-lg font-semibold text-slate-950">
-                    {item.pets?.name ?? "Chưa có tên"}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-700">
-                    {item.profiles?.full_name ?? "Chưa cập nhật"} · {item.pets?.species ?? ""}
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 text-xs text-slate-700">
-                    <Clock3 className="size-3.5 text-teal-700" />
-                    {formatDateTime(item.scheduled_at)}
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-11 shrink-0 rounded-xl border-teal-200 bg-accent text-teal-900 hover:bg-primary/15"
-                  onClick={() => {
-                    void navigate({
-                      to: "/bac-si/$appointmentId",
-                      params: { appointmentId: item.id },
-                      search: { tab: "appointments" },
-                    });
-                  }}
-                >
-                  Mở hồ sơ
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </section>
-      ))}
+      <Panel bodyClassName="p-0 md:p-0">
+        {loading ? (
+          <LoadingBlock label="Đang tải lịch hẹn…" />
+        ) : error ? (
+          <ErrorBlock />
+        ) : (
+          <div className="px-4 md:px-6">
+            <DataTable minWidth={900} scrollKey={paged.page}>
+              <thead>
+                <tr>
+                  <th className={sttThClass}>STT</th>
+                  <th className={thClass}>Thời gian</th>
+                  <th className={thClass}>Thú cưng</th>
+                  <th className={thClass}>Chủ nuôi</th>
+                  <th className={thClass}>Trạng thái</th>
+                  <th className={thClass}>Thanh toán</th>
+                  <th className={cn(thClass, "text-right")}>Tổng tiền</th>
+                  <th className={thClass}>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={isDefault ? CalendarX2 : SearchX}
+                    title={
+                      isDefault
+                        ? isCompletedView
+                          ? "Tuần này chưa có ca nào hoàn thành"
+                          : "Tuần này chưa có lịch hẹn nào"
+                        : "Không có lịch hẹn khớp bộ lọc"
+                    }
+                    onClear={isDefault ? undefined : reset}
+                  />
+                )}
+                {paged.items.map((item, i) => (
+                  <tr
+                    key={item.id}
+                    {...rowProps(() => open(item.id))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
+                    <SttCell n={paged.offset + i + 1} />
+                    <td className={tdClass}>
+                      <TimeCell value={item.start_at} />
+                    </td>
+                    <td className={tdClass}>
+                      <PetCell item={item} />
+                    </td>
+                    <td className={tdClass}>
+                      <OwnerCell item={item} />
+                    </td>
+                    <td className={tdClass}>
+                      <AppointmentStatusPill item={item} />
+                    </td>
+                    <td className={tdClass}>
+                      <PaymentStatusPill item={item} />
+                    </td>
+                    <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>
+                      {formatVND(item.total_amount)}
+                    </td>
+                    <td className={cn(tdClass, "text-right")}>
+                      <button
+                        type="button"
+                        onClick={() => open(item.id)}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <FileText className="size-4" aria-hidden />
+                        Mở hồ sơ
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+            <Pagination {...paged} />
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

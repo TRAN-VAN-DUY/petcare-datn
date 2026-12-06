@@ -1,3 +1,4 @@
+import { rangeOf } from "@/FE/components/nurse/nurse-format";
 // Kiểu và hàm thuần dùng chung cho các khối của cổng bác sĩ (không gọi API, không hiển thị).
 import type { AppointmentRow, AppointmentStatus, DoctorOwnWeek } from "@/FE/types";
 
@@ -37,8 +38,14 @@ export type LeaveFormState = {
 /** Bộ lọc tab Lịch hẹn: tên, từ ngày, đến ngày */
 export type AppointmentFilter = { search: string; from: string; to: string };
 
-/** Bộ lọc tab Hồ sơ thú cưng: tên, ngày khám */
-export type PetRecordFilter = { search: string; date: string };
+/** Bộ lọc tab Hồ sơ thú cưng: tên, khoảng ngày khám */
+export type PetRecordFilter = { search: string; from: string; to: string };
+
+/** Bộ lọc mặc định tab Lịch hẹn: lịch hẹn tuần này */
+export const defaultDoctorAppointmentFilter = (): AppointmentFilter => ({
+  search: "",
+  ...rangeOf("week"),
+});
 
 export const weekdayLabels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
 

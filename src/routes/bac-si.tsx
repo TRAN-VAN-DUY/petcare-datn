@@ -10,6 +10,7 @@ import {
   buildDoctorOverview,
   createDateKey,
   TAB_KEYS,
+  defaultDoctorAppointmentFilter,
   type AppointmentFilter,
   type AppointmentView,
   type PetRecordFilter,
@@ -61,14 +62,13 @@ function DoctorPortalPage() {
   const [selectedScheduleDate, setSelectedScheduleDate] = useState(() => createDateKey(new Date()));
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   // Bộ lọc giữ ở trang để không mất khi đổi tab hay mở hồ sơ rồi quay lại
-  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>({
+  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>(
+    defaultDoctorAppointmentFilter,
+  );
+  const [petRecordFilter, setPetRecordFilter] = useState<PetRecordFilter>({
     search: "",
     from: "",
     to: "",
-  });
-  const [petRecordFilter, setPetRecordFilter] = useState<PetRecordFilter>({
-    search: "",
-    date: "",
   });
   const isDoctor = user?.role === "DOCTOR";
 
@@ -218,7 +218,7 @@ function DoctorPortalPage() {
 
               {!isProfilePage && activeTab === "appointments" && (
                 <DoctorAppointmentsTab
-                  appointments={overview.upcomingAppointments}
+                  appointments={appointmentRows}
                   view={appointmentView}
                   filter={appointmentFilter}
                   setFilter={setAppointmentFilter}
@@ -229,7 +229,7 @@ function DoctorPortalPage() {
 
               {!isProfilePage && activeTab === "pets" && (
                 <DoctorPetRecordsTab
-                  records={overview.completedRecords}
+                  records={appointmentRows}
                   filter={petRecordFilter}
                   setFilter={setPetRecordFilter}
                   loading={appointmentsLoading}

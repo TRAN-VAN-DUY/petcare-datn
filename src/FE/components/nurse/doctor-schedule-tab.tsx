@@ -5,15 +5,15 @@ import {
   ErrorBlock,
   LoadingBlock,
   Panel,
-  fieldClass,
 } from "@/FE/components/admin/admin-ui";
-import { DoctorRoster, Timetable, WeekPicker } from "@/FE/components/admin/timetable";
-import { cn } from "@/FE/lib/utils";
+import { Timetable } from "@/FE/components/admin/timetable";
 import { CLINIC_WORKDAYS } from "@/FE/lib/date";
 import type { AppointmentRow, StaffWeekSchedule } from "@/FE/types";
+import { NurseSelect, WeekSelect } from "@/FE/components/portal/staff-table";
+import { ShiftRoster } from "./shift-roster";
 import { NurseTabHeading } from "./tab-heading";
 
-/** Tab Lịch làm việc bác sĩ: bảng phân ca cả phòng khám hoặc thời khoá biểu một bác sĩ */
+/** Tab Lịch làm việc bác sĩ: bảng phân ca theo buổi (sáng/chiều) hoặc thời khoá biểu một bác sĩ */
 export function NurseDoctorScheduleTab({
   week,
   loading,
@@ -41,18 +41,15 @@ export function NurseDoctorScheduleTab({
 
   return (
     <div className="space-y-6">
-      <NurseTabHeading eyebrow="Lịch làm việc" title="Lịch hẹn theo bác sĩ" />
+      <NurseTabHeading eyebrow="Lịch làm việc" title="Lịch làm việc bác sĩ" />
 
-      {/* Thanh lọc cùng kiểu trang admin: chọn bác sĩ, chọn tuần */}
-      <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <label htmlFor="nurse-roster-doctor" className="sr-only">
-          Chọn bác sĩ
-        </label>
-        <select
+      {/* Thanh lọc trải hết chiều ngang: bác sĩ | tuần | về tuần này */}
+      <Panel bodyClassName="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] md:items-center">
+        <NurseSelect
           id="nurse-roster-doctor"
+          label="Chọn bác sĩ"
           value={rosterDoctor}
-          onChange={(event) => onRosterDoctorChange(event.target.value)}
-          className={cn(fieldClass, "lg:w-64")}
+          onChange={onRosterDoctorChange}
         >
           <option value="all">Tất cả bác sĩ</option>
           {week?.doctors.map((doctor) => (
@@ -60,13 +57,9 @@ export function NurseDoctorScheduleTab({
               BS. {doctor.doctorName}
             </option>
           ))}
-        </select>
-        <WeekPicker monday={monday} setMonday={setMonday} className="min-w-0 flex-1 lg:flex-none" />
-        <AdminButton
-          variant="secondary"
-          className="shrink-0 whitespace-nowrap"
-          onClick={onThisWeek}
-        >
+        </NurseSelect>
+        <WeekSelect monday={monday} setMonday={setMonday} />
+        <AdminButton variant="secondary" className="whitespace-nowrap" onClick={onThisWeek}>
           Tuần này
         </AdminButton>
       </Panel>
@@ -96,13 +89,12 @@ export function NurseDoctorScheduleTab({
           weekdays={CLINIC_WORKDAYS}
         />
       ) : (
-        <DoctorRoster
+        <ShiftRoster
           monday={monday}
           setMonday={setMonday}
           doctors={week.doctors}
           appointments={weekAppointments}
           onPick={(doctorId) => onRosterDoctorChange(String(doctorId))}
-          weekdays={CLINIC_WORKDAYS}
         />
       )}
     </div>

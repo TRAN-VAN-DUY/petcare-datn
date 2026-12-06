@@ -56,17 +56,65 @@ export const sortByStart = (items: AppointmentRow[]) =>
 export const unpaidOf = (items: AppointmentRow[]) =>
   items.filter((item) => item.payment_status === "UNPAID" && item.status !== "CANCELLED");
 
-/** Bộ lọc tab lịch hẹn; trang giữ state để đổi tab không mất lọc */
-export type AppointmentFilters = { search: string; from: string; to: string; status: string };
+const keyOf = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-export const emptyAppointmentFilters: AppointmentFilters = {
-  search: "",
-  from: "",
-  to: "",
-  status: "all",
+/** Khoảng ngày chọn nhanh cho bộ lọc thời gian */
+export type RangePreset = "today" | "week" | "month" | "all";
+
+export const rangeOf = (preset: RangePreset, now = new Date()): { from: string; to: string } => {
+  if (preset === "all") return { from: "", to: "" };
+  if (preset === "today") return { from: keyOf(now), to: keyOf(now) };
+  if (preset === "week") {
+    const monday = mondayOf(now);
+    return { from: keyOf(monday), to: keyOf(addDays(monday, 6)) };
+  }
+  return {
+    from: keyOf(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: keyOf(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  };
 };
+
+/** Khoảng from–to đang chọn khớp với lựa chọn nhanh nào (không khớp thì "custom") */
+export const presetOf = (from: string, to: string): RangePreset | "custom" =>
+  (["today", "week", "month", "all"] as const).find((p) => {
+    const r = rangeOf(p);
+    return r.from === from && r.to === to;
+  }) ?? "custom";
+
+/** Lọc theo khoảng ngày (YYYY-MM-DD), bỏ trống là không giới hạn */
+export const inRange = (value: string, from: string, to: string) => {
+  const key = dateKeyOf(value);
+  return (!from || key >= from) && (!to || key <= to);
+};
+
+/** Bộ lọc tab lịch hẹn; trang giữ state để đổi tab không mất lọc */
+export type AppointmentFilters = {
+  search: string;
+  from: string;
+  to: string;
+  status: string;
+  doctor: string;
+};
+
+/** Mở tab Lịch hẹn: mặc định xem lịch hẹn tuần này */
+export const defaultAppointmentFilters = (): AppointmentFilters => ({
+  search: "",
+  ...rangeOf("week"),
+  status: "all",
+  doctor: "all",
+});
 
 /** Bộ lọc tab hồ sơ bệnh án */
 export type RecordFilters = { keyword: string; doctor: string; payment: string };
 
 export const emptyRecordFilters: RecordFilters = { keyword: "", doctor: "all", payment: "all" };
+
+/** Bác sĩ có trong danh sách lịch hẹn, xếp theo tên (cho bộ lọc bác sĩ) */
+export function doctorsOf(items: AppointmentRow[]) {
+  const map = new Map<number, string>();
+  for (const a of items) map.set(a.doctor_id, a.doctor_name);
+  return [...map.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}

@@ -1,8 +1,24 @@
-import { X } from "lucide-react";
+import { SearchX, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { AdminButton, Panel, SearchBox } from "@/FE/components/admin/admin-ui";
+import {
+  ClearFiltersButton,
+  DataTable,
+  ErrorBlock,
+  LoadingBlock,
+  Pagination,
+  Panel,
+  SearchBox,
+  SttCell,
+  TableEmptyRow,
+  rowProps,
+  sttThClass,
+  tdClass,
+  thClass,
+  trClass,
+  usePaged,
+} from "@/FE/components/admin/admin-ui";
 import { Button } from "@/FE/components/ui/button";
 import {
   Dialog,
@@ -21,16 +37,29 @@ import {
 import { errorMessage } from "@/FE/lib/errors";
 import { formatVND } from "@/FE/lib/format";
 import { formatDateTimeVi } from "@/FE/lib/staff-format";
+import { cn } from "@/FE/lib/utils";
 import type { AppointmentRow } from "@/FE/types";
-import { AppointmentCardList, type AppointmentActions } from "./appointment-card";
-import { sortByStart, unpaidOf } from "./nurse-format";
+import { type AppointmentActions } from "./appointment-card";
+import { inRange, sortByStart, unpaidOf, doctorsOf } from "./nurse-format";
 import { NurseAppointmentDetail } from "./nurse-appointment-detail";
+import {
+  AppointmentStatusPill,
+  DateRangeFilter,
+  DoctorFilter,
+  OwnerCell,
+  PetCell,
+  RowActions,
+  TimeCell,
+} from "@/FE/components/portal/staff-table";
 import { NurseTabHeading } from "./tab-heading";
 
 // Hỏi lại trạng thái thanh toán mỗi 4 giây khi đang hiện mã QR (giống khung thanh toán online của khách)
 const PAYMENT_POLL_MS = 4000;
 
-/** Tab Thanh toán tại quầy: lịch hẹn chưa thanh toán và tổng tiền cần thu */
+/**
+ * Tab Thanh toán tại quầy: bảng lịch hẹn chưa thanh toán như trang admin.
+ * Lọc theo tên, bác sĩ, khoảng thời gian; "Tổng cần thu" tính theo đúng các dòng đang lọc.
+ */
 export function NursePaymentTab({
   appointments,
   loading,
@@ -48,15 +77,27 @@ export function NursePaymentTab({
 }) {
   // Lịch đang mở hồ sơ; khi có thì thay cả danh sách bằng hồ sơ (có nút thanh toán và check-in)
   const [openedId, setOpenedId] = useState<number | null>(null);
-  const unpaidAppointments = unpaidOf(sortByStart(appointments));
-  const unpaidTotal = unpaidAppointments.reduce((sum, item) => sum + item.total_amount, 0);
+  const [range, setRange] = useState({ from: "", to: "" });
+  const [doctor, setDoctor] = useState("all");
+
+  const unpaid = unpaidOf(sortByStart(appointments));
   const keyword = search.trim().toLowerCase();
-  const filteredUnpaid = unpaidAppointments.filter(
+  const rows = unpaid.filter(
     (item) =>
-      !keyword ||
-      item.pet_name.toLowerCase().includes(keyword) ||
-      item.customer_name.toLowerCase().includes(keyword),
+      (!keyword ||
+        item.pet_name.toLowerCase().includes(keyword) ||
+        item.customer_name.toLowerCase().includes(keyword)) &&
+      (doctor === "all" || String(item.doctor_id) === doctor) &&
+      inRange(item.start_at, range.from, range.to),
   );
+  const total = rows.reduce((sum, item) => sum + item.total_amount, 0);
+  const filtered = !!(keyword || doctor !== "all" || range.from || range.to);
+  const clear = () => {
+    onSearchChange("");
+    setDoctor("all");
+    setRange({ from: "", to: "" });
+  };
+  const paged = usePaged(rows, 20, `${keyword}|${doctor}|${range.from}|${range.to}`);
 
   if (openedId !== null) {
     return (
@@ -72,48 +113,114 @@ export function NursePaymentTab({
     <div className="space-y-6">
       <NurseTabHeading eyebrow="Thanh toán tại quầy" title="Chờ thanh toán" />
 
-      {/* Thanh lọc cùng kiểu trang admin */}
-      <Panel bodyClassName="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="flex-1">
-          <SearchBox
-            value={search}
-            onChange={onSearchChange}
-            label="Tìm lịch chờ thanh toán"
-            placeholder="Tìm theo tên thú cưng hoặc chủ"
-          />
-        </div>
-        <p className="flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-4 text-sm">
-          <span className="text-muted-foreground">Tổng cần thu</span>
-          <span className="font-display font-bold tabular-nums">{formatVND(unpaidTotal)}</span>
+      <Panel bodyClassName="flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
+        <SearchBox
+          value={search}
+          onChange={onSearchChange}
+          label="Tìm lịch chờ thanh toán"
+          placeholder="Tìm theo tên thú cưng hoặc chủ"
+          className="min-w-0 flex-1"
+        />
+        {/* Tổng tiền theo bộ lọc đang chọn */}
+        <p
+          aria-live="polite"
+          className="flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-xl bg-warning/10 px-4 text-sm ring-1 ring-warning/30"
+        >
+          <span className="text-muted-foreground">
+            Cần thu <span className="tabular-nums">({rows.length})</span>
+          </span>
+          <span className="font-display text-base font-bold tabular-nums">{formatVND(total)}</span>
         </p>
-        {search && (
-          <AdminButton variant="ghost" icon={X} onClick={() => onSearchChange("")}>
-            Bỏ lọc
-          </AdminButton>
-        )}
+        <ClearFiltersButton active={filtered} onClear={clear} />
+        <div className="hidden basis-full xl:block" aria-hidden />
+        <DoctorFilter
+          id="nurse-payment-doctor"
+          value={doctor}
+          onChange={setDoctor}
+          doctors={doctorsOf(unpaid)}
+        />
+        <DateRangeFilter
+          idPrefix="nurse-payment"
+          from={range.from}
+          to={range.to}
+          onChange={setRange}
+        />
       </Panel>
 
-      {loading && (
-        <p className="py-10 text-center text-sm text-slate-700">Đang tải danh sách thanh toán…</p>
-      )}
-
-      {!loading && error && (
-        <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-          Không tải được danh sách thanh toán. Vui lòng thử lại sau.
-        </p>
-      )}
-
-      {!loading && !error && filteredUnpaid.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
-          Không có lịch hẹn nào đang chờ thanh toán.
-        </p>
-      )}
-
-      <AppointmentCardList
-        items={filteredUnpaid}
-        actions={actions}
-        onOpenRecord={(appointment) => setOpenedId(appointment.id)}
-      />
+      <Panel bodyClassName="p-0 md:p-0">
+        {loading ? (
+          <LoadingBlock label="Đang tải danh sách thanh toán…" />
+        ) : error ? (
+          <ErrorBlock />
+        ) : (
+          <div className="px-4 md:px-6">
+            <DataTable minWidth={980} scrollKey={paged.page}>
+              <thead>
+                <tr>
+                  <th className={sttThClass}>STT</th>
+                  <th className={thClass}>Thú cưng</th>
+                  <th className={thClass}>Chủ nuôi</th>
+                  <th className={thClass}>Bác sĩ</th>
+                  <th className={thClass}>Thời gian</th>
+                  <th className={thClass}>Trạng thái</th>
+                  <th className={cn(thClass, "text-right")}>Tổng tiền</th>
+                  <th className={thClass}>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.items.length === 0 && (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={filtered ? SearchX : Wallet}
+                    title={
+                      filtered
+                        ? "Không có lịch khớp bộ lọc"
+                        : "Không có lịch hẹn nào chờ thanh toán"
+                    }
+                    onClear={filtered ? clear : undefined}
+                  />
+                )}
+                {paged.items.map((item, i) => (
+                  <tr
+                    key={item.id}
+                    {...rowProps(() => setOpenedId(item.id))}
+                    className={cn(trClass, "cursor-pointer")}
+                  >
+                    <SttCell n={paged.offset + i + 1} />
+                    <td className={tdClass}>
+                      <PetCell item={item} />
+                    </td>
+                    <td className={tdClass}>
+                      <OwnerCell item={item} />
+                    </td>
+                    <td className={cn(tdClass, "whitespace-nowrap")}>BS. {item.doctor_name}</td>
+                    <td className={tdClass}>
+                      <TimeCell value={item.start_at} />
+                    </td>
+                    <td className={tdClass}>
+                      <AppointmentStatusPill item={item} />
+                    </td>
+                    <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>
+                      {formatVND(item.total_amount)}
+                    </td>
+                    <td className={tdClass}>
+                      <RowActions
+                        item={item}
+                        actions={actions}
+                        showCheckIn={false}
+                        onOpen={() => setOpenedId(item.id)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+            <Pagination {...paged} />
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

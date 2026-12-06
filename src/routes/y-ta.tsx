@@ -6,7 +6,7 @@ import { NurseDoctorScheduleTab } from "@/FE/components/nurse/doctor-schedule-ta
 import { NurseHomeTab } from "@/FE/components/nurse/home-tab";
 import {
   addDays,
-  emptyAppointmentFilters,
+  defaultAppointmentFilters,
   mondayOf,
   parseDateKey,
 } from "@/FE/components/nurse/nurse-format";
@@ -48,7 +48,7 @@ function NursePortalPage() {
   const [activeTab, setActiveTab] = useState<NurseTab>("home");
   const [loginError, setLoginError] = useState<string | null>(null);
   // Bộ lọc giữ ở trang để đổi tab không mất
-  const [appointmentFilters, setAppointmentFilters] = useState(emptyAppointmentFilters);
+  const [appointmentFilters, setAppointmentFilters] = useState(defaultAppointmentFilters);
   const [paymentSearch, setPaymentSearch] = useState("");
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => toDateKey(new Date()));
   // Bảng phân ca: "all" = cả phòng khám, còn lại là id bác sĩ đang xem thời khoá biểu
