@@ -9,10 +9,9 @@ start
 repeat
   :Chọn thú cưng, dịch vụ, ngày khám;
   |Hệ thống|
-  :Lấy giá, thời lượng các dịch vụ đã chọn;
-  :Tính tổng thời lượng, tổng tiền;
-  :Lấy giờ làm, lịch nghỉ đã duyệt\nvà lịch hẹn còn hiệu lực trong ngày;
-  :Lọc khung giờ có ít nhất một bác sĩ rảnh\nvà thú cưng chưa có lịch trùng;
+  :Lấy giá, thời lượng dịch vụ từ **services**,\ntính tổng thời lượng, tổng tiền;
+  :Lấy bác sĩ (**users**), giờ làm (**doctor_schedules**),\nlịch nghỉ đã duyệt (**doctor_leaves**) và lịch hẹn\nchưa hủy trong ngày (**appointments**);
+  :Lọc mốc 30 phút còn ít nhất một bác sĩ rảnh,\nchưa qua giờ và thú cưng không trùng lịch;
   backward :Thông báo hết chỗ,\nđề nghị chọn ngày khác;
 repeat while (Còn khung giờ trống?) is (không) not (có)
 :Hiển thị các khung giờ và tổng tiền;
@@ -20,24 +19,29 @@ repeat
   |Khách hàng|
   :Chọn khung giờ;
   |Hệ thống|
-  :Tìm bác sĩ rảnh (giờ làm, lịch nghỉ,\nlịch hẹn trùng giờ);
+  :Tìm bác sĩ rảnh (**doctor_schedules**,\n**doctor_leaves**, **appointments**);
   :Hiển thị bác sĩ;
   |Khách hàng|
-  :Chọn bác sĩ, nhập số điện thoại, địa chỉ,\nghi chú, phương thức thanh toán và xác nhận;
+  :Chọn bác sĩ, nhập số điện thoại, địa chỉ (lần đầu),\nghi chú, phương thức thanh toán và xác nhận;
   |Hệ thống|
-  :Kiểm tra thú cưng thuộc khách hàng;
-  :Kiểm tra lại bác sĩ còn trống\nvà thú cưng không trùng lịch;
-  backward :Thông báo trùng lịch,\nđề nghị chọn giờ hoặc bác sĩ khác;
+  :Kiểm tra thú cưng thuộc khách (**pets**),\nsố điện thoại, địa chỉ;
+  :Mở transaction, khóa dòng bác sĩ trong **users** (FOR UPDATE);
+  :Kiểm tra lại bác sĩ còn rảnh (lịch hẹn trong ngày\n**appointments** FOR UPDATE) và thú cưng không trùng lịch;
+  backward :Rollback, thông báo trùng lịch,\ntải lại khung giờ và bác sĩ rảnh;
 repeat while (Hợp lệ?) is (không) not (có)
 if (Số điện thoại, địa chỉ thay đổi?) then (có)
-  :Cập nhật thông tin liên hệ vào tài khoản;
+  :Cập nhật phone, address trong **users**;
 endif
-:Tạo lịch hẹn (Đã đặt, Chưa thanh toán)\nkèm dịch vụ, giá và thời lượng lúc đặt;
+:Thêm lịch hẹn vào **appointments**\n(BOOKED, UNPAID, source = WEB);
+:Thêm dịch vụ vào **appointment_services**\n(tên, giá, thời lượng lúc đặt);
+:Commit transaction;
 if (Phương thức thanh toán?) then (Tại quầy)
-  :Gửi email xác nhận cho khách,\nthông báo lịch mới cho bác sĩ;
+  :Gửi email xác nhận cho khách;
+  :Thêm thông báo cho khách và bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
   :Hiển thị đặt lịch thành công;
 else (Online)
-  :Giữ chỗ lịch hẹn, chuyển sang bước\nthanh toán online (AD-2.15);
+  :Giữ chỗ lịch hẹn, chưa gửi email và thông báo;
+  :Chuyển sang bước thanh toán online (AD-2.15);
 endif
 stop
 @enduml

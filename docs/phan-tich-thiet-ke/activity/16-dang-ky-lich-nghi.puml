@@ -8,21 +8,29 @@ title Biểu đồ hoạt động: Bác sĩ đăng ký lịch nghỉ
 start
 :Nhấn Đăng ký lịch nghỉ;
 |Hệ thống|
-:Hiển thị form đăng ký nghỉ;
+:Hiển thị hộp thoại đăng ký nghỉ;
 |Bác sĩ|
 repeat
-  :Chọn ngày, buổi (sáng/chiều),\nnhập lý do, ghi chú và gửi;
+  :Chọn ngày, buổi (sáng/chiều),\nnhập lý do và gửi;
   |Hệ thống|
-  :Kiểm tra lý do không trống, tối đa 500 ký tự,\nngày thuộc tuần sau tuần hiện tại;
-  :Kiểm tra ngày nghỉ là ngày làm việc;
-  :Kiểm tra đã đăng ký buổi này chưa;
+  :Kiểm tra ngày, buổi, lý do không trống,\nlý do và ghi chú tối đa 500 ký tự,\ntuần của ngày nghỉ phải sau tuần hiện tại;
+  :Kiểm tra ngày nghỉ là ngày làm trong **doctor_schedules**;
+  :Kiểm tra trong **doctor_leaves** chưa có yêu cầu\ncùng ngày, cùng buổi (chưa bị từ chối);
   backward :Thông báo lỗi kèm lý do;
-repeat while (Hợp lệ và chưa đăng ký?) is (không) not (có)
-:Tạo yêu cầu nghỉ (Chờ duyệt);
-:Kiểm tra có lịch hẹn trong buổi nghỉ;
-if (Có lịch hẹn trong buổi nghỉ?) then (có)
-  :Kèm cảnh báo có lịch hẹn;
+repeat while (Hợp lệ?) is (không) not (có)
+:Đếm yêu cầu chưa bị từ chối trong tuần đó\ntừ **doctor_leaves**;
+if (Tuần đã có từ 1 buổi nghỉ?) then (có)
+  :Cảnh báo vượt quy định một buổi mỗi tuần\n(mã EXTRA_LEAVE_NEEDS_CONFIRM);
+  |Bác sĩ|
+  if (Nhấn Vẫn gửi đăng ký?) then (không)
+    stop
+  endif
+  |Hệ thống|
+  :Gửi lại kèm confirmExtra = true;
 endif
-:Thông báo đã gửi, chờ quản trị viên duyệt\n(AD-2.28b);
+:Lưu yêu cầu nghỉ vào **doctor_leaves** (PENDING);
+:Kiểm tra **appointments** có lịch hẹn trong buổi nghỉ\n(Admin thấy cảnh báo khi duyệt);
+:Đóng hộp thoại, làm mới lịch tuần;
+:Thông báo đã gửi, chờ quản lý duyệt (AD-2.28b);
 stop
 @enduml

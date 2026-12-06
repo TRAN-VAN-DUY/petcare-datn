@@ -1,13 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  staffService,
-  type StaffChatAction,
-  type StaffConversation,
-  type StaffProfileInput,
-} from "@/FE/services/staff.service";
-import type { AppointmentRow, ConversationStatus } from "@/FE/types";
-
-export type { StaffConversation, StaffChatAction };
+import { staffService, type StaffProfileInput } from "@/FE/services/staff.service";
+import type { AppointmentRow } from "@/FE/types";
 
 // Hook dữ liệu của cổng y tá. Toast và điều hướng do component tự xử lý qua callback.
 
@@ -22,9 +15,6 @@ export const staffKeys = {
   weekAppointments: (weekStart: string) => ["staff-week-appointments", weekStart] as const,
   records: (keyword: string, doctor: string, payment: string) =>
     ["staff-records", keyword, doctor, payment] as const,
-  chatsAll: ["staff", "chats"] as const,
-  chats: (status: ConversationStatus) => ["staff", "chats", status] as const,
-  chatMessages: (id: number | undefined) => ["staff", "chat-messages", id] as const,
 };
 
 /* ---------- Đọc ---------- */
@@ -45,6 +35,32 @@ export function useNurseBellAppointments(enabled = true) {
     enabled,
     queryFn: () => staffService.appointments(),
     refetchInterval: 30_000,
+  });
+}
+
+/** Thông báo backend gửi cho y tá (lịch hẹn bị hủy) */
+export function useStaffNotifications(enabled = true) {
+  return useQuery({
+    queryKey: staffKeys.notifications,
+    enabled,
+    queryFn: staffService.notifications,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMarkStaffNotificationReadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: staffService.markNotificationRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: staffKeys.notifications }),
+  });
+}
+
+export function useMarkAllStaffNotificationsReadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: staffService.markAllNotificationsRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: staffKeys.notifications }),
   });
 }
 
@@ -116,25 +132,6 @@ export function useStaffRecords(
   });
 }
 
-/** Hội thoại theo trạng thái; không dùng Socket.IO nên gọi lại mỗi 5 giây */
-export function useStaffChats(status: ConversationStatus) {
-  return useQuery({
-    queryKey: staffKeys.chats(status),
-    queryFn: () => staffService.chats(status),
-    refetchInterval: 5000,
-  });
-}
-
-/** Tin nhắn của hội thoại đang mở; hội thoại đã đóng thì thôi gọi lại */
-export function useStaffChatMessages(conversation: StaffConversation | null) {
-  return useQuery({
-    queryKey: staffKeys.chatMessages(conversation?.id),
-    queryFn: () => staffService.chatMessages(conversation!.id),
-    enabled: !!conversation,
-    refetchInterval: conversation?.status === "CLOSED" ? false : 5000,
-  });
-}
-
 /* ---------- Ghi ---------- */
 
 type Callbacks<TVars, TData = unknown> = {
@@ -176,29 +173,5 @@ export function useConfirmPaymentMutation(callbacks: Callbacks<AppointmentRow> =
 export function useCreateCounterQrMutation() {
   return useMutation({
     mutationFn: (appointmentId: number) => staffService.createPaymentQr(appointmentId),
-  });
-}
-
-/** Nhận, kết thúc hoặc trả hội thoại cho chatbot; xong thì tải lại danh sách hội thoại */
-export function useChatActionMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, action }: { id: number; action: StaffChatAction }) =>
-      staffService.chatAction(id, action),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: staffKeys.chatsAll });
-    },
-  });
-}
-
-/** Nhân viên gửi tin nhắn trả lời khách */
-export function useSendChatMessageMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, content }: { id: number; content: string }) =>
-      staffService.sendChatMessage(id, content),
-    onSuccess: (_data, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: staffKeys.chatMessages(id) });
-    },
   });
 }

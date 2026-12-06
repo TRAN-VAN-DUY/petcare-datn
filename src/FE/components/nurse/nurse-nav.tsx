@@ -1,16 +1,7 @@
-import {
-  ArrowRight,
-  BriefcaseMedical,
-  CalendarDays,
-  House,
-  MessagesSquare,
-  PawPrint,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, BriefcaseMedical, CalendarDays, House, PawPrint, Wallet } from "lucide-react";
 
 /** "profile" mở từ menu tài khoản trên thanh trên, không có trong menu bên trái */
-export type NurseTab =
-  "home" | "appointments" | "schedule" | "payment" | "records" | "chats" | "profile";
+export type NurseTab = "home" | "appointments" | "schedule" | "payment" | "records" | "profile";
 
 const navItems: { key: NurseTab; label: string; icon: typeof House }[] = [
   { key: "home", label: "Trang chủ", icon: House },
@@ -18,7 +9,6 @@ const navItems: { key: NurseTab; label: string; icon: typeof House }[] = [
   { key: "schedule", label: "Lịch làm việc bác sĩ", icon: CalendarDays },
   { key: "payment", label: "Thanh toán tại quầy", icon: Wallet },
   { key: "records", label: "Hồ sơ bệnh án", icon: PawPrint },
-  { key: "chats", label: "Tư vấn khách", icon: MessagesSquare },
 ];
 
 /** Menu bên trái của cổng y tá (cuộn ngang trên mobile) */

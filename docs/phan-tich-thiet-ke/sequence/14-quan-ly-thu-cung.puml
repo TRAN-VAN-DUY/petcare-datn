@@ -12,17 +12,22 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nthú cưng" as GD
 control "Điều khiển\nthú cưng" as DK
-entity "Thú cưng" as TC
-entity "Lịch hẹn" as LH
-entity "Hồ sơ khám" as HS
+entity "pets" as pets
+entity "users" as users
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
 
-QTV -> GD : Mở trang quản lý thú cưng, nhập từ khóa\n(tên bé, tên hoặc số điện thoại chủ)
+QTV -> GD : Mở trang quản lý thú cưng,\nnhập từ khóa (tên bé, tên chủ nuôi)
 GD -> DK : Tìm thú cưng (từ khóa)
 activate DK
-DK -> TC : Tìm thú cưng kèm thông tin chủ
-TC --> DK : Danh sách thú cưng
+DK -> pets : Tìm pets theo name
+DK -> users : Lấy thông tin chủ, lọc theo full_name (JOIN)
+DK -> appointments : Đếm lượt khám COMPLETED, lần khám gần nhất
+pets --> DK : Danh sách thú cưng
 DK --> GD : Danh sách thú cưng
 deactivate DK
+GD -> GD : Lọc theo loài
 alt Danh sách rỗng
   GD --> QTV : Thông báo không có thú cưng phù hợp
 else Có kết quả
@@ -30,16 +35,23 @@ else Có kết quả
   QTV -> GD : Chọn một thú cưng
   GD -> DK : Lấy hồ sơ thú cưng (mã)
   activate DK
-  DK -> TC : Lấy thông tin thú cưng
-  TC --> DK : Thông tin thú cưng
-  DK -> LH : Lấy lịch hẹn và dịch vụ của thú cưng
-  LH --> DK : Danh sách lịch hẹn
-  DK -> HS : Lấy hồ sơ khám của thú cưng
-  HS --> DK : Danh sách hồ sơ khám
-  DK -> DK : Ghép lịch hẹn với hồ sơ khám tương ứng
-  DK --> GD : Hồ sơ thú cưng
+  DK -> pets : Lấy pets theo id (JOIN users lấy thông tin chủ)
+  pets --> DK : Thông tin thú cưng và chủ
+  alt Không tìm thấy
+    DK --> GD : Lỗi không tìm thấy
+    GD --> QTV : Thông báo lỗi
+  else Tìm thấy
+    DK -> appointments : Lấy appointments theo pet_id\n(kể cả lịch giữ chỗ đã hủy)
+    appointments --> DK : Danh sách lịch hẹn
+    DK -> appointment_services : Lấy dịch vụ của các lịch hẹn
+    appointment_services --> DK : Dịch vụ
+    DK -> medical_records : Lấy medical_records theo pet_id
+    medical_records --> DK : Hồ sơ khám
+    DK -> DK : Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám
+    DK --> GD : Hồ sơ thú cưng
+    GD --> QTV : Hiển thị thông tin và lịch sử khám
+  end
   deactivate DK
-  GD --> QTV : Hiển thị thông tin và lịch sử khám
 end
 @enduml
 
@@ -55,29 +67,30 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nthú cưng" as GD
 control "Điều khiển\nthú cưng" as DK
-entity "Tài khoản" as TK
-entity "Thú cưng" as TC
+entity "users" as users
+entity "pets" as pets
 
 QTV -> GD : Nhấn Thêm thú cưng
 GD --> QTV : Hiển thị form
-QTV -> GD : Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản, ảnh và nhấn Lưu
-GD -> GD : Kiểm tra dữ liệu nhập
+QTV -> GD : Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản,\nảnh, ghi chú và nhấn Lưu
 GD -> DK : Thêm thú cưng (thông tin, mã chủ)
 activate DK
-DK -> TK : Tìm chủ thú cưng
-TK --> DK : Tài khoản
-DK -> DK : Kiểm tra tên, loài, giới tính,\ncân nặng 0-200 kg, ngày sinh không ở tương lai
-alt Chủ không phải khách hàng
+DK -> users : Lấy users theo id chủ
+users --> DK : Tài khoản
+alt Không tìm thấy hoặc role khác 'CUSTOMER'
   DK --> GD : Lỗi chủ không hợp lệ
-  GD --> QTV : Thông báo chọn lại chủ
-else Dữ liệu không hợp lệ
-  DK --> GD : Lỗi dữ liệu
-  GD --> QTV : Thông báo lỗi tại trường tương ứng
-else Hợp lệ
-  DK -> TC : Lưu thú cưng mới
-  TC --> DK : Thú cưng mới
-  DK --> GD : Thêm thành công
-  GD --> QTV : Thông báo thành công, làm mới danh sách
+  GD --> QTV : Thông báo chọn chủ thú cưng
+else Là khách hàng
+  DK -> DK : Kiểm tra tên, loài, giới tính,\ncân nặng trong (0, 200) kg, ngày sinh không ở tương lai
+  alt Dữ liệu không hợp lệ
+    DK --> GD : Lỗi dữ liệu
+    GD --> QTV : Thông báo lỗi
+  else Hợp lệ
+    DK -> pets : Thêm pets với owner_id
+    pets --> DK : Thú cưng mới
+    DK --> GD : Đã thêm thú cưng
+    GD --> QTV : Thông báo thành công, làm mới danh sách
+  end
 end
 deactivate DK
 @enduml
@@ -94,37 +107,38 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nthú cưng" as GD
 control "Điều khiển\nthú cưng" as DK
-entity "Tài khoản" as TK
-entity "Thú cưng" as TC
+entity "pets" as pets
+entity "users" as users
 
 QTV -> GD : Chọn thú cưng, nhấn Sửa
 GD --> QTV : Hiển thị form với thông tin hiện tại
 QTV -> GD : Sửa thông tin (có thể đổi chủ) và nhấn Lưu
-GD -> GD : Kiểm tra dữ liệu nhập
-GD -> DK : Cập nhật thú cưng (mã, thông tin)
+GD -> DK : Cập nhật thú cưng (mã, thông tin, mã chủ)
 activate DK
-DK -> TC : Tìm thú cưng
-TC --> DK : Thú cưng
-opt Có đổi chủ
-  DK -> TK : Tìm chủ mới
-  TK --> DK : Tài khoản
-end
+DK -> pets : Lấy pets theo id
+pets --> DK : Thú cưng
 alt Không tìm thấy thú cưng
   DK --> GD : Lỗi không tìm thấy
   GD --> QTV : Thông báo lỗi
 else Dữ liệu không hợp lệ
   DK --> GD : Lỗi dữ liệu
   GD --> QTV : Thông báo lỗi
-else Chủ mới không phải khách hàng
-  DK --> GD : Lỗi chủ không hợp lệ
-  GD --> QTV : Thông báo chọn lại chủ
 else Hợp lệ
-  opt Có đổi chủ
-    DK -> TC : Cập nhật chủ mới
+  opt Mã chủ khác owner_id hiện tại
+    DK -> users : Lấy users theo id chủ mới
+    users --> DK : Tài khoản
   end
-  DK -> TC : Lưu thông tin mới
-  DK --> GD : Cập nhật thành công
-  GD --> QTV : Thông báo thành công
+  alt Chủ mới không tìm thấy hoặc role khác 'CUSTOMER'
+    DK --> GD : Lỗi chủ mới phải là khách hàng
+    GD --> QTV : Thông báo chọn lại chủ
+  else Lưu được
+    opt Có đổi chủ
+      DK -> pets : Cập nhật pets.owner_id
+    end
+    DK -> pets : Cập nhật name, species, gender, breed, birth_date,\nweight_kg, identifying_marks, is_neutered, avatar_url, note
+    DK --> GD : Đã lưu thú cưng
+    GD --> QTV : Thông báo thành công
+  end
 end
 deactivate DK
 @enduml
@@ -141,25 +155,30 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nthú cưng" as GD
 control "Điều khiển\nthú cưng" as DK
-entity "Thú cưng" as TC
-entity "Lịch hẹn" as LH
+entity "pets" as pets
+entity "appointments" as appointments
 
 QTV -> GD : Chọn thú cưng, nhấn Xóa
 GD --> QTV : Hộp thoại xác nhận
 QTV -> GD : Xác nhận xóa
 GD -> DK : Xóa thú cưng (mã)
 activate DK
-DK -> TC : Tìm thú cưng
-TC --> DK : Thú cưng
-DK -> LH : Đếm lịch hẹn của thú cưng
-LH --> DK : Số lịch hẹn
-alt Đã có lịch hẹn
-  DK --> GD : Lỗi không xóa được để giữ hồ sơ khám
-  GD --> QTV : Thông báo, gợi ý sửa thông tin thay vì xóa
-else Chưa có lịch hẹn
-  DK -> TC : Xóa thú cưng
-  DK --> GD : Xóa thành công
-  GD --> QTV : Thông báo thành công, làm mới danh sách
+DK -> pets : Lấy pets theo id
+pets --> DK : Thú cưng
+alt Không tìm thấy
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Tìm thấy
+  DK -> appointments : Đếm appointments theo pet_id
+  appointments --> DK : Số lịch hẹn
+  alt Đã có lịch hẹn
+    DK --> GD : Lỗi không xóa được để giữ hồ sơ khám
+    GD --> QTV : Thông báo, gợi ý sửa thông tin thay vì xóa
+  else Chưa có lịch hẹn
+    DK -> pets : Xóa pets theo id
+    DK --> GD : Đã xóa thú cưng
+    GD --> QTV : Thông báo thành công, làm mới danh sách
+  end
 end
 deactivate DK
 @enduml

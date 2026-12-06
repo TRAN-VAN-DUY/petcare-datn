@@ -1,5 +1,6 @@
 ' 2.20 Cập nhật thông tin hồ sơ bệnh án
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo AppointmentService.updateRecord (backend/src/services/appointmentService.js)
 
 @startuml SD-2.20-CapNhatHoSoBenhAn
 title Biểu đồ tuần tự: Cập nhật hồ sơ bệnh án
@@ -10,45 +11,50 @@ hide footbox
 autonumber
 
 actor "Bác sĩ" as BS
-boundary "Giao diện\nchi tiết lịch hẹn" as GD
+boundary "Giao diện\nhồ sơ lịch hẹn" as GD
 control "Điều khiển\nhồ sơ khám" as DK
-entity "Lịch hẹn" as LH
-entity "Hồ sơ khám" as HS
-participant "Hệ thống\nthông báo" as TB
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+entity "notifications" as notifications
+participant "Mail" as MAIL
+participant "Socket.IO" as SOCK
 
-BS -> GD : Nhập ghi chú khám, tình trạng sức khỏe, cân nặng,\nđánh dấu dịch vụ đã làm xong, nhấn Lưu hoặc Hoàn thành
-GD -> GD : Kiểm tra dữ liệu nhập
-GD -> DK : Cập nhật hồ sơ (lịch hẹn, ghi chú, tình trạng,\ncân nặng, dịch vụ đã xong, hoàn thành?)
+BS -> GD : Tick dịch vụ đã làm xong, nhập tình trạng sức khỏe,\ncân nặng, ghi chú khám, nhấn Lưu nháp hoặc Hoàn thành
+GD -> GD : Chỉ bật nút khi có ghi chú;\nHoàn thành chỉ bật khi đã tick mọi dịch vụ
+GD -> DK : Cập nhật hồ sơ (id, notes, healthStatus, weightKg,\ndoneServiceIds, complete)
 activate DK
-DK -> LH : Lấy lịch hẹn và dịch vụ
-LH --> DK : Lịch hẹn, dịch vụ
-alt Không thuộc phân công của bác sĩ
-  DK --> GD : Lỗi không có quyền
+DK -> appointments : Lấy lịch hẹn theo id
+appointments --> DK : Lịch hẹn (doctor_id, pet_id, status)
+DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+appointment_services --> DK : Dịch vụ
+alt Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
+  DK --> GD : Lỗi 404 / 403
   GD --> BS : Thông báo lỗi
-else Lịch hẹn đã hoàn thành hoặc đã hủy
-  DK --> GD : Lỗi đã kết thúc
+else status là COMPLETED hoặc CANCELLED
+  DK --> GD : Lỗi lịch hẹn đã kết thúc
   GD --> BS : Thông báo không thể cập nhật
-else Ghi chú trống hoặc cân nặng không hợp lệ
-  DK --> GD : Lỗi dữ liệu
-  GD --> BS : Thông báo lỗi tại trường tương ứng
-else Hoàn thành khi còn dịch vụ chưa xong
-  DK --> GD : Lỗi chưa xong dịch vụ
-  GD --> BS : Thông báo cần hoàn thành mọi dịch vụ
+else Ghi chú trống, cân nặng không > 0, hoặc\nHoàn thành khi còn dịch vụ chưa tick
+  DK --> GD : Lỗi 400 kèm lý do
+  GD --> BS : Thông báo lỗi
 else Hợp lệ
-  DK -> HS : Lưu hồ sơ khám (tạo mới hoặc ghi đè)
-  DK -> LH : Đánh dấu các dịch vụ đã xong
-  alt Hoàn thành
-    DK -> LH : Cập nhật trạng thái Hoàn thành
-    DK -> TB : Gửi email kết quả khám cho khách,\nthông báo mời đánh giá dịch vụ
+  DK -> medical_records : Thêm mới hoặc ghi đè theo appointment_id\n(pet_id, doctor_id, notes, health_status, weight_kg)
+  DK -> appointment_services : Cập nhật is_done, done_at theo dịch vụ đã tick\n(bỏ tick thì is_done = 0, done_at = NULL)
+  alt complete = true
+    DK -> appointments : Cập nhật status = 'COMPLETED'
+    DK -> MAIL : Gửi email hoàn tất dịch vụ cho khách\n(kèm link xem hồ sơ khám, đánh giá)
+    DK -> notifications : INSERT thông báo cho khách,\ntype = 'REVIEW_REQUEST' (mời đánh giá dịch vụ)
+    DK -> SOCK : Đẩy notification:new tới khách
     DK --> GD : Lịch hẹn đã hoàn thành
-    GD --> BS : Thông báo đã hoàn thành hồ sơ khám
-  else Chỉ lưu
-    opt Lịch hẹn đang ở Đã đặt hoặc Đã đến
-      DK -> LH : Cập nhật trạng thái Đang khám
+    GD --> BS : Thông báo đã hoàn thành hồ sơ khám,\nform chuyển sang chỉ đọc
+  else Lưu nháp
+    opt status là BOOKED hoặc CHECKED_IN
+      DK -> appointments : Cập nhật status = 'IN_PROGRESS'
     end
     DK --> GD : Lịch hẹn đã cập nhật
     GD --> BS : Thông báo đã lưu hồ sơ bệnh án
   end
+  GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
 end
 deactivate DK
 @enduml

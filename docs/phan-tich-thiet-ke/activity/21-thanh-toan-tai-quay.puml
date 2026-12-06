@@ -7,40 +7,40 @@ title Biểu đồ hoạt động: Thanh toán tại quầy bằng chuyển kho�
 
 |Y tá|
 start
-:Mở tab Thanh toán, tìm lịch hẹn chưa thanh toán;
+:Mở tab Thanh toán;
 |Hệ thống|
-:Tìm lịch hẹn chưa thanh toán;
+:Lấy lịch hẹn từ **appointments**,\nlọc lịch UNPAID chưa hủy, tính tổng tiền cần thu;
 if (Có lịch hẹn?) then (không)
   :Hiển thị trạng thái rỗng;
   stop
 endif
 :Hiển thị danh sách;
 |Y tá|
-:Chọn lịch hẹn của khách;
+:Tìm theo tên bé / chủ, chọn lịch hẹn,\nnhấn Thanh toán;
 |Hệ thống|
-:Hiển thị dịch vụ và tổng tiền;
-|Y tá|
-:Nhấn Tạo mã QR chuyển khoản;
-|Hệ thống|
-:Kiểm tra lịch hẹn chưa thanh toán, chưa hủy;
-:Gửi yêu cầu tạo thanh toán\n(mã đơn, số tiền, nội dung chứa mã lịch hẹn);
-|Cổng thanh toán|
-:Tạo yêu cầu thanh toán, trả mã QR;
-|Hệ thống|
-:Lưu giao dịch (Tại quầy, Chờ thanh toán);
-:Hiển thị mã QR cho khách quét;
+:Kiểm tra lịch hẹn chưa thanh toán, chưa hủy (**appointments**);
+:Tìm giao dịch PENDING trong **payments**;
+if (Có giao dịch COUNTER cùng số tiền?) then (có)
+  :Dùng lại mã QR đã lưu;
+else (không)
+  :Hủy giao dịch PENDING cũ trong **payments**;
+  :Tạo mã QR (payOS) hoặc dựng ảnh VietQR\nnội dung TC{mã lịch hẹn} (SePay);
+  :Tạo bản ghi trong **payments** (COUNTER, PENDING);
+endif
+:Hiển thị số tiền, mã QR cho khách quét;
 |Khách hàng|
 :Quét mã QR và chuyển khoản;
 |Cổng thanh toán|
-:Báo kết quả giao dịch về hệ thống;
+:Gửi webhook báo tiền vào;
 |Hệ thống|
-:Đối chiếu mã lịch hẹn và số tiền;
+:Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền\nvới giao dịch PENDING trong **payments**;
 if (Khớp nội dung và số tiền?) then (có)
-  :Cập nhật giao dịch và lịch hẹn Đã thanh toán;
-  :Gửi email thanh toán thành công cho khách;
-  :Hiển thị đã thanh toán;
+  :Cập nhật **payments** PAID, **appointments**.payment_status = PAID;
+  :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+  :Thêm thông báo cho khách vào **notifications**,\nđẩy qua Socket.IO;
+  :Giao diện hỏi lại mỗi 4 giây, thấy PAID thì\nbáo đã nhận tiền và đóng hộp thoại;
 else (không)
-  :Giữ lịch hẹn Chưa thanh toán,\ny tá xác nhận thủ công (AD-2.23b);
+  :Giữ lịch hẹn UNPAID,\ny tá xác nhận thủ công (AD-2.23b);
 endif
 stop
 @enduml
@@ -56,26 +56,23 @@ note right
   Dùng khi khách trả tiền mặt, hoặc chuyển khoản
   sai nội dung / số tiền nên hệ thống không tự khớp.
 end note
-:Chọn lịch hẹn của khách, nhận tiền;
-:Nhấn Xác nhận đã nhận tiền;
+:Mở hộp thoại Thu tiền tại quầy, nhận tiền;
+:Tích ô đã nhận đủ tiền,\nnhấn Xác nhận đã nhận tiền mặt;
 |Hệ thống|
-:Hiển thị hộp thoại xác nhận;
-|Y tá|
-:Xác nhận;
-|Hệ thống|
-:Lấy lịch hẹn;
+:Lấy lịch hẹn từ **appointments**;
 if (Đã thanh toán?) then (rồi)
   :Thông báo lỗi đã thanh toán;
   stop
 endif
-:Tìm giao dịch đang chờ;
-if (Có giao dịch đang chờ?) then (có)
-  :Cập nhật Đã thanh toán, ghi người xác nhận;
+:Tìm giao dịch PENDING trong **payments**;
+if (Có giao dịch PENDING?) then (có)
+  :Cập nhật **payments** PAID, ghi confirmed_by;
 else (không)
-  :Tạo giao dịch Đã thanh toán, ghi người xác nhận;
+  :Tạo bản ghi trong **payments**\n(COUNTER, PAID, confirmed_by);
 endif
-:Cập nhật lịch hẹn Đã thanh toán;
+:Cập nhật **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
 :Gửi email thanh toán thành công cho khách;
-:Thông báo đã xác nhận thanh toán;
+:Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ);
+:Thông báo đã ghi nhận thanh toán tại quầy;
 stop
 @enduml

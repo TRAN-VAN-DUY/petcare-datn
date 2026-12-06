@@ -12,17 +12,23 @@ if (Đã đăng nhập?) then (chưa)
   :Chuyển tới trang đăng nhập (AD-01a);
   stop
 endif
+if (Tài khoản khách hàng?) then (không)
+  :Thông báo chức năng chỉ dành cho khách hàng;
+  stop
+endif
 if (Dịch vụ đã có trong danh sách yêu thích?) then (chưa)
-  :Kiểm tra dịch vụ đang cung cấp;
-  if (Dịch vụ tồn tại và chưa ngừng?) then (không)
-    :Thông báo lỗi không tìm thấy dịch vụ;
+  :Đổi ngay biểu tượng sang đã yêu thích;
+  :Tìm dịch vụ trong **services**;
+  if (Tồn tại và status = ACTIVE?) then (không)
+    :Trả lại biểu tượng cũ,\nthông báo không tìm thấy dịch vụ;
     stop
   endif
-  :Thêm dịch vụ vào danh sách yêu thích\n(trùng thì bỏ qua);
-  :Đổi biểu tượng sang đã yêu thích;
+  :Thêm (user_id, service_id) vào **favorites**\n(trùng thì bỏ qua);
+  :Thông báo đã thêm;
 else (rồi)
-  :Xóa dịch vụ khỏi danh sách yêu thích;
-  :Đổi biểu tượng sang chưa yêu thích;
+  :Đổi ngay biểu tượng sang chưa yêu thích;
+  :Xóa (user_id, service_id) khỏi **favorites**;
+  :Thông báo đã bỏ;
 endif
 stop
 @enduml
@@ -36,17 +42,25 @@ title Biểu đồ hoạt động: Xem danh sách dịch vụ yêu thích và đ
 start
 :Mở trang dịch vụ yêu thích;
 |Hệ thống|
-:Lấy dịch vụ yêu thích của khách\nkèm giá, thời lượng;
+if (Đã đăng nhập?) then (chưa)
+  :Chuyển tới trang đăng nhập;
+  stop
+endif
+:Lấy dịch vụ yêu thích từ **favorites**,\nkèm giá, thời lượng từ **services**\nvà tên loại từ **service_categories**;
 if (Danh sách rỗng?) then (có)
   :Hiển thị trạng thái rỗng,\ngợi ý xem các dịch vụ;
   stop
 endif
-:Hiển thị danh sách, tổng tiền\nvà thời lượng dự kiến;
+:Hiển thị danh sách theo loại dịch vụ;
 |Khách hàng|
-:Chọn một hoặc nhiều dịch vụ,\nnhấn Bỏ hoặc Đặt lịch;
+:Đánh dấu một hoặc nhiều dịch vụ;
 |Hệ thống|
-if (Thao tác?) then (Bỏ)
-  :Xóa các dịch vụ khỏi danh sách;
+:Tính tổng tiền và tổng thời lượng\ncác dịch vụ đã chọn;
+|Khách hàng|
+:Nhấn Xóa hoặc Đặt lịch;
+|Hệ thống|
+if (Thao tác?) then (Xóa)
+  :Xóa từng dịch vụ đã chọn khỏi **favorites**;
   :Cập nhật danh sách;
 else (Đặt lịch)
   :Mở trang đặt lịch, chọn sẵn các dịch vụ\n(tiếp tục ở AD-2.14);

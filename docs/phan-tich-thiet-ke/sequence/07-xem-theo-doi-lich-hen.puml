@@ -12,38 +12,37 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\nlịch hẹn của tôi" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
-entity "Hồ sơ khám" as HS
-entity "Đánh giá" as DG
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+entity "service_reviews" as service_reviews
 
 KH -> GD : Mở trang Lịch hẹn của tôi
 GD -> DK : Lấy lịch hẹn của khách
 activate DK
-DK -> LH : Tìm lịch hẹn của khách
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn của khách (kèm tên bé, bác sĩ),\nbỏ lịch giữ chỗ online đã hủy
+appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
-GD -> GD : Chia lịch hẹn theo tab Sắp tới, Đã xong, Đã hủy
-KH -> GD : Chọn tab
-alt Tab không có lịch hẹn
+GD -> GD : Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;\nlọc theo thanh toán
+KH -> GD : Chọn tab, bộ lọc
+alt Không có lịch hẹn phù hợp
   GD --> KH : Hiển thị trạng thái rỗng, gợi ý đặt lịch
 else Có lịch hẹn
   GD --> KH : Hiển thị danh sách: ngày giờ, bé, bác sĩ,\ntrạng thái, thanh toán
   KH -> GD : Chọn một lịch hẹn
   GD -> DK : Lấy chi tiết lịch hẹn (mã)
   activate DK
-  DK -> LH : Lấy lịch hẹn và dịch vụ
-  LH --> DK : Lịch hẹn, dịch vụ (đã xong / chưa xong)
-  alt Lịch hẹn không thuộc khách
-    DK --> GD : Lỗi không có quyền
+  DK -> appointments : Lấy lịch hẹn
+  alt Không tìm thấy hoặc không thuộc khách
+    DK --> GD : Lỗi
     GD --> KH : Thông báo không tìm thấy
   else Hợp lệ
-    DK -> HS : Lấy hồ sơ khám
-    HS --> DK : Ghi chú của bác sĩ (nếu đã khám)
-    DK -> DG : Lấy đánh giá đã gửi
-    DG --> DK : Đánh giá
+    DK -> appointment_services : Lấy dịch vụ (is_done)
+    DK -> medical_records : Lấy hồ sơ khám (nếu đã khám)
+    DK -> service_reviews : Lấy đánh giá đã gửi
     DK --> GD : Chi tiết lịch hẹn
-    GD --> KH : Hiển thị tiến độ dịch vụ, ghi chú khám,\ntrạng thái thanh toán, nút Thanh toán / Hủy / Đánh giá
+    GD --> KH : Hiển thị tiến độ dịch vụ, ghi chú khám, thanh toán;\nnút Thanh toán online (online, chưa trả), Đánh giá (đã xong),\nHủy lịch (BOOKED, chưa trả, chưa tới giờ)
   end
   deactivate DK
 end
@@ -61,23 +60,36 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\nlịch hẹn của tôi" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
+entity "appointments" as appointments
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SIO
 
 KH -> GD : Chọn lịch hẹn, nhấn Hủy lịch
 GD --> KH : Hộp thoại nhập lý do hủy
 KH -> GD : Nhập lý do và xác nhận
 GD -> DK : Hủy lịch hẹn (mã, lý do)
 activate DK
-DK -> LH : Lấy lịch hẹn
-LH --> DK : Lịch hẹn
+DK -> appointments : Lấy lịch hẹn
+appointments --> DK : Lịch hẹn
 alt Không thuộc khách
   DK --> GD : Lỗi không có quyền
   GD --> KH : Thông báo lỗi
-else Đã bắt đầu khám, đã thanh toán hoặc đã tới giờ hẹn
+else Không còn BOOKED hoặc đã tới giờ hẹn
   DK --> GD : Lỗi không hủy được
   GD --> KH : Thông báo liên hệ phòng khám để hủy
+else Thiếu lý do hoặc lý do quá 400 ký tự
+  DK --> GD : Lỗi dữ liệu
+  GD --> KH : Thông báo lỗi
 else Hợp lệ
-  DK -> LH : Cập nhật trạng thái Đã hủy kèm lý do
+  DK -> appointments : Cập nhật status = CANCELLED, cancel_reason
+  DK -> payments : Hủy giao dịch PENDING (mã QR cũ hết hiệu lực)
+  opt Lịch trả tại quầy hoặc đã thanh toán
+    DK -> notifications : Thêm thông báo hủy lịch cho bác sĩ
+    DK -> SIO : Đẩy thông báo tới bác sĩ
+    DK -> MAIL : Gửi email xác nhận hủy lịch cho khách
+  end
   DK --> GD : Đã hủy
   GD --> KH : Thông báo hủy thành công, cập nhật danh sách
 end
@@ -96,18 +108,19 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\nlịch hẹn của tôi" as GD
 control "Điều khiển\nđánh giá" as DK
-entity "Lịch hẹn" as LH
-entity "Đánh giá" as DG
-entity "Thông báo" as TB
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "service_reviews" as service_reviews
+entity "notifications" as notifications
 
 KH -> GD : Mở lịch hẹn đã hoàn thành (từ danh sách\nhoặc từ thông báo mời đánh giá)
 GD --> KH : Hiển thị form đánh giá cho từng dịch vụ
 KH -> GD : Chọn số sao, nhập nhận xét và nhấn Gửi
 GD -> DK : Lưu đánh giá (lịch hẹn, danh sách đánh giá)
 activate DK
-DK -> LH : Lấy lịch hẹn và dịch vụ
-LH --> DK : Lịch hẹn
-alt Lịch hẹn không thuộc khách hoặc chưa hoàn thành
+DK -> appointments : Lấy lịch hẹn
+DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+alt Lịch hẹn không thuộc khách hoặc chưa COMPLETED
   DK --> GD : Lỗi
   GD --> KH : Thông báo chỉ đánh giá được lịch đã khám xong
 else Chưa chọn sao, sao ngoài 1-5, dịch vụ không thuộc lịch hẹn\nhoặc nhận xét quá 1.000 ký tự
@@ -115,9 +128,10 @@ else Chưa chọn sao, sao ngoài 1-5, dịch vụ không thuộc lịch hẹn\n
   GD --> KH : Thông báo lỗi
 else Hợp lệ
   loop Mỗi dịch vụ được đánh giá
-    DK -> DG : Lưu đánh giá (gửi lại thì sửa đánh giá cũ)
+    DK -> service_reviews : Thêm đánh giá (gửi lại thì sửa rating, comment)
   end
-  DK -> TB : Đánh dấu đã đọc thông báo mời đánh giá
+  DK -> notifications : Đánh dấu đã đọc thông báo REVIEW_REQUEST của lịch hẹn
+  DK -> service_reviews : Lấy đánh giá của lịch hẹn
   DK --> GD : Danh sách đánh giá đã lưu
   GD --> KH : Cảm ơn bạn đã đánh giá
 end
@@ -136,34 +150,40 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\nchuông thông báo" as GD
 control "Điều khiển\nthông báo" as DK
-entity "Thông báo" as TB
-boundary "Giao diện\nchi tiết lịch hẹn" as GDL
+entity "notifications" as notifications
+entity "appointments" as appointments
+boundary "Giao diện\nlịch hẹn của tôi" as GDL
 
-note over GD, TB
-  Thông báo được tạo khi lịch hẹn đặt thành công,
-  thanh toán xong, bị đổi lịch, bị hủy, hoặc khám xong (mời đánh giá).
+note over GD, notifications
+  Thông báo được tạo khi đặt lịch tại quầy, thanh toán xong,
+  bị đổi lịch, bị hủy, hoặc khám xong (mời đánh giá).
 end note
 
+loop Mỗi 20 giây và khi quay lại tab
+  GD -> DK : Lấy thông báo của khách
+  activate DK
+  DK -> notifications : Lấy 20 thông báo mới nhất và số chưa đọc
+  DK -> appointments : Lấy lịch hẹn của khách
+  DK --> GD : Thông báo, lịch hẹn
+  deactivate DK
+  GD -> GD : Bổ sung thông báo dựng từ lịch hẹn\n(sự kiện chưa có thông báo trên máy chủ)
+end
 KH -> GD : Nhấn chuông thông báo
-GD -> DK : Lấy thông báo của khách
-activate DK
-DK -> TB : Lấy thông báo mới nhất và số chưa đọc
-TB --> DK : Danh sách thông báo
-DK --> GD : Danh sách thông báo
-deactivate DK
 alt Chưa có thông báo
   GD --> KH : Hiển thị trạng thái rỗng
 else Có thông báo
   GD --> KH : Hiển thị danh sách, đánh dấu thông báo chưa đọc
   alt Chọn một thông báo
     KH -> GD : Chọn thông báo
-    GD -> DK : Đánh dấu đã đọc (mã)
-    DK -> TB : Cập nhật đã đọc
-    GD -> GDL : Mở lịch hẹn liên quan
+    opt Thông báo chưa đọc
+      GD -> DK : Đánh dấu đã đọc (mã)
+      DK -> notifications : Cập nhật is_read = 1\n(thông báo dựng từ lịch hẹn: lưu ở trình duyệt)
+    end
+    GD -> GDL : Mở danh sách lịch hẹn, làm nổi bật lịch liên quan
   else Đánh dấu tất cả đã đọc
     KH -> GD : Nhấn Đánh dấu tất cả đã đọc
     GD -> DK : Đánh dấu tất cả đã đọc
-    DK -> TB : Cập nhật mọi thông báo của khách
+    DK -> notifications : Cập nhật is_read = 1 cho mọi thông báo của khách
     GD --> KH : Xóa số đếm chưa đọc
   end
 end

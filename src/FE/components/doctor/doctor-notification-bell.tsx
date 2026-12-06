@@ -27,7 +27,7 @@ import {
 import { formatDateTimeVi } from "@/FE/lib/staff-format";
 
 /**
- * Chuông thông báo của bác sĩ: lịch hẹn mới được đặt với bác sĩ.
+ * Chuông thông báo của bác sĩ: lịch hẹn mới, lịch bị hủy, kết quả duyệt yêu cầu nghỉ.
  * Thông báo từ backend cộng thêm thông báo dựng từ /doctor/appointments, để lịch mới vẫn hiện
  * khi backend chưa gửi thông báo. Trạng thái đã đọc của thông báo dựng lưu trên trình duyệt.
  */
@@ -69,6 +69,9 @@ export function DoctorNotificationBell() {
         to: "/bac-si/$appointmentId",
         params: { appointmentId: String(item.appointment_id) },
       });
+    } else if (item.type === "LEAVE_REVIEWED") {
+      // Kết quả duyệt nghỉ: mở tab Lịch làm việc
+      void navigate({ to: "/bac-si", search: { tab: "schedule" } });
     }
   };
 

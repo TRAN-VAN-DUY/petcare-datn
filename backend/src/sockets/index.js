@@ -6,14 +6,12 @@ import { ChatModel } from '../models/chatModel.js';
 import { SESSION_COOKIE } from '../middlewares/auth.js';
 
 export const GUEST_COOKIE = 'chatGuestKey';
-const STAFF_ROLES = ['NURSE', 'ADMIN'];
 
 let io = null;
 
-// Người dùng/khách có quyền xem hội thoại này không.
+// Chỉ chủ hội thoại (tài khoản hoặc mã khách vãng lai) xem được hội thoại.
 export function canAccessConversation(conv, { user, guestKey }) {
   if (!conv) return false;
-  if (user && STAFF_ROLES.includes(user.role)) return true;
   if (user) return conv.user_id === user.id;
   return !conv.user_id && conv.guest_key === guestKey;
 }
@@ -41,7 +39,6 @@ export function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     const { user } = socket.data;
-    if (user && STAFF_ROLES.includes(user.role)) socket.join('staff');
     // Phòng riêng của từng tài khoản: nhận thông báo (chuông).
     if (user) socket.join(`user:${user.id}`);
 
@@ -58,12 +55,4 @@ export function initSocket(httpServer) {
 }
 
 export const emitToConversation = (conversationId, event, payload) => io?.to(`conv:${conversationId}`).emit(event, payload);
-export const emitToStaff = (event, payload) => io?.to('staff').emit(event, payload);
 export const emitToUser = (userId, event, payload) => io?.to(`user:${userId}`).emit(event, payload);
-
-// Khách có đang mở khung chat không (có socket không phải nhân viên trong phòng hội thoại).
-export async function customerOnline(conversationId) {
-  if (!io) return false;
-  const sockets = await io.in(`conv:${conversationId}`).fetchSockets();
-  return sockets.some((s) => !s.data.user || !STAFF_ROLES.includes(s.data.user.role));
-}

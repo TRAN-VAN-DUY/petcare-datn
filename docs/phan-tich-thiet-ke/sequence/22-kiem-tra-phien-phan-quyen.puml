@@ -1,5 +1,6 @@
 ' 22. Kiểm tra phiên đăng nhập và phân quyền ở mỗi yêu cầu
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/middlewares/auth.js và AuthService.checkLogin
 
 @startuml SD-22-KiemTraPhienPhanQuyen
 title Biểu đồ tuần tự: Kiểm tra phiên đăng nhập và phân quyền
@@ -13,47 +14,57 @@ actor "Người dùng" as ND
 boundary "Giao diện" as GD
 control "Kiểm tra phiên\n(requireAuth)" as KT
 control "Phân quyền\n(requireRole)" as PQ
-participant "Bộ nhớ đệm\nphiên" as CACHE
-entity "Phiên đăng nhập" as PH
-entity "Tài khoản" as TK
+participant "Bộ nhớ đệm phiên\n(sessionCache, 60 giây)" as CACHE
+entity "session_tokens" as session_tokens
+entity "users" as users
 control "Controller,\nService" as CS
 
 ND -> GD : Mở một chức năng
-GD -> KT : Gửi yêu cầu kèm token (Bearer / cookie)
+GD -> KT : Gửi yêu cầu kèm token\n(header Bearer, hoặc cookie sessionToken)
 activate KT
-alt Không có token hoặc JWT sai chữ ký, hết hạn
-  KT --> GD : 401
-  GD --> ND : Chuyển tới trang đăng nhập
-else JWT hợp lệ
-  KT -> CACHE : Tìm theo mã băm token
-  alt Có trong bộ nhớ đệm
+KT -> KT : Kiểm tra có token, chữ ký và hạn của JWT
+opt JWT hợp lệ
+  KT -> CACHE : Tìm người dùng theo token_hash (SHA-256)
+  alt Có trong bộ nhớ đệm, chưa quá 60 giây
     CACHE --> KT : Người dùng
   else Chưa có
-    KT -> PH : Tìm phiên theo mã băm
-    PH --> KT : Phiên (hạn, đã hủy?)
-    KT -> TK : Lấy tài khoản
-    TK --> KT : Tài khoản (vai trò, trạng thái)
-    alt Phiên hết hạn, đã hủy hoặc tài khoản bị khóa
-      KT --> GD : 401
-      GD --> ND : Chuyển tới trang đăng nhập
-    else Hợp lệ
-      KT -> CACHE : Lưu người dùng
-    end
+    KT -> session_tokens : Tìm phiên theo token_hash
+    session_tokens --> KT : Phiên (user_id, expires_at, is_deleted)
+    KT -> users : Tìm tài khoản theo user_id
+    users --> KT : Tài khoản (role, status)
+    note right of KT
+      Không có phiên, is_deleted = 1,
+      quá expires_at, hoặc status khác 'ACTIVE'
+      thì trả 401 ngay
+    end note
+    KT -> CACHE : Lưu người dùng theo token_hash
   end
-  KT -> PQ : Yêu cầu kèm người dùng
+end
+
+alt Không có token, JWT sai chữ ký / hết hạn,\nhoặc phiên, tài khoản không hợp lệ
+  KT --> GD : 401
   deactivate KT
+  GD -> GD : Xóa token trong trình duyệt
+  GD --> ND : Về trạng thái chưa đăng nhập, mời đăng nhập lại
+else Phiên hợp lệ
+  KT -> PQ : Yêu cầu kèm người dùng
   activate PQ
-  alt Vai trò không được phép
+  alt role không nằm trong danh sách được phép của nhóm đường dẫn\n(/me: CUSTOMER; /doctor: DOCTOR; /staff: NURSE, ADMIN; /admin: ADMIN)
     PQ --> GD : 403
     GD --> ND : Thông báo không có quyền
   else Được phép
     PQ -> CS : Xử lý yêu cầu
     deactivate PQ
     activate CS
-    CS -> CS : Kiểm tra quyền sở hữu dữ liệu
-    CS --> GD : Kết quả
+    CS -> CS : Kiểm tra quyền sở hữu dữ liệu\n(thú cưng, lịch hẹn thuộc khách; lịch hẹn thuộc bác sĩ)
+    alt Không thuộc người dùng
+      CS --> GD : 403 / 404
+      GD --> ND : Thông báo lỗi
+    else Hợp lệ
+      CS --> GD : Kết quả
+      GD --> ND : Hiển thị dữ liệu
+    end
     deactivate CS
-    GD --> ND : Hiển thị dữ liệu
   end
 end
 @enduml

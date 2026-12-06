@@ -1,5 +1,6 @@
 ' 2.18 Đăng ký lịch nghỉ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo LeaveService.register (backend/src/services/leaveService.js)
 
 @startuml SD-2.18-DangKyLichNghi
 title Biểu đồ tuần tự: Bác sĩ đăng ký lịch nghỉ
@@ -10,33 +11,41 @@ hide footbox
 autonumber
 
 actor "Bác sĩ" as BS
-boundary "Giao diện\nlịch làm việc" as GD
+boundary "Giao diện\nđăng ký nghỉ" as GD
 control "Điều khiển\nlịch nghỉ" as DK
-entity "Lịch làm việc" as LLV
-entity "Lịch nghỉ" as LN
-entity "Lịch hẹn" as LH
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
 
 BS -> GD : Nhấn Đăng ký lịch nghỉ
-GD --> BS : Hiển thị form đăng ký nghỉ
-BS -> GD : Chọn ngày, buổi (sáng/chiều),\nnhập lý do, ghi chú và gửi
-GD -> GD : Kiểm tra dữ liệu nhập
-GD -> DK : Đăng ký nghỉ (ngày, buổi, lý do, ghi chú)
+GD --> BS : Hiển thị hộp thoại: ngày nghỉ, buổi (sáng/chiều),\nlý do, 2 yêu cầu nghỉ gần nhất
+BS -> GD : Chọn ngày, buổi, nhập lý do, nhấn Gửi đăng ký
+GD -> GD : Kiểm tra lý do không trống
+GD -> DK : Đăng ký nghỉ (leaveDate, session = MORNING/AFTERNOON,\nreason, confirmExtra nếu đã xác nhận)
 activate DK
-DK -> DK : Kiểm tra lý do không trống, tối đa 500 ký tự,\nngày thuộc tuần sau tuần hiện tại
-DK -> LLV : Kiểm tra ngày nghỉ là ngày làm việc
-LLV --> DK : Kết quả
-DK -> LN : Kiểm tra đã đăng ký buổi này chưa
-LN --> DK : Kết quả
-alt Không hợp lệ hoặc đã đăng ký
-  DK --> GD : Lỗi kèm lý do
+DK -> DK : Kiểm tra ngày hợp lệ, buổi hợp lệ, lý do không trống,\nlý do và ghi chú tối đa 500 ký tự,\ntuần của ngày nghỉ phải sau tuần hiện tại
+DK -> doctor_schedules : Lấy các weekday làm việc của bác sĩ
+doctor_schedules --> DK : Ngày làm (hoặc lịch mặc định)
+DK -> doctor_leaves : Tìm yêu cầu cùng leave_date, session,\nstatus <> 'REJECTED'
+doctor_leaves --> DK : Kết quả
+DK -> doctor_leaves : Đếm yêu cầu chưa bị từ chối trong tuần đó
+doctor_leaves --> DK : Số buổi đã đăng ký
+
+alt Dữ liệu sai, tuần đã bắt đầu, không phải ngày làm\nhoặc đã đăng ký buổi này
+  DK --> GD : Lỗi 400 kèm lý do
   GD --> BS : Thông báo lỗi
+else Tuần đã có >= 1 buổi nghỉ và chưa xác nhận
+  DK --> GD : Lỗi 409, mã EXTRA_LEAVE_NEEDS_CONFIRM
+  GD --> BS : Hiện cảnh báo vượt quy định một buổi mỗi tuần,\nnút đổi thành Vẫn gửi đăng ký
+  note right of BS : Bác sĩ nhấn Vẫn gửi đăng ký thì gửi lại\ntừ bước 5 với confirmExtra = true
 else Hợp lệ
-  DK -> LN : Tạo yêu cầu nghỉ (Chờ duyệt)
-  LN --> DK : Yêu cầu nghỉ
-  DK -> LH : Kiểm tra có lịch hẹn trong buổi nghỉ
-  LH --> DK : Kết quả
-  DK --> GD : Yêu cầu nghỉ kèm cảnh báo (nếu có lịch hẹn)
-  GD --> BS : Thông báo đã gửi, chờ quản trị viên duyệt\n(SD-2.28b)
+  DK -> doctor_leaves : INSERT (doctor_id, leave_date, session, reason,\nnote, status = 'PENDING')
+  doctor_leaves --> DK : Yêu cầu nghỉ vừa tạo
+  DK -> appointments : Tìm lịch hẹn chưa hủy của bác sĩ\ntrùng khung giờ buổi nghỉ
+  appointments --> DK : Kết quả
+  DK --> GD : Yêu cầu nghỉ, hasAppointments\n(Admin thấy cảnh báo khi duyệt)
+  GD -> GD : Đóng hộp thoại, làm mới lịch tuần
+  GD --> BS : Thông báo đã gửi, chờ quản lý duyệt (SD-2.28b)
 end
 deactivate DK
 @enduml

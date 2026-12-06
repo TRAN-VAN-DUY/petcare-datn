@@ -33,8 +33,8 @@ const STATUS_GROUPS = {
   cancelled: ['CANCELLED'],
 };
 
-// Công cụ đặc biệt: không chạy truy vấn, chatService xử lý (hiện thẻ đặt lịch, chuyển nhân viên).
-export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', REQUEST_STAFF: 'requestStaff', CANCEL_APPOINTMENT: 'cancelAppointment' };
+// Công cụ đặc biệt: không chạy truy vấn, chatService xử lý (hiện thẻ đặt lịch, thẻ hủy lịch).
+export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', CANCEL_APPOINTMENT: 'cancelAppointment' };
 
 export class ToolError extends Error {}
 const deny = (msg = 'Không tìm thấy hoặc bạn không có quyền xem') => {
@@ -504,15 +504,6 @@ const TOOLS = {
       date: str('Ngày khám của lịch cần hủy YYYY-MM-DD, quy đổi "mai", "thứ 6"... theo ngày hôm nay'),
       reason: str('Lý do hủy nếu khách có nói'),
     }),
-  },
-
-  [SPECIAL_TOOLS.REQUEST_STAFF]: {
-    roles: ['GUEST', 'CUSTOMER'],
-    special: true,
-    description:
-      'Chuyển khách sang nhân viên tư vấn. Dùng khi khách hỏi về triệu chứng, bệnh, chẩn đoán, thuốc, liều dùng, khiếu nại, hoàn tiền, ' +
-      'đổi lịch hẹn đã đặt, hoặc khách muốn gặp người thật. (Hủy lịch hẹn: dùng cancelAppointment.)',
-    parameters: obj({ reason: str('Lý do chuyển, ngắn gọn') }, ['reason']),
   },
 };
 

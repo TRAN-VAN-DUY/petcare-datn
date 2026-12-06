@@ -1,9 +1,10 @@
 import { query, queryOne } from '../config/db.js';
 
-const CONV_SELECT = `SELECT c.id, c.user_id, c.guest_key, c.guest_name, c.guest_phone, c.status, c.assigned_staff_id,
-  s.full_name AS staff_name, c.handover_reason, c.bot_fail_count, c.booking_draft, c.waiting_since, c.created_at, c.updated_at, c.closed_at,
+// Các cột chuyển nhân viên (assigned_staff_id, handover_reason, waiting_since, guest_name, guest_phone, bot_fail_count)
+// vẫn còn trong bảng nhưng không còn dùng: phòng khám chỉ có chatbot, không có nhân viên chat.
+const CONV_SELECT = `SELECT c.id, c.user_id, c.guest_key, c.status, c.booking_draft, c.created_at, c.updated_at, c.closed_at,
   u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone
-  FROM conversations c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN users s ON s.id = c.assigned_staff_id`;
+  FROM conversations c LEFT JOIN users u ON u.id = c.user_id`;
 
 export const ChatModel = {
   findConversation: (id) => queryOne(`${CONV_SELECT} WHERE c.id = ?`, [id]),
@@ -30,26 +31,9 @@ export const ChatModel = {
   setBookingDraft: (id, draft) =>
     query('UPDATE conversations SET booking_draft = ? WHERE id = ?', [draft ? JSON.stringify(draft) : null, id]),
 
-  // Nhận hội thoại: chỉ một nhân viên nhận được (cập nhật có điều kiện).
-  claim: (id, staffId) =>
-    query(
-      "UPDATE conversations SET status = 'WITH_STAFF', assigned_staff_id = ? WHERE id = ? AND status = 'WAITING_STAFF'",
-      [staffId, id],
-    ).then((r) => r.affectedRows === 1),
-
-  listForStaff: ({ status }) =>
-    query(
-      `${CONV_SELECT.replace(
-        'FROM conversations c',
-        `, (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message
-         FROM conversations c`,
-      )} WHERE c.status ${status ? '= ?' : "<> 'BOT'"} ORDER BY c.updated_at DESC LIMIT 100`,
-      status ? [status] : [],
-    ),
-
   // Lịch sử hội thoại có lọc và phân trang. userId: chỉ lấy hội thoại của một khách.
   // Trả { items, total }; mỗi dòng kèm số tin nhắn, tin nhắn cuối và thời điểm tin nhắn cuối.
-  async listHistory({ userId, status, staffId, keyword, from, to, limit = 20, offset = 0 }) {
+  async listHistory({ userId, status, keyword, from, to, limit = 20, offset = 0 }) {
     const where = [];
     const params = [];
     const add = (sql, ...v) => {
@@ -58,19 +42,18 @@ export const ChatModel = {
     };
     if (userId) add('c.user_id = ?', userId);
     if (status) add('c.status = ?', status);
-    if (staffId) add('c.assigned_staff_id = ?', staffId);
     if (from) add('c.created_at >= ?', `${from} 00:00:00`);
     if (to) add('c.created_at <= ?', `${to} 23:59:59`);
     if (keyword) {
       const k = `%${keyword}%`;
       add(
-        `(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR c.guest_name LIKE ? OR c.guest_phone LIKE ?
+        `(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?
           OR EXISTS (SELECT 1 FROM messages mk WHERE mk.conversation_id = c.id AND mk.content LIKE ?))`,
-        k, k, k, k, k, k,
+        k, k, k, k,
       );
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const fromSql = 'FROM conversations c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN users s ON s.id = c.assigned_staff_id';
+    const fromSql = 'FROM conversations c LEFT JOIN users u ON u.id = c.user_id';
     const items = await query(
       `${CONV_SELECT.replace(
         'FROM conversations c',

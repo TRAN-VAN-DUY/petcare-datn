@@ -13,69 +13,89 @@ actor "Y tá" as YT
 actor "Khách hàng" as KH
 boundary "Giao diện\nthanh toán tại quầy" as GD
 control "Điều khiển\nthanh toán" as DK
-entity "Lịch hẹn" as LH
-entity "Giao dịch\nthanh toán" as GTT
-participant "Cổng thanh toán" as CTT
-participant "Hệ thống\nthông báo" as TB
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Cổng thanh toán\n(SePay / payOS)" as CTT
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SIO
 
-YT -> GD : Mở tab Thanh toán, tìm lịch hẹn chưa thanh toán
-GD -> DK : Lấy lịch hẹn chưa thanh toán
+YT -> GD : Mở tab Thanh toán
+GD -> DK : Lấy lịch hẹn
 activate DK
-DK -> LH : Tìm lịch hẹn chưa thanh toán
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn (kèm tên bé, chủ, bác sĩ)
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
+GD -> GD : Lọc lịch UNPAID chưa hủy, tính tổng tiền cần thu
 GD --> YT : Hiển thị danh sách (hoặc trạng thái rỗng)
-YT -> GD : Chọn lịch hẹn của khách
-GD --> YT : Hiển thị dịch vụ và tổng tiền
+YT -> GD : Tìm theo tên bé / chủ, chọn lịch hẹn, nhấn Thanh toán
+GD -> DK : Tạo mã QR tại quầy (mã lịch hẹn)
+activate DK
+DK -> appointments : Lấy lịch hẹn
+alt Đã thanh toán hoặc đã hủy
+  DK --> GD : Lỗi
+else Hợp lệ
+  DK -> payments : Tìm giao dịch PENDING mới nhất
+  alt Có giao dịch COUNTER cùng số tiền
+    DK -> DK : Dùng lại mã QR đã lưu
+  else Chưa có
+    DK -> payments : Hủy giao dịch PENDING cũ (CANCELLED)
+    DK -> CTT : Tạo mã QR (payOS) hoặc dựng ảnh VietQR\nnội dung TC{mã lịch hẹn} (SePay)
+    DK -> payments : Thêm giao dịch (COUNTER, PENDING)
+  end
+  DK --> GD : Mã QR, thông tin chuyển khoản
+end
+deactivate DK
+GD --> YT : Hộp thoại Thu tiền tại quầy: số tiền, mã QR,\nô xác nhận đã nhận tiền mặt
 
 alt Khách chuyển khoản
-  YT -> GD : Nhấn Tạo mã QR chuyển khoản
-  GD -> DK : Tạo mã QR tại quầy (lịch hẹn)
-  activate DK
-  DK -> LH : Kiểm tra lịch hẹn chưa thanh toán, chưa hủy
-  LH --> DK : Lịch hẹn, tổng tiền
-  DK -> CTT : Tạo yêu cầu thanh toán (mã đơn, số tiền,\nnội dung chứa mã lịch hẹn)
-  CTT --> DK : Mã QR
-  DK -> GTT : Lưu giao dịch (Tại quầy, Chờ thanh toán)
-  DK --> GD : Mã QR, thông tin chuyển khoản
-  deactivate DK
-  GD --> YT : Hiển thị mã QR cho khách quét
   KH -> CTT : Quét mã QR và chuyển khoản
-  CTT -> DK : Báo kết quả giao dịch
+  CTT -> DK : Webhook báo tiền vào
   activate DK
-  DK -> DK : Đối chiếu mã lịch hẹn và số tiền
-  DK -> GTT : Cập nhật giao dịch Đã thanh toán
-  DK -> LH : Cập nhật lịch hẹn Đã thanh toán
-  DK -> TB : Gửi email thanh toán thành công cho khách
+  DK -> DK : Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền
+  DK -> payments : Cập nhật PAID, reference, paid_at (chỉ khi đang PENDING)
+  DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
+  DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+  DK -> MAIL : Gửi email thanh toán thành công cho khách
+  DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+  DK -> SIO : Đẩy thông báo mới
   deactivate DK
-  GD -> DK : Lấy lại chi tiết lịch hẹn
-  DK --> GD : Trạng thái Đã thanh toán
-  GD --> YT : Hiển thị đã thanh toán
+  loop Mỗi 4 giây khi hộp thoại đang mở, đến khi PAID
+    GD -> DK : Lấy chi tiết lịch hẹn
+    activate DK
+    DK -> appointments : Lấy lịch hẹn
+    opt Còn UNPAID (dự phòng webhook chưa tới)
+      DK -> CTT : Tra cứu giao dịch, khớp thì xử lý như webhook
+    end
+    DK --> GD : Chi tiết lịch hẹn
+    deactivate DK
+  end
+  GD --> YT : Báo đã nhận thanh toán, đóng hộp thoại, làm mới danh sách
 else Khách trả tiền mặt, hoặc chuyển khoản sai nội dung / số tiền
-  YT -> GD : Nhấn Xác nhận đã nhận tiền
-  GD --> YT : Hộp thoại xác nhận
-  YT -> GD : Xác nhận
-  GD -> DK : Xác nhận thanh toán (lịch hẹn, y tá)
+  YT -> GD : Tích ô đã nhận đủ tiền, nhấn Xác nhận đã nhận tiền mặt
+  GD -> DK : Xác nhận thanh toán (mã lịch hẹn, y tá)
   activate DK
-  DK -> LH : Lấy lịch hẹn
-  LH --> DK : Lịch hẹn
+  DK -> appointments : Lấy lịch hẹn
   alt Lịch hẹn đã thanh toán
     DK --> GD : Lỗi đã thanh toán
     GD --> YT : Thông báo lỗi
   else Chưa thanh toán
-    DK -> GTT : Tìm giao dịch đang chờ
-    GTT --> DK : Giao dịch (hoặc không có)
-    alt Có giao dịch đang chờ
-      DK -> GTT : Cập nhật Đã thanh toán, ghi người xác nhận
+    DK -> payments : Tìm giao dịch PENDING
+    alt Có giao dịch PENDING
+      DK -> payments : Cập nhật PAID, confirmed_by, paid_at
     else Không có
-      DK -> GTT : Tạo giao dịch Đã thanh toán, ghi người xác nhận
+      DK -> payments : Thêm giao dịch (COUNTER, PAID, confirmed_by)
     end
-    DK -> LH : Cập nhật lịch hẹn Đã thanh toán
-    DK -> TB : Gửi email thanh toán thành công cho khách
+    DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
+    DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+    DK -> MAIL : Gửi email thanh toán thành công cho khách
+    DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+    DK -> SIO : Đẩy thông báo mới
     DK --> GD : Lịch hẹn đã cập nhật
-    GD --> YT : Thông báo đã xác nhận thanh toán
+    GD --> YT : Thông báo đã ghi nhận thanh toán tại quầy
   end
   deactivate DK
 end
+
 @enduml

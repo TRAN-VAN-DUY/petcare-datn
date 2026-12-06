@@ -132,6 +132,7 @@ export const AppointmentService = {
     if (a.payment_method === 'COUNTER' || paid) {
       const detail = await getAppointmentDetail(a.id);
       NotificationService.appointmentCancelledForDoctor(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
       MailService.appointmentCancelled(detail, detail.services);
     }
     return null;
@@ -163,6 +164,7 @@ export const AppointmentService = {
       const detail = await getAppointmentDetail(r.id);
       NotificationService.appointmentCancelled(detail);
       NotificationService.appointmentCancelledForDoctor(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
       MailService.appointmentCancelled(detail, detail.services);
     }
     return rows.length;

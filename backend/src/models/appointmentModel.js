@@ -36,7 +36,7 @@ export const AppointmentModel = {
   // Bộ lọc dùng chung cho khách, bác sĩ, y tá, admin.
   // hideHolds: bỏ các lịch giữ chỗ đã hủy (thanh toán online, chưa trả tiền, đã hủy: khách đóng mã QR hoặc quá hạn).
   // Lịch online chỉ được đặt khi đã trả tiền nên các lịch này chưa từng là lịch hẹn thật, khách không cần thấy.
-  list({ userId, doctorId, petId, status, from, to, keyword, hideHolds = false, limit = 200 }) {
+  list({ userId, doctorId, petId, status, from, to, keyword, hideHolds = false, limit }) {
     const where = [];
     const params = [];
     const add = (sql, ...v) => {
@@ -51,8 +51,9 @@ export const AppointmentModel = {
     if (from) add('a.start_at >= ?', `${from} 00:00:00`);
     if (to) add('a.start_at <= ?', `${to} 23:59:59`);
     if (keyword) add('(c.full_name LIKE ? OR p.name LIKE ?)', `%${keyword}%`, `%${keyword}%`);
-    params.push(Number(limit));
-    return query(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.start_at DESC LIMIT ?`, params);
+    // Không giới hạn số dòng: bác sĩ, y tá, admin cần thấy đủ lịch của mọi tuần. Chỉ cắt khi nơi gọi truyền limit.
+    const lim = Number(limit) > 0 ? ` LIMIT ${Math.floor(Number(limit))}` : '';
+    return query(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.start_at DESC${lim}`, params);
   },
 
   // Lịch hẹn còn hiệu lực của các bác sĩ trong một ngày (để tính giờ rảnh).

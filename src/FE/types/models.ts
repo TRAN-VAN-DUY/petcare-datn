@@ -234,15 +234,13 @@ export type Notification = {
   created_at: string;
 };
 
-export type ConversationStatus = "BOT" | "WAITING_STAFF" | "WITH_STAFF" | "CLOSED";
+/** Phòng khám chỉ có chatbot, không có nhân viên chat: hội thoại đang mở (BOT) hoặc đã kết thúc */
+export type ConversationStatus = "BOT" | "CLOSED";
 
 export type Conversation = {
   id: number;
   user_id: number | null;
   status: ConversationStatus;
-  handover_reason: string | null;
-  staff_id: number | null;
-  guest_name: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -250,7 +248,7 @@ export type Conversation = {
 export type Message = {
   id: number;
   conversation_id: number;
-  sender_type: "USER" | "BOT" | "STAFF" | "SYSTEM";
+  sender_type: "USER" | "BOT" | "SYSTEM";
   content: string;
   created_at: string;
   /** Dữ liệu kèm tin nhắn: thẻ đặt lịch của chatbot, dịch vụ được nhắc tới… */

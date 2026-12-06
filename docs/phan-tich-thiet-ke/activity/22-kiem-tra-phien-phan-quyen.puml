@@ -9,7 +9,7 @@ title Biểu đồ hoạt động: Kiểm tra phiên đăng nhập và phân quy
 start
 :Thao tác trên giao diện\n(ví dụ mở trang Lịch hẹn của bác sĩ);
 |Hệ thống|
-:Nhận yêu cầu kèm token\n(header Bearer hoặc cookie phiên);
+:Nhận yêu cầu kèm token\n(header Bearer hoặc cookie sessionToken);
 if (Có token?) then (không)
   :Trả lỗi 401 Chưa đăng nhập;
   |Người dùng|
@@ -21,27 +21,33 @@ endif
 if (JWT hợp lệ?) then (không)
   :Trả lỗi 401 Phiên không hợp lệ / hết hạn;
   |Người dùng|
-  :Chuyển tới trang đăng nhập;
+  :Xóa token trong trình duyệt,\nmời đăng nhập lại;
   stop
 endif
 |Hệ thống|
-:Tính mã băm của token;
-if (Có trong bộ nhớ đệm phiên?) then (có)
+:Tính token_hash (SHA-256) của token;
+if (Có trong bộ nhớ đệm phiên\n(chưa quá 60 giây)?) then (có)
   :Lấy người dùng từ bộ nhớ đệm;
 else (không)
-  :Tìm phiên theo mã băm trong session_tokens;
-  if (Phiên còn hiệu lực, chưa bị hủy?) then (không)
+  :Tìm phiên theo token_hash trong **session_tokens**;
+  if (Có phiên, is_deleted = 0\nvà chưa quá expires_at?) then (không)
     :Trả lỗi 401;
+    |Người dùng|
+    :Xóa token trong trình duyệt,\nmời đăng nhập lại;
     stop
   endif
-  :Lấy tài khoản;
-  if (Tài khoản đang hoạt động?) then (không)
+  |Hệ thống|
+  :Lấy tài khoản theo user_id trong **users**;
+  if (status = ACTIVE?) then (không)
     :Trả lỗi 401 Tài khoản không được phép đăng nhập;
+    |Người dùng|
+    :Xóa token trong trình duyệt,\nmời đăng nhập lại;
     stop
   endif
+  |Hệ thống|
   :Lưu người dùng vào bộ nhớ đệm phiên;
 endif
-if (Vai trò nằm trong danh sách\nđược phép của đường dẫn?) then (không)
+if (role nằm trong danh sách\nđược phép của nhóm đường dẫn?) then (không)
   :Trả lỗi 403 Không có quyền;
   |Người dùng|
   :Hiển thị thông báo không có quyền;
@@ -49,7 +55,13 @@ if (Vai trò nằm trong danh sách\nđược phép của đường dẫn?) then
 endif
 |Hệ thống|
 :Chuyển yêu cầu tới controller;
-:Service kiểm tra quyền sở hữu dữ liệu\n(lịch hẹn thuộc khách, thuộc bác sĩ…);
+if (Service kiểm tra quyền sở hữu dữ liệu\n(thú cưng, lịch hẹn thuộc khách,\nlịch hẹn thuộc bác sĩ…)?) then (không thuộc)
+  :Trả lỗi 403 / 404;
+  |Người dùng|
+  :Hiển thị thông báo lỗi;
+  stop
+endif
+|Hệ thống|
 :Trả kết quả;
 |Người dùng|
 :Hiển thị dữ liệu;

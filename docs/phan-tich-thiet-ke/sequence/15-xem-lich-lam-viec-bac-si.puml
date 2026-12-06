@@ -1,5 +1,6 @@
 ' 2.17 Xem lịch làm việc của bác sĩ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo ScheduleService.doctorWeek, AppointmentService.listForDoctor (backend/src/services)
 
 @startuml SD-2.17-XemLichLamViecBacSi
 title Biểu đồ tuần tự: Bác sĩ xem lịch làm việc
@@ -12,37 +13,40 @@ autonumber
 actor "Bác sĩ" as BS
 boundary "Giao diện\nlịch làm việc" as GD
 control "Điều khiển\nlịch làm việc" as DK
-entity "Lịch làm việc" as LLV
-entity "Lịch nghỉ" as LN
-entity "Lịch hẹn" as LH
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
 
-BS -> GD : Mở tab Lịch làm việc, chọn tuần\n(mặc định tuần hiện tại)
-GD -> DK : Lấy lịch tuần của bác sĩ (tuần)
+BS -> GD : Mở tab Lịch làm việc, chọn tuần trên ô chọn tuần\nhoặc nhấn Tuần này (mặc định tuần hiện tại)
+GD -> DK : Lấy lịch tuần của bác sĩ (weekStart)
 activate DK
-DK -> DK : Tính ngày thứ Hai và Chủ nhật của tuần
-DK -> LLV : Lấy giờ làm theo thứ của bác sĩ
-LLV --> DK : Giờ làm
-DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
-LN --> DK : Buổi nghỉ đã duyệt
-DK -> LN : Lấy mọi yêu cầu nghỉ đã gửi
-LN --> DK : Yêu cầu nghỉ (chờ duyệt, đã duyệt, từ chối)
-DK --> GD : Lịch tuần, yêu cầu nghỉ
+DK -> DK : Tính thứ Hai và Chủ nhật của tuần
+DK -> doctor_schedules : Lấy weekday, start_time, end_time của bác sĩ
+doctor_schedules --> DK : Giờ làm theo thứ\n(chưa khai báo thì dùng mặc định thứ Hai - thứ Bảy 08:00 - 17:00)
+DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED'\ncó leave_date trong tuần
+doctor_leaves --> DK : Buổi nghỉ đã duyệt (leave_date, session)
+DK -> doctor_leaves : Lấy mọi yêu cầu nghỉ của bác sĩ
+doctor_leaves --> DK : Yêu cầu nghỉ (PENDING, APPROVED, REJECTED)
+DK --> GD : Giờ làm, buổi nghỉ đã duyệt, yêu cầu nghỉ
 deactivate DK
 
-GD -> DK : Lấy lịch hẹn của bác sĩ trong tuần
+GD -> DK : Lấy lịch hẹn của bác sĩ
 activate DK
-DK -> LH : Tìm lịch hẹn theo bác sĩ và khoảng ngày
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn theo doctor_id\n(kèm tên bé, chủ từ pets, users)
+appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
-GD -> GD : Bỏ lịch hẹn đã hủy, xếp lịch hẹn vào giờ làm
+GD -> GD : Bỏ lịch hẹn CANCELLED, đặt từng lịch hẹn\nvào ô giờ của ngày tương ứng
 
-GD --> BS : Hiển thị thời khóa biểu tuần: giờ làm,\nbuổi nghỉ, lịch hẹn, trạng thái các yêu cầu nghỉ
+GD --> BS : Hiển thị thời khóa biểu tuần: giờ làm,\nbuổi nghỉ đã duyệt, các khối lịch hẹn
 opt Tuần không có lịch hẹn
   GD --> BS : Hiển thị thông báo tuần này chưa có lịch hẹn
 end
-opt Chọn một lịch hẹn trên thời khóa biểu
+opt Nhấn một khối lịch hẹn
   BS -> GD : Chọn lịch hẹn
-  GD --> BS : Mở chi tiết lịch hẹn (SD-2.19b)
+  GD --> BS : Mở popup: chủ, thông tin bé, ngày giờ khám,\ntrạng thái thanh toán và tổng tiền
+end
+opt Nhấn In
+  GD --> BS : Mở hộp thoại in thời khóa biểu
 end
 @enduml

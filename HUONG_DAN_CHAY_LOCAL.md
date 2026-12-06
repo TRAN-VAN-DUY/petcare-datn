@@ -155,8 +155,8 @@ Mỗi vai trò cần **một Gmail khác nhau**. Dùng cửa sổ ẩn danh ho�
 3. **Y tá:** vào **Lịch hẹn**, check-in rồi bấm **Xác nhận thanh toán**.
 4. **Bác sĩ:** mở lịch hẹn, ghi hồ sơ, tick hết dịch vụ rồi bấm **Hoàn thành**.
 5. **Chat:**
-   - Khách bấm biểu tượng chat ở góc màn hình, rồi bấm **Gặp nhân viên tư vấn**.
-   - Y tá vào **Tư vấn chat** và bấm **Nhận hội thoại**.
+   - Khách bấm biểu tượng chat ở góc màn hình, hỏi trợ lý AI hoặc bấm **Đặt lịch** để đặt lịch ngay trong khung chat.
+   - Phòng khám không có nhân viên chat: câu hỏi về triệu chứng, thuốc, khiếu nại được chatbot hướng dẫn gọi hotline.
 
 ### Thử thanh toán QR thật (không bắt buộc)
 

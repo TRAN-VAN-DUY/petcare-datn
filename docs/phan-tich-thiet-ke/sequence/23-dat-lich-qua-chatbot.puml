@@ -1,5 +1,7 @@
 ' 23. Đặt lịch qua chatbot
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/services/chatService.js (botReply), chatbotService.js (startBooking),
+' chatBookingService.js (handleIntent, handleAction, advance, confirm), appointmentService.js (book), paymentService.js (createQr).
 
 @startuml SD-23-DatLichQuaChatbot
 title Biểu đồ tuần tự: Đặt lịch qua chatbot
@@ -12,50 +14,89 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Khung chat" as GD
 control "Điều khiển\nchat" as DC
-participant "Google Gemini" as AI
+participant "Google\nGemini" as AI
 control "Điều khiển\nđặt lịch qua chat" as DLC
-entity "Cuộc trò chuyện\n(bản nháp)" as CT
 control "Điều khiển\nđặt lịch" as DL
-entity "Lịch hẹn" as LH
+control "Điều khiển\nthanh toán" as TT
+entity "conversations" as conversations
+entity "messages" as messages
+entity "services" as services
+entity "pets" as pets
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "payments" as payments
 
 KH -> GD : Nhắn "đặt lịch 15h thứ 6 cho bé Mướp"
-GD -> DC : Gửi tin nhắn
+GD -> DC : POST /chat/conversations/:id/messages
 activate DC
-DC -> AI : Câu hỏi, lịch sử chat,\ncông cụ theo vai trò Khách hàng
-AI --> DC : Gọi startBooking(tên bé, ngày, giờ, …)
-DC -> DLC : Xử lý ý định đặt lịch
+DC -> messages : Lưu tin của khách (USER)
+DC -> conversations : Đọc booking_draft (lịch đang đặt dở)
+DC -> AI : Câu hỏi, 12 tin gần nhất, mô tả bản nháp,\ncông cụ của vai trò Khách hàng
+AI --> DC : Gọi startBooking(dịch vụ, tên bé, bác sĩ, ngày, giờ)
+DC -> DLC : handleIntent(gợi ý đã lọc đúng định dạng)
 deactivate DC
 activate DLC
-DLC -> DLC : Lọc giá trị đúng định dạng
-DLC -> CT : Ghép vào bản nháp
-loop Còn bước chưa hoàn tất (dịch vụ, bé, ngày, giờ, bác sĩ, thanh toán, liên hệ)
-  DLC -> DLC : Kiểm tra giá trị, tìm giờ trống / bác sĩ rảnh
-  DLC -> CT : Lưu bản nháp, bước hiện tại
-  DLC --> GD : Thẻ lựa chọn của bước
-  GD --> KH : Hiển thị thẻ
-  KH -> GD : Bấm chọn
-  GD -> DLC : Hành động trên thẻ
+DLC -> services : Bỏ id dịch vụ không còn cung cấp
+DLC -> pets : Khớp tên bé trong danh sách bé của khách
+DLC -> users : Tìm bác sĩ theo tên (nếu khách nói)
+note right of DLC
+  Câu gõ bắt đầu lịch mới là "đặt nhanh":
+  tự chọn dịch vụ mặc định, bác sĩ ít ca nhất,
+  thanh toán tại quầy, đặt luôn không cần Xác nhận.
+end note
+loop Còn bước thiếu: dịch vụ → bé → ngày → giờ → bác sĩ → thanh toán → liên hệ
+  DLC -> doctor_schedules : Giờ làm của bác sĩ
+  DLC -> doctor_leaves : Lịch nghỉ đã duyệt
+  DLC -> appointments : Lịch còn hiệu lực trong ngày
+  DLC -> DLC : Lọc giờ còn bác sĩ rảnh suốt thời lượng,\nbé chưa có lịch trùng
+  DLC -> conversations : Lưu booking_draft và bước hiện tại
+  DLC -> messages : Lưu thẻ của bước (BOT, meta.type)
+  DLC --> GD : Thẻ lựa chọn
+  KH -> GD : Bấm chọn trên thẻ
+  GD -> DLC : POST /chat/conversations/:id/actions
+  DLC -> messages : Lưu lựa chọn của khách (USER)
 end
 DLC --> GD : Thẻ tóm tắt
 KH -> GD : Bấm Xác nhận
-GD -> DLC : Xác nhận
-DLC -> DL : Đặt lịch (giống form web, nguồn CHAT)
+GD -> DLC : action = confirm
+DLC -> DL : book(khách, bản nháp, nguồn CHAT)
 activate DL
-DL -> LH : Khóa lịch bác sĩ, kiểm tra trùng giờ\ntrong một giao dịch
-alt Giờ vừa bị đặt mất
-  DL --> DLC : Lỗi trùng lịch
-  DLC -> CT : Xóa giờ, bác sĩ trong bản nháp
-  DLC --> GD : Báo lý do, thẻ chọn lại giờ
+DL -> users : Khóa dòng bác sĩ (FOR UPDATE)
+DL -> appointments : Kiểm tra lại bác sĩ rảnh, bé không trùng lịch
+alt Giờ vừa bị đặt mất (409) hoặc dữ liệu sai (400)
+  DL --> DLC : Lỗi
+  DLC -> conversations : Xóa giờ, bác sĩ trong bản nháp (409)
+  DLC -> messages : Lý do và thẻ chọn lại
 else Còn trống
-  DL -> LH : Tạo lịch hẹn
-  DL --> DLC : Lịch hẹn
+  DL -> users : Cập nhật số điện thoại, địa chỉ (lần đầu)
+  DL -> appointments : Thêm lịch hẹn (source = CHAT)
+  DL -> appointment_services : Thêm dịch vụ của lịch
+  DL --> DLC : Chi tiết lịch hẹn
   deactivate DL
   alt Thanh toán tại quầy
-    DLC --> GD : Thẻ đặt lịch thành công
+    DLC -> conversations : Xóa booking_draft
+    DLC -> messages : Thẻ đặt lịch thành công
   else Thanh toán online
-    DLC --> GD : Thẻ mã QR thanh toán
+    DLC -> TT : createQr(lịch hẹn)
+    activate TT
+    TT -> payments : Thêm giao dịch PENDING, mã QR
+    TT --> DLC : Mã QR
+    deactivate TT
+    DLC -> conversations : Bản nháp bước paying, mã lịch
+    DLC -> messages : Thẻ mã QR
+    KH -> GD : Bấm "Tôi đã thanh toán"
+    GD -> DLC : action = check_payment
+    DLC -> appointments : Đọc payment_status
+    opt Đã thanh toán (PAID)
+      DLC -> conversations : Xóa booking_draft
+      DLC -> messages : Thẻ đặt lịch thành công
+    end
   end
 end
+DLC --> GD : Các tin vừa tạo
 deactivate DLC
 GD --> KH : Hiển thị kết quả
 @enduml

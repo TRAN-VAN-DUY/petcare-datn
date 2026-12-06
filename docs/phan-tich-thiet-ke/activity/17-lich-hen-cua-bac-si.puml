@@ -7,14 +7,21 @@ title Biểu đồ hoạt động: Bác sĩ xem danh sách lịch hẹn được
 
 |Bác sĩ|
 start
-:Mở tab Lịch hẹn, chọn ngày, trạng thái;
+:Chọn mục Lịch hẹn sắp tới hoặc\nLịch hẹn đã hoàn thành;
 |Hệ thống|
-:Tìm lịch hẹn được phân công cho bác sĩ;
-:Đếm số lịch theo trạng thái\n(chờ khám, đã đến, đang khám, hoàn thành);
-if (Có lịch hẹn?) then (không)
+:Lấy lịch hẹn có doctor_id của bác sĩ\ntừ **appointments**;
+:Bỏ lịch đã hủy, tách Sắp tới (chưa hoàn thành)\nhoặc Đã hoàn thành (mới nhất trước);
+|Bác sĩ|
+if (Nhập tên bé / chủ hoặc khoảng ngày?) then (có)
+  |Hệ thống|
+  :Lọc trên danh sách đã tải;
+endif
+|Hệ thống|
+:Nhóm lịch hẹn theo ngày;
+if (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng;
 else (có)
-  :Hiển thị thẻ tổng hợp và danh sách theo giờ:\ngiờ, bé, chủ, dịch vụ, trạng thái;
+  :Hiển thị từng nhóm ngày: tên bé, tên chủ,\nloài, ngày giờ khám, nút Mở hồ sơ;
 endif
 stop
 @enduml
@@ -26,18 +33,20 @@ title Biểu đồ hoạt động: Bác sĩ xem chi tiết lịch hẹn
 
 |Bác sĩ|
 start
-:Chọn một lịch hẹn;
+:Nhấn Mở hồ sơ của một lịch hẹn;
 |Hệ thống|
-:Lấy lịch hẹn và dịch vụ;
+:Lấy lịch hẹn từ **appointments**;
 if (Tìm thấy và thuộc phân công của bác sĩ?) then (không)
-  :Thông báo lỗi;
+  :Thông báo lỗi, nút Quay lại danh sách;
   stop
 endif
-:Lấy hồ sơ khám của lịch hẹn này (nếu đã ghi);
-:Lấy các lần khám trước của thú cưng;
-:Hiển thị thông tin bé và chủ, dịch vụ,\nghi chú khám hiện tại, các lần khám trước;
-if (Lịch hẹn chưa kết thúc?) then (có)
-  :Hiển thị form cập nhật hồ sơ khám (AD-2.20);
+:Lấy dịch vụ từ **appointment_services**;
+:Lấy hồ sơ khám của lịch hẹn này\nvà các lần khám trước của bé từ **medical_records**;
+:Hiển thị chủ, thông tin bé, thanh toán, trạng thái,\ndịch vụ, hồ sơ khám trước đây;
+if (Lịch hẹn đang BOOKED, CHECKED_IN\nhoặc IN_PROGRESS?) then (có)
+  :Mở form cập nhật hồ sơ khám (AD-2.20);
+else (không)
+  :Hiển thị hồ sơ ở chế độ chỉ đọc;
 endif
 stop
 @enduml

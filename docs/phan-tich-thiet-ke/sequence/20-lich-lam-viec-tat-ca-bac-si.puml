@@ -1,5 +1,6 @@
 ' 2.22 Xem lịch làm việc và lịch nghỉ của tất cả các bác sĩ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo ScheduleService.staffWeek, AppointmentService.listForStaff (backend/src/services)
 
 @startuml SD-2.22-XemLichLamViecTatCaBacSi
 title Biểu đồ tuần tự: Y tá xem lịch làm việc và lịch nghỉ của các bác sĩ
@@ -12,42 +13,42 @@ autonumber
 actor "Y tá" as YT
 boundary "Giao diện\nlịch bác sĩ" as GD
 control "Điều khiển\nlịch làm việc" as DK
-entity "Tài khoản\n(bác sĩ)" as BS
-entity "Lịch làm việc" as LLV
-entity "Lịch nghỉ" as LN
-entity "Lịch hẹn" as LH
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
 
-YT -> GD : Mở tab Lịch bác sĩ, chọn tuần\n(mặc định tuần này)
-GD -> DK : Lấy lịch tuần của các bác sĩ (tuần)
+YT -> GD : Mở tab Lịch làm việc, chọn tuần\n(mặc định tuần này)
+GD -> DK : Lấy lịch tuần của các bác sĩ (weekStart)
 activate DK
-DK -> BS : Lấy danh sách bác sĩ đang hoạt động
-BS --> DK : Danh sách bác sĩ
-DK -> LLV : Lấy giờ làm theo thứ của các bác sĩ
-LLV --> DK : Giờ làm
-DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
-LN --> DK : Buổi nghỉ
+DK -> users : Lấy bác sĩ role = 'DOCTOR', status = 'ACTIVE'
+users --> DK : Danh sách bác sĩ (id, full_name)
+DK -> doctor_schedules : Lấy giờ làm theo thứ của các bác sĩ
+doctor_schedules --> DK : Giờ làm (chưa có thì dùng lịch mặc định)
+DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED' trong tuần
+doctor_leaves --> DK : Buổi nghỉ đã duyệt
 DK -> DK : Ghép giờ làm, buổi nghỉ và tên từng bác sĩ
 DK --> GD : Lịch tuần của các bác sĩ
 deactivate DK
-GD -> DK : Lấy lịch hẹn trong tuần
+GD -> DK : Lấy lịch hẹn trong tuần (from = thứ Hai, to = Chủ nhật)
 activate DK
-DK -> LH : Tìm lịch hẹn trong khoảng ngày
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn có start_at trong tuần
+appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
 
 alt Chưa có bác sĩ nào
   GD --> YT : Hiển thị trạng thái rỗng
-else Chọn Tất cả bác sĩ
-  GD --> YT : Hiển thị bảng tổng hợp tuần: mỗi bác sĩ một hàng,\nngày làm, buổi nghỉ, số lịch hẹn
-else Chọn một bác sĩ (từ ô chọn hoặc nhấn vào hàng)
+else Ô chọn bác sĩ là Tất cả bác sĩ
+  GD --> YT : Hiển thị bảng tổng quan tuần: mỗi bác sĩ một hàng,\nmỗi ô ghi giờ làm, buổi nghỉ, số lịch hẹn, mức kín lịch
+else Chọn một bác sĩ (từ ô chọn hoặc nhấn ô trong bảng)
   YT -> GD : Chọn bác sĩ
-  GD -> GD : Lọc giờ làm, buổi nghỉ, lịch hẹn (bỏ lịch đã hủy)\ncủa bác sĩ đó
-  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ
+  GD -> GD : Lọc lịch hẹn của bác sĩ đó, bỏ lịch CANCELLED
+  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ:\ngiờ làm, buổi nghỉ đã duyệt, các khối lịch hẹn
 end
 opt Chuyển tuần
-  YT -> GD : Nhấn tuần trước / tuần sau / Tuần này
-  GD -> DK : Lấy lịch tuần (tuần mới)
+  YT -> GD : Nhấn mũi tên đổi tuần, chọn tuần hoặc Tuần này
+  GD -> DK : Lấy lịch tuần và lịch hẹn của tuần mới
   note right: Lặp lại từ bước 2
 end
 @enduml

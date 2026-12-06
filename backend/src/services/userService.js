@@ -33,7 +33,7 @@ async function guardRoleChange(actor, target, { role, status }) {
   }
 
   if (target.role === 'DOCTOR' && (role !== 'DOCTOR' || status === 'LOCKED')) {
-    const upcoming = (await AppointmentModel.list({ doctorId: target.id, from: todayStr(), limit: 500 }))
+    const upcoming = (await AppointmentModel.list({ doctorId: target.id, from: todayStr() }))
       .filter((a) => ACTIVE_APPT.includes(a.status));
     if (upcoming.length) throw badRequest(`Bác sĩ còn ${upcoming.length} lịch hẹn sắp tới, hãy hủy hoặc chuyển các lịch đó trước`);
   }

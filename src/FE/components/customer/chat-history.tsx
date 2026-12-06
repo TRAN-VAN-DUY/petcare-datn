@@ -244,9 +244,6 @@ function PastBubble({ m }: { m: Message }) {
             : "w-fit bg-secondary text-secondary-foreground",
       )}
     >
-      {m.sender_type === "STAFF" && (
-        <span className="block text-xs font-semibold text-primary">Nhân viên</span>
-      )}
       {m.content}
     </div>
   );

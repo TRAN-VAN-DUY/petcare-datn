@@ -1,6 +1,6 @@
 ' 23. Đặt lịch qua chatbot
 ' Theo backend/src/services/chatBookingService.js: Gemini rút thông tin từ câu chữ, server dẫn từng bước,
-' bước cuối gọi AppointmentService.book giống form web.
+' lưu bản nháp ở conversations.booking_draft, bước cuối gọi AppointmentService.book giống form web.
 
 @startuml AD-23-DatLichQuaChatbot
 title Biểu đồ hoạt động: Đặt lịch qua chatbot
@@ -9,34 +9,49 @@ title Biểu đồ hoạt động: Đặt lịch qua chatbot
 |Khách hàng|
 start
 :Nhắn yêu cầu đặt lịch bằng câu tự nhiên\n(ví dụ "đặt lịch 15h thứ 6 cho bé Mướp");
-|Google Gemini|
-:Nhận ra ý định đặt lịch, gọi công cụ startBooking\nkèm thông tin rút từ câu chữ\n(tên bé, ngày, giờ, bác sĩ, dịch vụ);
 |Hệ thống|
-:Lọc lại từng giá trị cho đúng định dạng;
-:Ghép vào bản nháp đặt lịch của cuộc trò chuyện;
-repeat
-  :Tìm bước còn thiếu đầu tiên:\ndịch vụ → bé → ngày → giờ → bác sĩ\n→ thanh toán → liên hệ;
-  :Kiểm tra giá trị đã có\n(bé thuộc khách, ngày làm việc,\ngiờ còn bác sĩ rảnh suốt thời lượng);
-  :Lưu bản nháp, hiện thẻ của bước đó\n(chỉ liệt kê lựa chọn còn hợp lệ);
+:Lưu tin vào **messages**,\nđọc bản nháp trong **conversations**;
+|Google Gemini|
+:Nhận ra ý định đặt lịch, gọi startBooking\nkèm thông tin rút từ câu chữ;
+|Hệ thống|
+:Lọc giá trị đúng định dạng; đối chiếu\n**services**, **pets** (bé của khách), **users** (bác sĩ);
+if (Lịch mới từ câu gõ?) then (có)
+  :Bật đặt nhanh: tự chọn dịch vụ mặc định,\nbác sĩ ít ca nhất, thanh toán tại quầy;
+else (đang đặt dở)
+endif
+while (Còn bước thiếu?\n(dịch vụ → bé → ngày → giờ\n→ bác sĩ → thanh toán → liên hệ)) is (còn)
+  :Tính giờ trống từ **doctor_schedules**,\n**doctor_leaves**, **appointments**;
+  :Lưu bản nháp vào **conversations**.booking_draft,\nlưu thẻ của bước vào **messages**;
   |Khách hàng|
   :Bấm chọn trên thẻ hoặc nhắn tiếp\n(ví dụ "đổi sang 3h chiều");
   |Hệ thống|
-repeat while (Còn bước chưa hoàn tất?) is (còn) not (đủ)
-:Hiện thẻ tóm tắt lịch hẹn;
-|Khách hàng|
-:Bấm Xác nhận;
-|Hệ thống|
-:Gọi hàm đặt lịch của form web (nguồn CHAT):\nkhóa dòng bác sĩ, kiểm tra lại giờ trống\nvà lịch của bé trong một giao dịch;
+endwhile (đủ)
+if (Đặt nhanh?) then (không)
+  :Hiện thẻ tóm tắt;
+  |Khách hàng|
+  :Bấm Xác nhận;
+  |Hệ thống|
+else (có)
+endif
+:Gọi book (nguồn CHAT): khóa dòng bác sĩ trong **users**,\nkiểm tra lại **appointments** trong một giao dịch;
 if (Còn trống?) then (không)
-  :Báo giờ vừa bị đặt mất,\nxóa giờ và bác sĩ trong bản nháp;
-  :Quay lại bước chọn giờ;
+  :Báo lý do, xóa giờ và bác sĩ trong bản nháp,\nquay lại bước chọn giờ;
   stop
 endif
-:Tạo lịch hẹn;
+:Thêm **appointments**, **appointment_services**;
 if (Phương thức thanh toán?) then (Tại quầy)
-  :Hiện thẻ đặt lịch thành công,\ngửi email, báo bác sĩ;
+  :Xóa bản nháp, lưu thẻ đặt lịch thành công\nvào **messages** (email, báo bác sĩ);
 else (Online)
-  :Tạo mã QR, hiện thẻ thanh toán\n(tiếp tục như thanh toán online);
+  :Tạo mã QR, thêm giao dịch vào **payments**;
+  :Bản nháp sang bước chờ thanh toán, hiện thẻ QR;
+  |Khách hàng|
+  :Quét mã, bấm "Tôi đã thanh toán";
+  |Hệ thống|
+  if (Đã nhận tiền?) then (có)
+    :Xóa bản nháp, hiện thẻ đặt lịch thành công;
+  else (chưa)
+    :Giữ thẻ QR để khách kiểm tra lại hoặc hủy;
+  endif
 endif
 stop
 @enduml

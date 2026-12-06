@@ -18,7 +18,7 @@
 <ellipse cx="520" cy="522" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
 <text x="520" y="513.875" font-size="13" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="520" dy="0">Xem chi tiết và</tspan><tspan x="520" dy="16.25">đánh giá dịch vụ</tspan></text>
 <ellipse cx="520" cy="596" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
-<text x="520" y="587.875" font-size="13" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="520" dy="0">Chat với trợ lý ảo (chatbot),</tspan><tspan x="520" dy="16.25">yêu cầu gặp nhân viên</tspan></text>
+<text x="520" y="587.875" font-size="13" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="520" dy="0">Chat với trợ lý ảo</tspan><tspan x="520" dy="16.25">(chatbot)</tspan></text>
 <rect x="270" y="694" width="500" height="702" rx="10" fill="#f7f9fa" stroke="#b9c4cc" stroke-width="1.2"/>
 <text x="286" y="714" font-size="14" font-weight="700" text-anchor="start" fill="#3c4855"  dominant-baseline="middle"><tspan x="286" dy="0">Chức năng khách hàng</tspan></text>
 <ellipse cx="520" cy="758" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
@@ -59,7 +59,7 @@
 <text x="1880" y="522" font-size="14" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Cập nhật hồ sơ bệnh án</tspan></text>
 <ellipse cx="1880" cy="596" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
 <text x="1880" y="596" font-size="14" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Xem hồ sơ thú cưng đã khám</tspan></text>
-<rect x="1630" y="694" width="500" height="480" rx="10" fill="#f7f9fa" stroke="#b9c4cc" stroke-width="1.2"/>
+<rect x="1630" y="694" width="500" height="420" rx="10" fill="#f7f9fa" stroke="#b9c4cc" stroke-width="1.2"/>
 <text x="1646" y="714" font-size="14" font-weight="700" text-anchor="start" fill="#3c4855"  dominant-baseline="middle"><tspan x="1646" dy="0">Chức năng y tá</tspan></text>
 <ellipse cx="1880" cy="758" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
 <text x="1880" y="749.875" font-size="13" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Xem lịch hẹn của</tspan><tspan x="1880" dy="16.25">tất cả bác sĩ</tspan></text>
@@ -71,8 +71,6 @@
 <text x="1880" y="980" font-size="14" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Tiếp nhận thanh toán tại quầy</tspan></text>
 <ellipse cx="1880" cy="1054" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
 <text x="1880" y="1054" font-size="14" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Tra cứu hồ sơ bệnh án</tspan></text>
-<ellipse cx="1880" cy="1128" rx="130" ry="28" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
-<text x="1880" y="1128" font-size="14" font-weight="400" text-anchor="middle" fill="#1d2733"  dominant-baseline="middle"><tspan x="1880" dy="0">Tư vấn khách qua chat</tspan></text>
 <rect x="270" y="1420" width="1860" height="150" rx="10" fill="#f7f9fa" stroke="#b9c4cc" stroke-width="1.2"/>
 <text x="286" y="1440" font-size="14" font-weight="700" text-anchor="start" fill="#3c4855"  dominant-baseline="middle"><tspan x="286" dy="0">Chức năng quản trị</tspan></text>
 <ellipse cx="365" cy="1510" rx="78" ry="33" fill="#f2faf7" stroke="#0c8e6c" stroke-width="1.6"/>
@@ -150,7 +148,6 @@
 <polyline points="2266,920 2010,906" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
 <polyline points="2266,920 2010,980" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
 <polyline points="2266,920 2010,1054" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
-<polyline points="2266,920 2010,1128" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
 <polyline points="1880,804 1880,786" fill="none" stroke="#0c8e6c" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#open)" stroke-linejoin="round"/>
 <text x="1900" y="795" font-size="12" font-weight="400" text-anchor="start" fill="#0c8e6c"  dominant-baseline="middle"><tspan x="1900" dy="0">«extend»</tspan></text>
 <polyline points="1200,1646 365,1543" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
@@ -173,8 +170,6 @@
 <polyline points="720,168 720,596 650,596" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
 <polyline points="940,168 940,1054 650,1054" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
 <polyline points="940,980 1750,980" fill="none" stroke="#3c4855" stroke-width="1.4"   stroke-linejoin="round"/>
-<polyline points="642,614 1535,614 1535,1128 1750,1128" fill="none" stroke="#0c8e6c" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#open)" stroke-linejoin="round"/>
-<text x="1180" y="602" font-size="12" font-weight="400" text-anchor="start" fill="#0c8e6c"  dominant-baseline="middle"><tspan x="1180" dy="0">«extend» chuyển sang nhân viên tư vấn</tspan></text>
 <text x="250" y="1770" font-size="13" font-weight="400" text-anchor="start" fill="#5c6f69"  dominant-baseline="middle"><tspan x="250" dy="0">Ghi chú: Quản trị viên kế thừa toàn bộ chức năng của Y tá (dùng được cổng y tá). Khách hàng kế thừa chức năng của Khách vãng lai.</tspan></text>
 </g>
 </svg>

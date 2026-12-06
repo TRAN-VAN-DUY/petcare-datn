@@ -1,4 +1,5 @@
 import { NotificationModel } from '../models/notificationModel.js';
+import { UserModel } from '../models/userModel.js';
 import { emitToUser } from '../sockets/index.js';
 
 export const REVIEW_REQUEST = 'REVIEW_REQUEST';
@@ -6,6 +7,7 @@ export const APPOINTMENT_CHANGED = 'APPOINTMENT_CHANGED';
 export const APPOINTMENT_BOOKED = 'APPOINTMENT_BOOKED';
 export const APPOINTMENT_CANCELLED = 'APPOINTMENT_CANCELLED';
 export const PAYMENT_SUCCEEDED = 'PAYMENT_SUCCEEDED';
+export const LEAVE_REVIEWED = 'LEAVE_REVIEWED';
 
 // Lưu thông báo rồi đẩy ngay tới các tab đang mở của người nhận (chuông cập nhật không cần tải lại trang).
 async function notify(data) {
@@ -15,6 +17,8 @@ async function notify(data) {
 }
 
 const hhmm = (dt) => `${dt.slice(11, 16)} ${dt.slice(8, 10)}/${dt.slice(5, 7)}/${dt.slice(0, 4)}`;
+const dmy = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const SESSION_LABEL = { MORNING: 'buổi sáng', AFTERNOON: 'buổi chiều' };
 const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
 
 // Thông báo phụ (đặt lịch, thanh toán, hủy) lỗi thì chỉ ghi log, không làm hỏng thao tác chính.
@@ -91,6 +95,37 @@ export const NotificationService = {
       link: `/bac-si/${a.id}`,
       appointmentId: a.id,
     })),
+
+  // Lịch hẹn bị hủy (khách tự hủy hoặc khách không đến): báo mọi y tá đang làm việc để sắp xếp lại quầy.
+  appointmentCancelledForNurses: safe(async (a) => {
+    const nurses = await UserModel.list({ roles: ['NURSE'], status: 'ACTIVE' });
+    await Promise.all(
+      nurses.map((n) =>
+        notify({
+          userId: n.id,
+          type: APPOINTMENT_CANCELLED,
+          title: `Lịch hẹn #${a.id} lúc ${hhmm(a.start_at)} đã hủy, giờ này đã trống`,
+          body: `Chủ: ${a.customer_name} · Bé ${a.pet_name} · BS. ${a.doctor_name}${a.cancel_reason ? `. ${a.cancel_reason}` : ''}`,
+          link: '/y-ta',
+          appointmentId: a.id,
+        }),
+      ),
+    );
+  }),
+
+  // Admin duyệt hoặc từ chối yêu cầu nghỉ: báo bác sĩ trong chuông thông báo.
+  leaveReviewed: safe((leave) => {
+    const when = `${SESSION_LABEL[leave.session] || leave.session} ${dmy(leave.leave_date)}`;
+    const approved = leave.status === 'APPROVED';
+    const extra = [approved ? null : leave.reject_reason && `Lý do: ${leave.reject_reason}`, leave.admin_note && `Ghi chú: ${leave.admin_note}`];
+    return notify({
+      userId: leave.doctor_id,
+      type: LEAVE_REVIEWED,
+      title: approved ? `Yêu cầu nghỉ ${when} đã được duyệt` : `Yêu cầu nghỉ ${when} bị từ chối`,
+      body: extra.filter(Boolean).join('. ') || (approved ? 'Buổi này đã được bỏ khỏi lịch nhận khách.' : 'Bạn vẫn làm việc theo lịch như cũ.'),
+      link: '/bac-si?tab=schedule',
+    });
+  }),
 
   // Phòng khám đổi ngày giờ hoặc bác sĩ của lịch hẹn.
   appointmentChanged: (a) =>

@@ -8,36 +8,60 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/FE/components/ui/dropdown-menu";
-import { useNurseBellAppointments } from "@/FE/hooks/queries/use-staff";
+import { sortBell } from "@/FE/components/notification-bell";
+import {
+  useMarkAllStaffNotificationsReadMutation,
+  useMarkStaffNotificationReadMutation,
+  useNurseBellAppointments,
+  useStaffNotifications,
+} from "@/FE/hooks/queries/use-staff";
 import { useAuth } from "@/FE/hooks/useAuth";
-import { deriveNurseFeed, markLocalRead, nurseBellKey } from "@/FE/lib/appointment-notifications";
+import {
+  deriveNurseFeed,
+  fromServer,
+  markLocalRead,
+  nurseBellKey,
+  type BellItem,
+} from "@/FE/lib/appointment-notifications";
 import { formatDateTimeVi } from "@/FE/lib/staff-format";
 
 /**
  * Chuông thông báo của y tá: lịch hẹn mới được đặt và lịch bị hủy với bất kỳ bác sĩ nào.
- * Dựng từ danh sách lịch hẹn (tự làm mới mỗi 30 giây); trạng thái đã đọc lưu trên trình duyệt.
+ * Thông báo hủy lịch do backend gửi (khách tự hủy, khách không đến) cộng với thông báo dựng từ
+ * danh sách lịch hẹn (tự làm mới mỗi 30 giây). Trạng thái đã đọc của thông báo dựng lưu trên trình duyệt.
  */
 export function NurseNotificationBell() {
   const { user } = useAuth();
   const { data } = useNurseBellAppointments(!!user);
+  const { data: inbox } = useStaffNotifications(!!user);
+  const markServerRead = useMarkStaffNotificationReadMutation();
+  const markServerAllRead = useMarkAllStaffNotificationsReadMutation();
   const [readVersion, setReadVersion] = useState(0);
-  const items = useMemo(
-    () =>
-      user && data
-        ? deriveNurseFeed(user.id, data)
-            .sort((a, b) => b.created_at.localeCompare(a.created_at))
-            .slice(0, 30)
-        : [],
+  const items = useMemo(() => {
+    if (!user) return [];
+    const server = inbox?.items ?? [];
+    const local = data ? deriveNurseFeed(user.id, data, server) : [];
+    return sortBell([...server.map(fromServer), ...local]);
     // readVersion: tính lại sau khi đánh dấu đã đọc
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, data, readVersion],
-  );
+  }, [user, data, inbox, readVersion]);
   const unread = items.filter((i) => !i.is_read).length;
 
-  const markRead = (keys: string[]) => {
+  const markLocal = (keys: string[]) => {
     if (!user || !keys.length) return;
     markLocalRead(nurseBellKey(user.id), keys);
     setReadVersion((v) => v + 1);
+  };
+
+  const markItemRead = (item: BellItem) => {
+    if (item.is_read) return;
+    if (item.serverId !== null) markServerRead.mutate(item.serverId);
+    else markLocal([item.key]);
+  };
+
+  const readAll = () => {
+    markLocal(items.filter((i) => i.serverId === null && !i.is_read).map((i) => i.key));
+    if (inbox?.unread) markServerAllRead.mutate();
   };
 
   return (
@@ -62,7 +86,7 @@ export function NurseNotificationBell() {
           {unread > 0 && (
             <button
               type="button"
-              onClick={() => markRead(items.filter((i) => !i.is_read).map((i) => i.key))}
+              onClick={readAll}
               className="min-h-11 rounded-lg px-2 text-xs font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
             >
               Đánh dấu đã đọc
@@ -76,9 +100,7 @@ export function NurseNotificationBell() {
         {items.map((item) => (
           <DropdownMenuItem
             key={item.key}
-            onSelect={() => {
-              if (!item.is_read) markRead([item.key]);
-            }}
+            onSelect={() => markItemRead(item)}
             className="flex cursor-pointer flex-col items-start gap-1 whitespace-normal"
           >
             <span

@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { NurseAppointmentsTab } from "@/FE/components/nurse/appointments-tab";
-import { NurseChatTab } from "@/FE/components/nurse/chat-inbox";
 import { NurseDoctorScheduleTab } from "@/FE/components/nurse/doctor-schedule-tab";
 import { NurseHomeTab } from "@/FE/components/nurse/home-tab";
 import {
@@ -208,8 +207,6 @@ function NursePortalPage() {
               actions={appointmentActions}
             />
           )}
-
-          {activeTab === "chats" && <NurseChatTab />}
 
           {activeTab === "profile" && <NurseProfile />}
         </main>

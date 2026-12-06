@@ -13,8 +13,8 @@ start
 if (Đổi ảnh đại diện?) then (có)
   :Chọn ảnh mới;
   |Hệ thống|
-  if (Đúng định dạng, dung lượng\nvà đúng là file ảnh?) then (có)
-    :Lưu ảnh vào kho lưu trữ;
+  if (Tối đa 2 MB và đúng là ảnh\nJPG, PNG, WebP?) then (có)
+    :Lưu ảnh vào kho lưu trữ (Cloudinary),\ntrả đường dẫn;
     :Hiển thị ảnh xem trước;
   else (không)
     :Thông báo ảnh không hợp lệ;
@@ -25,9 +25,10 @@ repeat
   :Sửa họ tên, số điện thoại, địa chỉ\nvà nhấn Lưu;
   |Hệ thống|
   :Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng;
-  backward :Thông báo lỗi tại trường tương ứng;
+  backward :Thông báo lỗi;
 repeat while (Dữ liệu hợp lệ?) is (không) not (có)
-:Lưu thông tin mới vào tài khoản;
-:Thông báo đã lưu, cập nhật tên\nvà ảnh trên đầu trang;
+:Cập nhật full_name, phone, address,\navatar_url trong **users**;
+:Xóa phiên của tài khoản khỏi bộ nhớ đệm;
+:Thông báo đã cập nhật, đổi tên\nvà ảnh trên đầu trang;
 stop
 @enduml

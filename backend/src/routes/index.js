@@ -40,7 +40,6 @@ r.post('/chat/conversations', optionalAuth, h(ChatController.open));
 r.get('/chat/conversations/:id/messages', optionalAuth, h(ChatController.conversationMessages));
 r.post('/chat/conversations/:id/messages', optionalAuth, h(ChatController.send));
 r.post('/chat/conversations/:id/actions', optionalAuth, h(ChatController.bookingAction));
-r.post('/chat/conversations/:id/request-staff', optionalAuth, h(ChatController.requestStaff));
 r.post('/chat/conversations/:id/close', optionalAuth, h(ChatController.close));
 
 // ---- Tải ảnh (mọi tài khoản đã đăng nhập; quyền lưu URL vào đâu do API tương ứng kiểm tra) ----
@@ -99,14 +98,9 @@ staff.post('/appointments/:id/payment-qr', h(StaffController.createCounterQr));
 staff.post('/appointments/:id/confirm-payment', h(StaffController.confirmPayment));
 staff.get('/doctor-schedules', h(StaffController.doctorSchedules));
 staff.get('/records', h(StaffController.records));
-staff.get('/chats', h(StaffController.chats));
-staff.get('/chats/history', h(StaffController.chatHistory));
-staff.get('/chats/:id', h(StaffController.chatDetail));
-staff.get('/chats/:id/messages', h(StaffController.chatMessages));
-staff.post('/chats/:id/claim', h(StaffController.claimChat));
-staff.post('/chats/:id/messages', h(StaffController.sendChat));
-staff.post('/chats/:id/close', h(StaffController.closeChat));
-staff.post('/chats/:id/return-bot', h(StaffController.returnChatToBot));
+staff.get('/notifications', h(StaffController.notifications));
+staff.put('/notifications/read-all', h(StaffController.readAllNotifications));
+staff.put('/notifications/:id/read', h(StaffController.readNotification));
 r.use('/staff', staff);
 
 // ---- Admin ----

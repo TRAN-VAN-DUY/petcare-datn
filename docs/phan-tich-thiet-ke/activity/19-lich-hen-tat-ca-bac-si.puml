@@ -6,25 +6,35 @@ title Biểu đồ hoạt động: Y tá xem danh sách và chi tiết lịch h�
 
 |Y tá|
 start
-:Mở tab Lịch hẹn, chọn ngày (mặc định hôm nay),\nbác sĩ, trạng thái, nhập tên khách / bé / số điện thoại;
+:Mở tab Lịch hẹn khám bệnh;
 |Hệ thống|
-:Tìm lịch hẹn của mọi bác sĩ theo bộ lọc;
-if (Có lịch hẹn?) then (không)
+:Lấy lịch hẹn của mọi bác sĩ từ **appointments**;
+|Y tá|
+if (Lọc theo tên bé / chủ, khoảng ngày, trạng thái?) then (có)
+  |Hệ thống|
+  :Lọc trên danh sách đã tải;
+endif
+|Hệ thống|
+:Xếp theo giờ, nhóm theo ngày;
+if (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng;
   stop
 endif
-:Hiển thị danh sách nhóm theo ngày, xếp theo giờ;
+:Hiển thị danh sách: bé, chủ, giờ, bác sĩ,\ntrạng thái check-in, thanh toán;
 |Y tá|
-:Chọn một lịch hẹn;
+:Nhấn Mở hồ sơ của một lịch hẹn;
 |Hệ thống|
-:Lấy lịch hẹn và dịch vụ;
+:Lấy lịch hẹn từ **appointments**, dịch vụ từ\n**appointment_services**, hồ sơ từ **medical_records**;
 if (Lịch hẹn chưa thanh toán?) then (có)
+  :Lấy giao dịch PENDING mới nhất từ **payments**;
   |Cổng thanh toán|
-  :Tra cứu giao dịch đang chờ\n(khách có thể vừa quét QR);
+  :Tra cứu trạng thái giao dịch\n(khách có thể vừa quét QR);
+  |Hệ thống|
+  if (Đã nhận đủ tiền?) then (có)
+    :Cập nhật **payments** PAID và\n**appointments** payment_status = PAID;
+  endif
 endif
-|Hệ thống|
-:Lấy hồ sơ khám (nếu có);
-:Hiển thị chi tiết: khách, bé, bác sĩ, dịch vụ,\ntrạng thái khám, thanh toán, nút Check-in / Thu tiền;
+:Hiển thị chủ, bé, bác sĩ, thanh toán, check-in, dịch vụ,\nhồ sơ khám (khi COMPLETED), nút Check-in / Thanh toán;
 stop
 @enduml
 
@@ -35,14 +45,26 @@ title Biểu đồ hoạt động: Y tá check-in khi khách đến phòng khám
 
 |Y tá|
 start
-:Chọn lịch hẹn của khách vừa đến, nhấn Check-in;
+:Chọn lịch hẹn của khách vừa đến;
 |Hệ thống|
-:Lấy lịch hẹn;
-if (Trạng thái là Đã đặt?) then (không)
-  :Thông báo lỗi không check-in được;
+if (Lịch hẹn đang BOOKED?) then (không)
+  :Không hiện nút Check-in;
+  stop
+elseif (Đã thanh toán?) then (chưa)
+  :Khóa nút Check-in, nhắc cần thanh toán trước\n(AD-2.23a);
+  stop
+else (rồi)
+endif
+|Y tá|
+:Nhấn Check-in;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**;
+if (status là BOOKED?) then (không)
+  :Thông báo lỗi chỉ check-in được lịch hẹn đang chờ;
 else (có)
-  :Cập nhật trạng thái Đã đến;
-  :Thông báo check-in thành công,\nbác sĩ thấy bé đã đến trên danh sách;
+  :Cập nhật **appointments** status = CHECKED_IN;
+  :Làm mới danh sách, thời khóa biểu, chi tiết;
+  :Thông báo đã check-in cho bé;
 endif
 stop
 @enduml

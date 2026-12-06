@@ -444,19 +444,18 @@ for (const c of customers.slice(0, 300)) {
 await bulk('favorites', ['user_id', 'service_id'], [...favRows].map((k) => k.split('|').map(Number)));
 
 // ---------- Hội thoại chat ----------
-async function conversation({ userId = null, guest = null, status, staff = null, reason = null, minutesAgo, messages }) {
+// Phòng khám chỉ có chatbot (không có nhân viên chat): hội thoại ở trạng thái BOT hoặc CLOSED.
+async function conversation({ userId = null, guestKey = null, status, minutesAgo, messages }) {
   const start = minusMinutes(minutesAgo);
   const r = await q(
-    `INSERT INTO conversations (user_id, guest_key, guest_name, guest_phone, status, assigned_staff_id, handover_reason, waiting_since, created_at, closed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [userId, guest ? guest.key : null, guest?.name || null, guest?.phone || null, status, staff?.id || null, reason,
-      reason ? minusMinutes(minutesAgo - 3) : null, start, status === 'CLOSED' ? minusMinutes(Math.max(0, minutesAgo - 40)) : null],
+    'INSERT INTO conversations (user_id, guest_key, status, created_at, closed_at) VALUES (?, ?, ?, ?, ?)',
+    [userId, guestKey, status, start, status === 'CLOSED' ? minusMinutes(Math.max(0, minutesAgo - 40)) : null],
   );
   let t = minutesAgo;
   for (const [type, content, meta] of messages) {
     t -= 1;
     await q('INSERT INTO messages (conversation_id, sender_type, sender_id, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
-      r.insertId, type, type === 'STAFF' ? staff.id : type === 'USER' ? userId : null, content, meta ? JSON.stringify(meta) : null, minusMinutes(Math.max(0, t)),
+      r.insertId, type, type === 'USER' ? userId : null, content, meta ? JSON.stringify(meta) : null, minusMinutes(Math.max(0, t)),
     ]);
   }
   await q('UPDATE conversations SET updated_at = ? WHERE id = ?', [minusMinutes(Math.max(0, t)), r.insertId]);
@@ -474,26 +473,17 @@ await conversation({
   ],
 });
 await conversation({
-  userId: customers[1].id, status: 'WITH_STAFF', staff: nurses[0], reason: 'Cần tư vấn chuyên sâu', minutesAgo: 25,
+  userId: customers[1].id, status: 'BOT', minutesAgo: 25,
   messages: [
     ['USER', 'Chó nhà mình bỏ ăn 2 ngày nay, sáng nay còn nôn ra dịch vàng'],
-    ['BOT', 'Bé có dấu hiệu cần bác sĩ thăm khám. Mình đang chuyển bạn sang nhân viên tư vấn để hỗ trợ kỹ hơn nhé.'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
-    ['SYSTEM', `Nhân viên ${nurses[0].name} đã tham gia hội thoại.`],
-    ['STAFF', 'Chào anh Tuấn, em là Mai. Bé Ngáo có bị tiêu chảy hay sốt không ạ? Bé có ăn phải gì lạ như xương, đồ chơi không anh?'],
-    ['USER', 'Không tiêu chảy, nhưng người hơi nóng. Hôm kia bé có gặm xương gà'],
-    ['STAFF', 'Anh nên đưa bé qua sớm để bác sĩ khám và chụp X-quang kiểm tra dị vật nhé. Chiều nay BS Khoa còn trống lúc 14:00, em giữ lịch cho anh được không ạ?'],
+    ['BOT', `Bé có dấu hiệu cần bác sĩ thăm khám, chúng tôi không chẩn đoán qua chat được. Bạn đặt lịch khám sớm hoặc gọi hotline ${process.env.CLINIC_HOTLINE || '1900 0000'} nếu bé yếu đi nhé.`],
   ],
 });
 await conversation({
-  guest: { key: '6f1c2a9e-4b7d-4c1e-9a55-1d2f3e4a5b6c', name: 'Chị Hạnh', phone: '0983123789' }, status: 'WAITING_STAFF',
-  reason: 'Chatbot không tìm thấy thông tin hai lần liên tiếp', minutesAgo: 9,
+  guestKey: '6f1c2a9e-4b7d-4c1e-9a55-1d2f3e4a5b6c', status: 'BOT', minutesAgo: 9,
   messages: [
     ['USER', 'Phòng khám có nhận trông giữ mèo dịp nghỉ lễ không?'],
-    ['BOT', 'Hiện mình chưa có thông tin về dịch vụ trông giữ thú cưng. Bạn có muốn gặp nhân viên tư vấn không?'],
-    ['USER', 'Thế có dịch vụ đón mèo tận nhà không?'],
-    ['BOT', 'Xin lỗi, mình chưa có thông tin về dịch vụ đưa đón. Mình sẽ chuyển bạn sang nhân viên tư vấn nhé.'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
+    ['BOT', `Hiện chúng tôi chưa có thông tin về dịch vụ trông giữ thú cưng. Bạn gọi hotline ${process.env.CLINIC_HOTLINE || '1900 0000'} để được giải đáp nhé.`],
   ],
 });
 await conversation({
@@ -504,14 +494,12 @@ await conversation({
   ],
 });
 await conversation({
-  userId: customers[6].id, status: 'CLOSED', staff: nurses[1], reason: 'Khách yêu cầu gặp nhân viên', minutesAgo: 60 * 26,
+  userId: customers[6].id, status: 'CLOSED', minutesAgo: 60 * 26,
   messages: [
     ['USER', 'Mình muốn đổi lịch hẹn của bé Bông sang thứ Bảy được không?'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
-    ['SYSTEM', `Nhân viên ${nurses[1].name} đã tham gia hội thoại.`],
-    ['STAFF', 'Chào chị Linh, em đã kiểm tra: sáng thứ Bảy BS Hà còn trống lúc 9:30. Chị đặt lại lịch mới trên web giúp em, lịch cũ em sẽ hủy cho chị nhé.'],
-    ['USER', 'Ok em, cảm ơn em nhiều'],
-    ['SYSTEM', 'Nhân viên đã kết thúc hội thoại. Cảm ơn bạn!'],
+    ['BOT', 'Bạn hủy lịch cũ ngay trong khung chat rồi đặt lịch mới vào thứ Bảy nhé. Bạn muốn chúng tôi hiện lịch để hủy không?'],
+    ['USER', 'Ok cảm ơn nhé'],
+    ['SYSTEM', 'Hội thoại đã kết thúc.'],
   ],
 });
 

@@ -1,0 +1,87 @@
+' 26. Hủy lịch qua chatbot
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/services/chatbotService.js (cancelAppointment → type cancel),
+' chatBookingService.js (handleCancelIntent; handleAction action = cancel_booked), appointmentService.js (hủy lịch của khách).
+' Không có thẻ xác nhận: khớp đúng một lịch thì hủy luôn; khớp nhiều lịch thì liệt kê để khách nhắn mã lịch.
+' Hủy qua AppointmentService.cancelByCustomer, cùng hàm với nút Hủy trên trang Lịch hẹn của tôi.
+
+@startuml SD-26-HuyLichQuaChatbot
+title Biểu đồ tuần tự: Hủy lịch qua chatbot
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Khung chat" as GD
+control "Điều khiển\nchat" as DC
+participant "Google\nGemini" as AI
+control "Điều khiển\nđặt lịch qua chat" as DLC
+control "Điều khiển\nlịch hẹn" as DL
+entity "conversations" as conversations
+entity "messages" as messages
+entity "pets" as pets
+entity "appointments" as appointments
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Dịch vụ\nemail" as MAIL
+
+KH -> GD : Nhắn "hủy lịch mai của bé Mướp"
+GD -> DC : POST /chat/conversations/:id/messages
+activate DC
+DC -> messages : Lưu tin của khách (USER)
+DC -> AI : Câu hỏi, lịch sử, công cụ của vai trò Khách hàng
+AI --> DC : Gọi cancelAppointment(mã lịch, tên bé, ngày, lý do)
+DC -> DLC : handleCancelIntent(gợi ý đã lọc đúng định dạng)
+deactivate DC
+activate DLC
+DLC -> conversations : Đọc booking_draft (bỏ qua lịch đang chờ QR)
+DLC -> appointments : Lịch BOOKED của khách, sắp theo giờ hẹn
+alt Không còn lịch nào hủy được
+  DLC -> messages : "Bạn không có lịch hẹn nào còn hủy được" (BOT)
+else Có lịch hủy được
+  alt Khách nói mã lịch
+    DLC -> DLC : Lọc theo mã lịch
+  else Khách nói tên bé, ngày
+    DLC -> pets : Khớp tên bé của khách
+    DLC -> DLC : Lọc theo bé, theo ngày
+  end
+  alt Khớp 0 hoặc nhiều lịch
+    DLC -> messages : Liệt kê tối đa 10 lịch, mời nhắn mã lịch (BOT)
+    note right of DLC : Khách nhắn "hủy lịch #12",\nGemini gọi lại cancelAppointment
+  else Khớp đúng một lịch
+    DLC -> DL : Hủy lịch (khách, mã lịch, "Hủy qua chatbot: lý do")
+    activate DL
+    DL -> appointments : Kiểm tra lịch thuộc khách, còn BOOKED,\nchưa tới giờ hẹn
+    alt Không hợp lệ
+      DL --> DLC : Lỗi 4xx
+      DLC -> messages : "Không hủy được lịch hẹn #..." (BOT)
+    else Hợp lệ
+      DL -> appointments : status = CANCELLED, lý do hủy
+      DL -> payments : Hủy giao dịch PENDING
+      opt Thanh toán tại quầy hoặc đã thanh toán
+        DL -> notifications : Báo bác sĩ giờ đã trống
+        DL -> MAIL : Email xác nhận hủy
+      end
+      DL --> DLC : Xong
+      deactivate DL
+      DLC -> messages : "Đã hủy lịch hẹn #..." (BOT, meta.type = booking_cancelled),\nlịch đã trả tiền thì nhắc gọi hotline để hoàn tiền
+    end
+  end
+end
+DLC --> GD : Các tin vừa tạo
+deactivate DLC
+GD --> KH : Hiển thị kết quả
+
+== Hủy ngay sau khi đặt nhanh ==
+KH -> GD : Bấm "Hủy lịch này" trên thẻ đặt lịch thành công
+GD -> DLC : POST /chat/conversations/:id/actions (cancel_booked)
+activate DLC
+DLC -> messages : Lưu "Hủy lịch hẹn #..." (USER)
+DLC -> DL : Hủy lịch (khách, mã lịch)
+DL -> appointments : Kiểm tra và chuyển CANCELLED
+DLC -> messages : "Đã hủy lịch hẹn #..." (BOT)
+DLC --> GD : Các tin vừa tạo
+deactivate DLC
+@enduml

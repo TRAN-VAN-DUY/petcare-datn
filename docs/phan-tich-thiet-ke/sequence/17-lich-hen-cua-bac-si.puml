@@ -1,5 +1,6 @@
 ' 2.19 Xem lịch hẹn khám của bản thân bác sĩ + xem chi tiết + cập nhật hồ sơ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo AppointmentService.listForDoctor, AppointmentService.doctorDetail (backend/src/services/appointmentService.js)
 ' Bước cập nhật hồ sơ khám xem SD-2.20
 
 @startuml SD-2.19a-XemLichHenCuaBacSi
@@ -13,20 +14,27 @@ autonumber
 actor "Bác sĩ" as BS
 boundary "Giao diện\nlịch hẹn khám" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
+entity "appointments" as appointments
 
-BS -> GD : Mở tab Lịch hẹn, chọn ngày, trạng thái
-GD -> DK : Lấy lịch hẹn của bác sĩ (trạng thái, khoảng ngày)
+BS -> GD : Chọn mục Lịch hẹn sắp tới hoặc\nLịch hẹn đã hoàn thành ở menu trái
+GD -> DK : Lấy lịch hẹn của bác sĩ
 activate DK
-DK -> LH : Tìm lịch hẹn được phân công cho bác sĩ
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn có doctor_id = bác sĩ đang đăng nhập\n(kèm tên bé, loài, tên chủ từ pets, users)
+appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
-GD -> GD : Đếm số lịch theo trạng thái\n(chờ khám, đã đến, đang khám, hoàn thành)
-alt Danh sách rỗng
+GD -> GD : Bỏ lịch CANCELLED; Sắp tới: status <> 'COMPLETED' theo giờ tăng dần,\nĐã hoàn thành: status = 'COMPLETED' mới nhất trước
+opt Lọc
+  BS -> GD : Nhập tên bé hoặc tên chủ, chọn từ ngày, đến ngày
+  GD -> GD : Lọc trên danh sách đã tải
+end
+GD -> GD : Nhóm lịch hẹn theo ngày (Hôm nay, Ngày mai, ...)
+alt Không tải được
+  GD --> BS : Thông báo không tải được lịch hẹn
+else Không có lịch hẹn phù hợp
   GD --> BS : Hiển thị trạng thái rỗng
 else Có lịch hẹn
-  GD --> BS : Hiển thị thẻ tổng hợp và danh sách lịch hẹn\ntheo giờ: giờ, bé, chủ, dịch vụ, trạng thái
+  GD --> BS : Hiển thị từng nhóm ngày: tên bé, tên chủ, loài,\nngày giờ khám, nút Mở hồ sơ
 end
 @enduml
 
@@ -40,28 +48,33 @@ hide footbox
 autonumber
 
 actor "Bác sĩ" as BS
-boundary "Giao diện\nchi tiết lịch hẹn" as GD
+boundary "Giao diện\nhồ sơ lịch hẹn" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
-entity "Hồ sơ khám" as HS
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
 
-BS -> GD : Chọn một lịch hẹn
-GD -> DK : Lấy chi tiết lịch hẹn (mã)
+BS -> GD : Nhấn Mở hồ sơ của một lịch hẹn
+GD -> DK : Lấy chi tiết lịch hẹn (id)
 activate DK
-DK -> LH : Lấy lịch hẹn và dịch vụ
-LH --> DK : Lịch hẹn, dịch vụ
-alt Không tìm thấy hoặc không thuộc phân công của bác sĩ
-  DK --> GD : Lỗi
-  GD --> BS : Thông báo lỗi
+DK -> appointments : Lấy lịch hẹn theo id\n(kèm thông tin bé từ pets, chủ từ users)
+appointments --> DK : Lịch hẹn
+alt Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
+  DK --> GD : Lỗi 404 / 403
+  GD --> BS : Thông báo lỗi, nút Quay lại danh sách
 else Hợp lệ
-  DK -> HS : Lấy hồ sơ khám của lịch hẹn này
-  HS --> DK : Hồ sơ khám (nếu đã ghi)
-  DK -> HS : Lấy các lần khám trước của thú cưng
-  HS --> DK : Lịch sử khám
-  DK --> GD : Chi tiết lịch hẹn và lịch sử khám
-  GD --> BS : Hiển thị thông tin bé và chủ, dịch vụ,\nghi chú khám hiện tại, các lần khám trước
-  opt Lịch hẹn chưa kết thúc
-    GD --> BS : Hiển thị form cập nhật hồ sơ khám (SD-2.20)
+  DK -> appointment_services : Lấy dịch vụ của lịch hẹn (is_done, done_at)
+  appointment_services --> DK : Dịch vụ
+  DK -> medical_records : Lấy hồ sơ khám theo appointment_id
+  medical_records --> DK : Hồ sơ khám (nếu đã ghi)
+  DK -> medical_records : Lấy hồ sơ khám trước đây theo pet_id\n(bỏ hồ sơ của lịch hẹn này)
+  medical_records --> DK : Lịch sử khám
+  DK --> GD : Chi tiết lịch hẹn, dịch vụ, hồ sơ, lịch sử khám
+  GD --> BS : Hiển thị chủ (tên, SĐT, email), thông tin bé, thanh toán,\ntrạng thái, danh sách dịch vụ, hồ sơ khám trước đây
+  alt status là BOOKED, CHECKED_IN hoặc IN_PROGRESS
+    GD --> BS : Mở form: tick dịch vụ, tình trạng sức khỏe, cân nặng,\nghi chú khám, nút Lưu nháp / Hoàn thành (SD-2.20)
+  else COMPLETED hoặc CANCELLED
+    GD --> BS : Hiển thị hồ sơ ở chế độ chỉ đọc
   end
 end
 deactivate DK

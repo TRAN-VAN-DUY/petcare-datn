@@ -47,7 +47,7 @@ text(2150, 216, "Hệ thống đặt lịch khám và chăm sóc thú cưng PetC
 // ---- Cột trái: công khai + khách hàng ----
 const LX = 520, STEP = 74;
 group(270, 236, 500, 428, "Chức năng công khai (không cần đăng nhập)");
-["Xem trang chủ, giới thiệu,\nhỏi đáp, đội ngũ bác sĩ", "Xem góc chăm sóc\n(bài viết, thông báo)", "Tìm kiếm, lọc dịch vụ", "Xem chi tiết và\nđánh giá dịch vụ", "Chat với trợ lý ảo (chatbot),\nyêu cầu gặp nhân viên"]
+["Xem trang chủ, giới thiệu,\nhỏi đáp, đội ngũ bác sĩ", "Xem góc chăm sóc\n(bài viết, thông báo)", "Tìm kiếm, lọc dịch vụ", "Xem chi tiết và\nđánh giá dịch vụ", "Chat với trợ lý ảo\n(chatbot)"]
   .forEach((l, i) => uc("pub" + i, LX, 300 + i * STEP, l));
 group(270, 694, 500, 702, "Chức năng khách hàng");
 ["Cập nhật thông tin cá nhân", "Quản lý dịch vụ yêu thích", "Quản lý thú cưng của tôi", "Đặt lịch hẹn", "Thanh toán online", "Xem và theo dõi lịch hẹn", "Hủy lịch hẹn", "Đánh giá dịch vụ", "Xem hồ sơ khám bệnh"]
@@ -63,8 +63,8 @@ const RX = 1880;
 group(1630, 236, 500, 428, "Chức năng bác sĩ");
 ["Xem lịch làm việc", "Đăng ký lịch nghỉ", "Xem lịch hẹn khám\ncủa bản thân", "Cập nhật hồ sơ bệnh án", "Xem hồ sơ thú cưng đã khám"]
   .forEach((l, i) => uc("bs" + i, RX, 300 + i * STEP, l));
-group(1630, 694, 500, 480, "Chức năng y tá");
-["Xem lịch hẹn của\ntất cả bác sĩ", "Check-in khi khách đến", "Xem lịch làm việc và\nlịch nghỉ của các bác sĩ", "Tiếp nhận thanh toán tại quầy", "Tra cứu hồ sơ bệnh án", "Tư vấn khách qua chat"]
+group(1630, 694, 500, 420, "Chức năng y tá");
+["Xem lịch hẹn của\ntất cả bác sĩ", "Check-in khi khách đến", "Xem lịch làm việc và\nlịch nghỉ của các bác sĩ", "Tiếp nhận thanh toán tại quầy", "Tra cứu hồ sơ bệnh án"]
   .forEach((l, i) => uc("yt" + i, RX, 758 + i * STEP, l));
 
 // ---- Hàng dưới: quản trị ----
@@ -99,7 +99,7 @@ for (const i of [0, 2, 4]) assoc([[2266, 426], UC["bs" + i].R]);
 extend([UC.bs1.T, UC.bs0.B], "«extend»", 1900, 337);
 extend([UC.bs3.T, UC.bs2.B], "«extend»", 1900, 485);
 // Y tá
-for (const i of [0, 2, 3, 4, 5]) assoc([[2266, 920], UC["yt" + i].R]);
+for (const i of [0, 2, 3, 4]) assoc([[2266, 920], UC["yt" + i].R]);
 extend([UC.yt1.T, UC.yt0.B], "«extend»", 1900, 795);
 // Quản trị viên
 for (let i = 0; i < 11; i++) assoc([[1200, 1646], UC["ad" + i].B]);
@@ -115,8 +115,6 @@ assoc([[1200, 168], UC.chung0.T]);
 assoc([[720, 168], [720, UC.pub4.cy], UC.pub4.R]);
 assoc([[940, 168], [940, UC.kh4.cy], UC.kh4.R]);
 assoc([[940, UC.yt3.cy], UC.yt3.L]);
-// Chatbot chuyển sang y tá
-extend([[UC.pub4.R[0] - 8, UC.pub4.cy + 18], [1535, UC.pub4.cy + 18], [1535, UC.yt5.cy], UC.yt5.L], "«extend» chuyển sang nhân viên tư vấn", 1180, UC.pub4.cy + 6);
 
 // ================= Chú thích =================
 text(250, 1770, "Ghi chú: Quản trị viên kế thừa toàn bộ chức năng của Y tá (dùng được cổng y tá). Khách hàng kế thừa chức năng của Khách vãng lai.", { size: 13, anchor: "start", color: "#5c6f69" });

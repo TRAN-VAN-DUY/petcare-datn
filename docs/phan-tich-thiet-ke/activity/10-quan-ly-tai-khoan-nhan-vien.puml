@@ -6,21 +6,29 @@ title Biểu đồ hoạt động: Thêm tài khoản nhân viên
 
 |Quản trị viên|
 start
-:Nhấn Thêm nhân viên, nhập email Google;
+:Nhấn Thêm nhân viên, nhập Gmail đăng nhập;
 |Hệ thống|
-:Tìm tài khoản theo email;
+:Tìm **users** theo email;
 if (Email đã có tài khoản?) then (có)
-  :Điền sẵn thông tin, báo số thú cưng\nvà lịch hẹn sắp tới của tài khoản;
+  :Đếm **pets** và **appointments** chưa xong\ncủa tài khoản;
+  :Điền sẵn thông tin, báo lưu lại\nsẽ đổi vai trò tài khoản đó;
 endif
 |Quản trị viên|
 repeat
-  :Nhập họ tên, số điện thoại, vai trò,\nsố năm kinh nghiệm, thành tích và nhấn Lưu;
+  :Nhập họ tên, số điện thoại, vai trò;\nbác sĩ thêm số năm kinh nghiệm, thành tựu;
+  if (Chọn ảnh chân dung?) then (có)
+    |Hệ thống|
+    :Kiểm tra ảnh (JPG / PNG / WebP, tối đa 2 MB),\ntải lên Cloudinary, trả URL;
+  endif
+  |Quản trị viên|
+  :Nhấn Lưu;
   |Hệ thống|
   :Kiểm tra họ tên, email, vai trò, số điện thoại;
   backward :Thông báo lỗi dữ liệu;
 repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Tìm **users** theo email;
 if (Email đã có tài khoản?) then (chưa)
-  :Tạo tài khoản với vai trò đã chọn;
+  :Thêm **users** với role đã chọn;
   :Thông báo thêm thành công;
 else (có)
   :Kiểm tra ràng buộc đổi vai trò (AD-2.26b);
@@ -28,9 +36,9 @@ else (có)
     :Thông báo lý do;
     stop
   endif
-  :Cập nhật thông tin và vai trò,\ngiữ lịch sử cũ;
+  :Cập nhật **users** (thông tin, role),\ngiữ lịch sử cũ;
   if (Vai trò thay đổi?) then (có)
-    :Hủy phiên đăng nhập để nhận vai trò mới;
+    :Cập nhật **session_tokens**.is_deleted = 1,\nxóa phiên khỏi bộ nhớ đệm;
   endif
   :Thông báo thành công;
 endif
@@ -48,30 +56,34 @@ start
 |Hệ thống|
 :Hiển thị form với thông tin hiện tại;
 |Quản trị viên|
-:Sửa thông tin, vai trò, trạng thái và nhấn Lưu;
+:Sửa họ tên, số điện thoại, vai trò, trạng thái,\nảnh và nhấn Lưu;
 |Hệ thống|
-:Kiểm tra dữ liệu nhập, tìm tài khoản;
+:Lấy **users** theo id, kiểm tra dữ liệu nhập;
+if (Tìm thấy và dữ liệu hợp lệ?) then (không)
+  :Thông báo lỗi;
+  stop
+endif
 if (Tự đổi vai trò hoặc tự khóa chính mình?) then (có)
   :Thông báo lỗi không được phép;
   stop
 endif
-if (Bỏ vai trò hoặc khóa quản trị viên?) then (có)
-  :Đếm quản trị viên đang hoạt động khác;
+if (Hạ quyền hoặc khóa quản trị viên đang hoạt động?) then (có)
+  :Đếm **users** role = 'ADMIN',\nstatus = 'ACTIVE' khác;
   if (Còn quản trị viên khác?) then (không)
     :Thông báo cần ít nhất một quản trị viên;
     stop
   endif
 endif
-if (Bỏ vai trò hoặc khóa bác sĩ?) then (có)
-  :Lấy lịch hẹn chưa khám của bác sĩ;
+if (Đổi vai trò hoặc khóa bác sĩ?) then (có)
+  :Lấy **appointments** từ hôm nay của bác sĩ\n(BOOKED, CHECKED_IN, IN_PROGRESS);
   if (Còn lịch hẹn sắp tới?) then (có)
     :Thông báo còn N lịch hẹn,\ncần hủy hoặc chuyển trước;
     stop
   endif
 endif
-:Lưu thông tin, vai trò, trạng thái;
+:Cập nhật **users** (full_name, phone, role,\nexperience_years, achievements, avatar_url, status);
 if (Khóa tài khoản hoặc đổi vai trò?) then (có)
-  :Hủy mọi phiên đăng nhập;
+  :Cập nhật **session_tokens**.is_deleted = 1,\nxóa phiên khỏi bộ nhớ đệm;
 endif
 :Thông báo thành công, làm mới danh sách;
 stop

@@ -6,27 +6,29 @@ title Biểu đồ hoạt động: Xem và cập nhật giờ làm việc của 
 
 |Quản trị viên|
 start
-:Chọn tuần, chọn bác sĩ;
+:Chọn tuần, chọn bác sĩ (hoặc tất cả);
 |Hệ thống|
-:Lấy danh sách bác sĩ đang hoạt động;
-:Lấy giờ làm theo thứ và buổi nghỉ\nđã duyệt trong tuần;
-:Hiển thị thời khóa biểu tuần;
+:Lấy bác sĩ đang hoạt động từ **users**;
+:Lấy giờ làm từ **doctor_schedules**\n(chưa có thì dùng lịch mặc định);
+:Lấy buổi nghỉ đã duyệt từ **doctor_leaves**;
+:Lấy **appointments** trong tuần;
+:Hiển thị bảng phân ca / thời khóa biểu tuần;
 |Quản trị viên|
 repeat
-  :Nhấn Sửa giờ làm, chọn các thứ làm việc,\ngiờ bắt đầu, giờ kết thúc và nhấn Lưu;
+  :Nhấn Sửa giờ làm, bật các thứ làm việc,\nchọn giờ bắt đầu, giờ kết thúc và nhấn Lưu;
   |Hệ thống|
-  :Kiểm tra là bác sĩ, thứ hợp lệ,\ngiờ bắt đầu < giờ kết thúc;
+  :Kiểm tra là bác sĩ (**users**), weekday 1-7,\ngiờ bắt đầu < giờ kết thúc;
   if (Dữ liệu hợp lệ?) then (không)
     :Thông báo lỗi dữ liệu;
   else (có)
-    :Lấy lịch hẹn sắp tới của bác sĩ;
-    :Tìm lịch hẹn nằm ngoài giờ làm mới;
+    :Lấy **appointments** sắp tới của bác sĩ\n(BOOKED, CHECKED_IN, IN_PROGRESS);
+    :Tìm lịch hẹn rơi vào thứ nghỉ\nhoặc nằm ngoài giờ làm mới;
     if (Có lịch hẹn bị ảnh hưởng?) then (có)
-      :Thông báo danh sách lịch hẹn bị ảnh hưởng,\ncần hủy hoặc chuyển trước;
+      :Từ chối lưu, liệt kê tối đa 5 lịch hẹn,\nyêu cầu hủy hoặc chuyển trước;
     endif
   endif
 repeat while (Lưu được?) is (chưa) not (được)
-:Thay toàn bộ giờ làm theo thứ của bác sĩ;
+:Trong một giao dịch: xóa **doctor_schedules** của bác sĩ,\nthêm một dòng cho mỗi thứ làm việc;
 :Thông báo thành công, vẽ lại thời khóa biểu;
 stop
 @enduml
@@ -38,33 +40,38 @@ title Biểu đồ hoạt động: Duyệt / từ chối yêu cầu nghỉ
 
 |Quản trị viên|
 start
-:Mở danh sách yêu cầu nghỉ, lọc theo trạng thái;
+:Mở trang Duyệt lịch nghỉ, lọc theo trạng thái;
 |Hệ thống|
-:Lấy danh sách yêu cầu nghỉ;
+:Lấy **doctor_leaves** kèm tên bác sĩ (**users**);
 while (Còn yêu cầu chưa bị từ chối chưa xét?) is (còn)
-  :Kiểm tra có lịch hẹn trong buổi nghỉ;
+  :Kiểm tra **appointments** chưa hủy chồng buổi nghỉ;
   :Kiểm tra vượt 1 buổi nghỉ / tuần;
 endwhile (hết)
 if (Có yêu cầu?) then (không)
   :Hiển thị trạng thái rỗng;
   stop
 endif
-:Hiển thị danh sách kèm cảnh báo;
+:Hiển thị danh sách kèm cảnh báo\n(buổi đã có lịch hẹn: cần liên hệ khách đổi lịch);
 |Quản trị viên|
-:Chọn yêu cầu, chọn Duyệt hoặc Từ chối,\nnhập lý do từ chối / ghi chú;
+if (Quyết định?) then (duyệt)
+  :Nhấn Duyệt;
+else (từ chối)
+  :Nhấn Từ chối, nhập lý do;
+endif
 |Hệ thống|
-:Lấy yêu cầu nghỉ;
+:Lấy **doctor_leaves** theo id;
 if (Từ chối mà không có lý do?) then (có)
   :Thông báo nhập lý do từ chối;
   stop
-elseif (Yêu cầu đã được xử lý trước đó?) then (có)
+elseif (Không tìm thấy hoặc đã xử lý?) then (có)
   :Thông báo lỗi đã xử lý;
   stop
 else (không)
-  :Cập nhật trạng thái, người duyệt,\nthời điểm duyệt;
+  :Cập nhật **doctor_leaves** (status, reject_reason,\nadmin_note, reviewed_by, reviewed_at);
   note right
-    Buổi nghỉ đã duyệt được loại khỏi
-    các khung giờ khách có thể đặt.
+    Buổi nghỉ đã duyệt bị loại khỏi khung giờ
+    khách có thể đặt. Lịch hẹn đã có trong buổi
+    đó không tự hủy.
   end note
   :Thông báo thành công, làm mới danh sách;
 endif

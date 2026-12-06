@@ -12,29 +12,43 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\ndịch vụ" as GD
 control "Điều khiển\ndịch vụ" as DK
-entity "Loại dịch vụ" as LDV
-entity "Dịch vụ" as DV
+control "Điều khiển\ntải ảnh" as UP
+participant "Cloudinary" as CLD
+entity "service_categories" as service_categories
+entity "services" as services
+entity "service_images" as service_images
 
 QTV -> GD : Nhấn Thêm dịch vụ
 GD -> DK : Lấy danh sách loại dịch vụ
 activate DK
-DK -> LDV : Lấy tất cả loại dịch vụ
-LDV --> DK : Danh sách loại
+DK -> service_categories : Lấy tất cả service_categories
+service_categories --> DK : Danh sách loại
 DK --> GD : Danh sách loại
 deactivate DK
 GD --> QTV : Hiển thị form thêm dịch vụ
-QTV -> GD : Nhập tên, loại, giá, thời lượng, mô tả,\nquy trình, lưu ý, ảnh, trạng thái và nhấn Lưu
-GD -> GD : Kiểm tra dữ liệu nhập
-GD -> DK : Thêm dịch vụ (thông tin)
+QTV -> GD : Nhập tên, loại, loài áp dụng, giá, thời lượng, mô tả,\nquy trình, lưu ý trước khi đến, chăm sóc sau, nổi bật, trạng thái
+loop Mỗi ảnh chọn (ảnh chính, tối đa 8 ảnh phụ)
+  GD -> UP : Tải ảnh lên (thư mục services)
+  UP -> UP : Kiểm tra JPG / PNG / WebP, tối đa 2 MB
+  UP -> CLD : Lưu ảnh (giới hạn 1200 x 1200)
+  CLD --> UP : Đường dẫn ảnh
+  UP --> GD : URL ảnh
+end
+QTV -> GD : Nhấn Lưu
+GD -> GD : Kiểm tra tên, loại, giá, thời lượng
+GD -> DK : Thêm dịch vụ (thông tin, URL ảnh chính, danh sách ảnh phụ)
 activate DK
-DK -> DK : Kiểm tra tên, loại, giá >= 0,\nthời lượng 1-480 phút, độ dài mô tả
+DK -> DK : Kiểm tra tên, loại, giá nguyên >= 0, thời lượng 1-480 phút,\nmỗi mục văn bản <= 5.000 ký tự, loài (ALL / Chó / Mèo),\ntối đa 8 ảnh phụ, đường dẫn http(s)
 alt Không hợp lệ
   DK --> GD : Lỗi dữ liệu
-  GD --> QTV : Thông báo lỗi tại trường tương ứng
+  GD --> QTV : Thông báo lỗi
 else Hợp lệ
-  DK -> DV : Lưu dịch vụ mới
-  DV --> DK : Dịch vụ mới
-  DK --> GD : Thêm thành công
+  DK -> services : Thêm services (category_id, name, description, process_steps,\npreparation_notes, aftercare_notes, target_species, price,\nduration_minutes, image_url, is_featured, status)
+  services --> DK : Dịch vụ mới
+  opt Có danh sách ảnh phụ
+    DK -> service_images : Thêm service_images theo thứ tự (sort_order)
+  end
+  DK --> GD : Đã thêm dịch vụ
   GD --> QTV : Thông báo thành công, làm mới danh sách
 end
 deactivate DK
@@ -52,21 +66,28 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\ndịch vụ" as GD
 control "Điều khiển\ndịch vụ" as DK
-entity "Dịch vụ" as DV
+entity "services" as services
+entity "service_categories" as service_categories
+entity "service_reviews" as service_reviews
+entity "service_images" as service_images
 
-QTV -> GD : Tìm kiếm theo từ khóa, loại dịch vụ
+QTV -> GD : Tìm theo tên dịch vụ, lọc loại dịch vụ
 GD -> DK : Tìm dịch vụ (kể cả đã ngừng)
 activate DK
-DK -> DV : Tìm dịch vụ
-DV --> DK : Danh sách dịch vụ
-DK --> GD : Danh sách dịch vụ
+DK -> services : Tìm services theo name, category_id
+DK -> service_categories : Lấy tên loại (JOIN)
+DK -> service_reviews : Tính điểm trung bình, số lượt\n(đánh giá đang hiện)
+services --> DK : Danh sách dịch vụ
+DK -> service_images : Lấy ảnh phụ của các dịch vụ
+service_images --> DK : Ảnh phụ
+DK --> GD : Danh sách dịch vụ kèm ảnh phụ
 deactivate DK
 GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng)
-QTV -> GD : Chọn dịch vụ, sửa thông tin hoặc chuyển\ntrạng thái Ngừng cung cấp, nhấn Lưu
+QTV -> GD : Chọn dịch vụ, sửa thông tin, ảnh (tải lên như SD-2.27a)\nhoặc chuyển trạng thái Ngừng cung cấp, nhấn Lưu
 GD -> DK : Cập nhật dịch vụ (mã, thông tin)
 activate DK
-DK -> DV : Tìm dịch vụ theo mã
-DV --> DK : Dịch vụ
+DK -> services : Tìm services theo id
+services --> DK : Dịch vụ
 alt Không tìm thấy
   DK --> GD : Lỗi không tìm thấy
   GD --> QTV : Thông báo lỗi
@@ -74,14 +95,17 @@ else Dữ liệu không hợp lệ
   DK --> GD : Lỗi dữ liệu
   GD --> QTV : Thông báo lỗi
 else Hợp lệ
-  DK -> DV : Lưu thông tin mới
-  note right of DV
-    Dịch vụ ngừng cung cấp không hiện
-    với khách và không đặt lịch được.
-    Lịch hẹn cũ giữ nguyên giá đã chốt.
+  DK -> services : Cập nhật mọi cột thông tin và status
+  opt Có gửi danh sách ảnh phụ
+    DK -> service_images : Xóa ảnh phụ cũ, thêm lại theo thứ tự mới
+  end
+  note right of services
+    status = 'INACTIVE': không hiện với khách,
+    không đặt lịch được. Lịch hẹn cũ giữ giá
+    đã chốt trong appointment_services.
   end note
-  DK --> GD : Cập nhật thành công
-  GD --> QTV : Thông báo thành công
+  DK --> GD : Đã lưu dịch vụ
+  GD --> QTV : Thông báo thành công,\nlịch hẹn đã tạo vẫn giữ giá cũ
 end
 deactivate DK
 @enduml
@@ -98,24 +122,31 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nloại dịch vụ" as GD
 control "Điều khiển\ndịch vụ" as DK
-entity "Loại dịch vụ" as LDV
+entity "service_categories" as service_categories
 
 QTV -> GD : Nhập tên loại dịch vụ (mới hoặc đổi tên) và nhấn Lưu
+GD -> GD : Kiểm tra tên không trống
 GD -> DK : Lưu loại dịch vụ (mã nếu đổi tên, tên)
 activate DK
 alt Tên trống
   DK --> GD : Lỗi dữ liệu
   GD --> QTV : Thông báo nhập tên loại dịch vụ
-else Thêm mới
-  DK -> LDV : Tạo loại dịch vụ
-else Đổi tên
-  DK -> LDV : Cập nhật tên loại dịch vụ
-end
-opt Tên hợp lệ
-  DK -> LDV : Lấy danh sách loại dịch vụ
-  LDV --> DK : Danh sách loại
-  DK --> GD : Danh sách mới
-  GD --> QTV : Thông báo thành công, cập nhật danh sách
+else Tên hợp lệ
+  alt Thêm mới
+    DK -> service_categories : Thêm service_categories (name)
+  else Đổi tên
+    DK -> service_categories : Cập nhật service_categories.name
+  end
+  alt Tên trùng loại đã có (name là UNIQUE)
+    service_categories --> DK : Lỗi trùng khóa
+    DK --> GD : Lỗi dữ liệu đã tồn tại
+    GD --> QTV : Thông báo lỗi
+  else Lưu được
+    DK -> service_categories : Lấy lại danh sách loại
+    service_categories --> DK : Danh sách loại
+    DK --> GD : Danh sách mới
+    GD --> QTV : Thông báo thành công, cập nhật danh sách
+  end
 end
 deactivate DK
 @enduml

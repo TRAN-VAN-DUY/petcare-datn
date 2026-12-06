@@ -12,33 +12,37 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\ndịch vụ" as GD
 control "Điều khiển\nyêu thích" as DK
-entity "Dịch vụ" as DV
-entity "Dịch vụ yêu thích" as YT
+entity "services" as services
+entity "favorites" as favorites
 
 KH -> GD : Nhấn biểu tượng yêu thích trên một dịch vụ
 alt Chưa đăng nhập
   GD --> KH : Chuyển tới trang đăng nhập (SD-01a)
+else Không phải tài khoản khách hàng
+  GD --> KH : Thông báo chức năng chỉ dành cho khách hàng
 else Dịch vụ chưa có trong danh sách yêu thích
-  GD -> DK : Thêm yêu thích (dịch vụ)
+  GD --> KH : Đổi ngay biểu tượng sang đã yêu thích
+  GD -> DK : Thêm yêu thích (service_id)
   activate DK
-  DK -> DV : Kiểm tra dịch vụ đang cung cấp
-  DV --> DK : Kết quả
-  alt Dịch vụ không tồn tại hoặc đã ngừng
-    DK --> GD : Lỗi không tìm thấy
-    GD --> KH : Thông báo lỗi
-  else Hợp lệ
-    DK -> YT : Thêm dịch vụ vào danh sách (trùng thì bỏ qua)
+  DK -> services : Tìm dịch vụ theo id
+  services --> DK : Dịch vụ (status)
+  alt Không tồn tại hoặc status = 'INACTIVE'
+    DK --> GD : Lỗi 404 không tìm thấy dịch vụ
+    GD --> KH : Trả lại biểu tượng cũ, thông báo lỗi
+  else status = 'ACTIVE'
+    DK -> favorites : Thêm (user_id, service_id), trùng thì bỏ qua
     DK --> GD : Đã thêm
-    GD --> KH : Đổi biểu tượng sang đã yêu thích
+    GD --> KH : Thông báo đã thêm
   end
   deactivate DK
 else Dịch vụ đã có trong danh sách yêu thích
-  GD -> DK : Bỏ yêu thích (dịch vụ)
+  GD --> KH : Đổi ngay biểu tượng sang chưa yêu thích
+  GD -> DK : Bỏ yêu thích (service_id)
   activate DK
-  DK -> YT : Xóa dịch vụ khỏi danh sách
+  DK -> favorites : Xóa dòng (user_id, service_id)
   DK --> GD : Đã bỏ
   deactivate DK
-  GD --> KH : Đổi biểu tượng sang chưa yêu thích
+  GD --> KH : Thông báo đã bỏ (lỗi thì trả lại biểu tượng cũ)
 end
 @enduml
 
@@ -54,34 +58,44 @@ autonumber
 actor "Khách hàng" as KH
 boundary "Giao diện\nyêu thích" as GD
 control "Điều khiển\nyêu thích" as DK
-entity "Dịch vụ yêu thích" as YT
+entity "favorites" as favorites
+entity "services" as services
+entity "service_categories" as service_categories
 boundary "Giao diện\nđặt lịch" as GDL
 
 KH -> GD : Mở trang dịch vụ yêu thích
-GD -> DK : Lấy danh sách yêu thích
-activate DK
-DK -> YT : Lấy dịch vụ yêu thích của khách (kèm giá, thời lượng)
-YT --> DK : Danh sách dịch vụ
-DK --> GD : Danh sách dịch vụ
-deactivate DK
+alt Chưa đăng nhập
+  GD --> KH : Chuyển tới trang đăng nhập
+else Đã đăng nhập
+  GD -> DK : Lấy danh sách yêu thích
+  activate DK
+  DK -> favorites : Lấy service_id theo user_id, mới thêm trước
+  DK -> services : Lấy tên, giá, thời lượng, ảnh, trạng thái
+  DK -> service_categories : Lấy tên loại dịch vụ
+  DK --> GD : Danh sách dịch vụ
+  deactivate DK
 
-alt Danh sách rỗng
-  GD --> KH : Hiển thị trạng thái rỗng, gợi ý xem các dịch vụ
-else Có dịch vụ
-  GD --> KH : Hiển thị danh sách, tổng tiền và thời lượng dự kiến
-  opt Bỏ một hoặc nhiều dịch vụ
-    KH -> GD : Chọn dịch vụ, nhấn Bỏ
-    GD -> DK : Bỏ yêu thích (các dịch vụ)
-    activate DK
-    DK -> YT : Xóa các dịch vụ khỏi danh sách
-    DK --> GD : Đã bỏ
-    deactivate DK
-    GD --> KH : Cập nhật danh sách
-  end
-  opt Đặt lịch với các dịch vụ đã chọn
-    KH -> GD : Chọn dịch vụ, nhấn Đặt lịch
-    GD -> GDL : Mở trang đặt lịch, chọn sẵn các dịch vụ
-    GDL --> KH : Tiếp tục đặt lịch (SD-2.14)
+  alt Danh sách rỗng
+    GD --> KH : Hiển thị trạng thái rỗng, gợi ý xem các dịch vụ
+  else Có dịch vụ
+    GD --> KH : Hiển thị danh sách theo loại dịch vụ
+    KH -> GD : Đánh dấu một hoặc nhiều dịch vụ
+    GD --> KH : Cập nhật tổng tiền và tổng thời lượng các dịch vụ đã chọn
+    opt Bỏ các dịch vụ đã chọn
+      KH -> GD : Nhấn Xóa
+      loop Mỗi dịch vụ đã chọn
+        GD -> DK : Bỏ yêu thích (service_id)
+        activate DK
+        DK -> favorites : Xóa dòng (user_id, service_id)
+        deactivate DK
+      end
+      GD --> KH : Cập nhật danh sách, báo số dịch vụ chưa bỏ được (nếu có)
+    end
+    opt Đặt lịch với các dịch vụ đã chọn
+      KH -> GD : Nhấn Đặt lịch
+      GD -> GDL : Mở trang đặt lịch, chọn sẵn các dịch vụ
+      GDL --> KH : Tiếp tục đặt lịch (SD-2.14)
+    end
   end
 end
 @enduml

@@ -39,7 +39,7 @@ const socket = io('<địa chỉ backend>', { withCredentials: true, auth: { tok
 | --- | --- | --- |
 | \`notification:new\` | chính chủ tài khoản | một dòng thông báo (chuông), ví dụ mời đánh giá khi lịch hẹn hoàn thành |
 | \`chat:message\` | người trong phòng hội thoại | tin nhắn mới |
-| \`chat:conversation\` | phòng hội thoại và nhân viên | trạng thái hội thoại thay đổi (chờ nhân viên, đang tư vấn, đã đóng) |
+| \`chat:conversation\` | người trong phòng hội thoại | trạng thái hội thoại thay đổi (đã đóng) |
 
 Client gửi \`conversation:join\` (id, ack) để vào phòng hội thoại và \`conversation:leave\` (id) để rời.
 
@@ -61,10 +61,10 @@ const body = (properties, required = [], example) => ({
   required: true,
   content: { 'application/json': { schema: { type: 'object', ...(required.length ? { required } : {}), properties }, ...(example ? { example } : {}) } },
 });
-// Bộ lọc lịch sử hội thoại (khách và y tá/admin dùng chung).
+// Bộ lọc lịch sử hội thoại của khách.
 const CHAT_HISTORY_FILTERS = [
-  q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] }),
-  q('keyword', 'Tìm theo tên, email, số điện thoại của khách hoặc nội dung tin nhắn'),
+  q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'CLOSED'] }),
+  q('keyword', 'Tìm theo nội dung tin nhắn'),
   q('from', 'Tạo từ ngày', { type: 'string', format: 'date' }),
   q('to', 'Tạo đến ngày', { type: 'string', format: 'date' }),
   q('page', 'Trang, bắt đầu từ 1', { type: 'integer', default: 1 }),
@@ -225,7 +225,7 @@ const paths = {
     }),
     post: op('Chat', 'Khách gửi tin nhắn', {
       auth: 'optional',
-      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Khách cần tư vấn chuyên sâu thì chuyển sang chờ nhân viên. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',
+      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Phòng khám không có nhân viên chat: câu hỏi về triệu chứng, thuốc, khiếu nại thì bot khuyên gọi hotline hoặc đặt lịch khám; tin có dấu hiệu cấp cứu thì bot trả hotline ngay. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',
       params: [idPath('id', 'Mã hội thoại')],
       requestBody: body({ content: { type: 'string' } }, ['content'], { content: 'Tiêm phòng dại giá bao nhiêu?' }),
       data: { type: 'object', properties: { conversation: ref('Conversation'), messages: arr(ref('Message')) } },
@@ -282,14 +282,6 @@ const paths = {
         },
       },
       responses: { 409: err('Đang xử lý thao tác trước') },
-    }),
-  },
-  '/chat/conversations/{id}/request-staff': {
-    post: op('Chat', 'Yêu cầu gặp nhân viên', {
-      auth: 'optional',
-      description: 'Khách vãng lai phải gửi kèm họ tên và số điện thoại.',
-      params: [idPath('id', 'Mã hội thoại')],
-      requestBody: body({ guestName: { type: 'string' }, guestPhone: { type: 'string' } }),
     }),
   },
   '/chat/conversations/{id}/close': { post: op('Chat', 'Khách kết thúc hội thoại', { auth: 'optional', params: [idPath('id', 'Mã hội thoại')] }) },
@@ -498,26 +490,16 @@ const paths = {
       data: arr(ref('MedicalRecord')),
     }),
   },
-  '/staff/chats': {
-    get: op('Y tá', 'Danh sách hội thoại', {
-      auth: 'STAFF', params: [q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] })], data: arr(ref('Conversation')),
+  '/staff/notifications': {
+    get: op('Y tá', 'Thông báo (chuông): lịch hẹn bị hủy do khách tự hủy hoặc khách không đến', {
+      auth: 'STAFF',
+      data: { type: 'object', properties: { items: arr(ref('Notification')), unread: { type: 'integer' } } },
     }),
   },
-  '/staff/chats/history': {
-    get: op('Y tá', 'Lịch sử mọi cuộc trò chuyện (lọc, phân trang)', {
-      auth: 'STAFF', params: [...CHAT_HISTORY_FILTERS, q('staffId', 'Nhân viên đã nhận hội thoại', { type: 'integer' })], data: ref('ConversationPage'),
-    }),
+  '/staff/notifications/read-all': { put: op('Y tá', 'Đánh dấu đã đọc tất cả', { auth: 'STAFF' }) },
+  '/staff/notifications/{id}/read': {
+    put: op('Y tá', 'Đánh dấu một thông báo đã đọc', { auth: 'STAFF', params: [idPath()], data: { type: 'object', properties: { unread: { type: 'integer' } } } }),
   },
-  '/staff/chats/{id}': {
-    get: op('Y tá', 'Chi tiết một cuộc trò chuyện (kèm toàn bộ tin nhắn)', { auth: 'STAFF', params: [idPath()], data: ref('ConversationDetail'), responses: { 404: err('Không tìm thấy') } }),
-  },
-  '/staff/chats/{id}/messages': {
-    get: op('Y tá', 'Toàn bộ tin nhắn của hội thoại (cả phần chat với bot)', { auth: 'STAFF', params: [idPath()], data: arr(ref('Message')) }),
-    post: op('Y tá', 'Nhân viên gửi tin nhắn', { auth: 'STAFF', params: [idPath()], requestBody: body({ content: { type: 'string' } }, ['content']) }),
-  },
-  '/staff/chats/{id}/claim': { post: op('Y tá', 'Nhận hội thoại đang chờ', { auth: 'STAFF', params: [idPath()], responses: { 409: err('Đã có người nhận') } }) },
-  '/staff/chats/{id}/close': { post: op('Y tá', 'Kết thúc hội thoại', { auth: 'STAFF', params: [idPath()] }) },
-  '/staff/chats/{id}/return-bot': { post: op('Y tá', 'Trả hội thoại lại cho chatbot', { auth: 'STAFF', params: [idPath()] }) },
 
   // ---------- Admin ----------
   '/admin/customers': {
@@ -833,14 +815,13 @@ const schemas = {
   Conversation: {
     type: 'object',
     properties: {
-      id: { type: 'integer' }, user_id: { type: 'integer', nullable: true }, status: { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] },
-      handover_reason: { type: 'string', nullable: true }, staff_id: { type: 'integer', nullable: true }, guest_name: { type: 'string', nullable: true },
+      id: { type: 'integer' }, user_id: { type: 'integer', nullable: true }, status: { type: 'string', enum: ['BOT', 'CLOSED'] },
       booking_draft: { type: 'object', nullable: true, description: 'Lịch đang đặt dở qua chatbot: step, serviceIds, petId, date, startTime, doctorId, paymentMethod, appointmentId' },
     },
   },
   Message: {
     type: 'object',
-    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'STAFF', 'SYSTEM'] }, content: { type: 'string' },
+    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'SYSTEM'] }, content: { type: 'string' },
       meta: { type: 'object', nullable: true, description: 'Dữ liệu kèm theo. meta.type: loại thẻ đặt lịch cần vẽ (xem API /chat/conversations/{id}/actions)' }, created_at: datetime },
   },
   ConversationHistoryItem: {
@@ -850,7 +831,6 @@ const schemas = {
         type: 'object',
         properties: {
           customer_name: { type: 'string', nullable: true }, customer_email: { type: 'string', nullable: true }, customer_phone: { type: 'string', nullable: true },
-          guest_phone: { type: 'string', nullable: true }, assigned_staff_id: { type: 'integer', nullable: true }, staff_name: { type: 'string', nullable: true },
           message_count: { type: 'integer' }, last_message: { type: 'string', nullable: true }, last_message_at: { ...datetime, nullable: true },
           created_at: datetime, updated_at: datetime, closed_at: { ...datetime, nullable: true },
         },

@@ -62,11 +62,6 @@ export const ChatController = {
     ok(res, await ChatService.bookingAction(conv, req.user, req.body || {}));
   },
 
-  async requestStaff(req, res) {
-    const conv = await loadOwnConversation(req);
-    ok(res, await ChatService.requestStaff(conv, req.user, req.body), 'Đang kết nối nhân viên');
-  },
-
   async close(req, res) {
     const conv = await loadOwnConversation(req);
     ok(res, await ChatService.closeByCustomer(conv));

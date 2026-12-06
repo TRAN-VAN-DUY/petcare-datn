@@ -319,22 +319,16 @@ try {
   r = await call(null, 'GET', `/booking/doctors?date=${nextMon}&startTime=13:00&serviceIds=1`);
   check('chiều vẫn nhận lịch', r.data.some((d) => d.id === doctor.id));
 
-  // Chat: khách yêu cầu nhân viên, y tá nhận và trả lời
+  // Chat: chỉ có chatbot. Dấu hiệu cấp cứu thì bot trả hotline ngay, hội thoại vẫn ở chế độ bot.
   r = await call(cust, 'POST', '/chat/conversations');
   const convId = r.data.conversation.id;
   check('mở hội thoại', r.status === 200 && r.data.conversation.status === 'BOT');
   r = await call(cust, 'POST', `/chat/conversations/${convId}/messages`, { content: 'Mèo nhà mình bị khó thở' });
-  r = await call(cust, 'POST', '/chat/conversations');
-  check('dấu hiệu cấp cứu chuyển nhân viên', r.data.conversation.status === 'WAITING_STAFF', r.data.conversation.handover_reason);
-  r = await call(nurse, 'POST', `/staff/chats/${convId}/claim`);
-  check('y tá nhận hội thoại', r.status === 200 && r.data.status === 'WITH_STAFF');
-  r = await call(admin, 'POST', `/staff/chats/${convId}/claim`);
-  check('người thứ hai không nhận được', r.status === 409);
-  r = await call(nurse, 'POST', `/staff/chats/${convId}/messages`, { content: 'Bạn mang bé tới ngay nhé' });
-  check('y tá trả lời', r.status === 200);
-  r = await call(cust, 'POST', `/chat/conversations/${convId}/messages`, { content: 'Cảm ơn' });
-  const msgs = (await call(nurse, 'GET', `/staff/chats/${convId}/messages`)).data;
-  check('lịch sử chat đủ', msgs.some((m) => m.sender_type === 'STAFF') && msgs.at(-1).content === 'Cảm ơn' && !msgs.some((m) => m.sender_type === 'BOT' && m.created_at > msgs.find((x) => x.sender_type === 'STAFF').created_at));
+  check('dấu hiệu cấp cứu trả hotline', r.status === 200 && r.data.conversation.status === 'BOT' && r.data.messages.some((m) => m.sender_type === 'BOT' && m.content.includes('hotline')));
+  r = await call(nurse, 'GET', `/chat/conversations/${convId}/messages`);
+  check('y tá không xem được hội thoại của khách', r.status === 403);
+  r = await call(cust, 'GET', `/chat/conversations/${convId}/messages`);
+  check('khách xem lại được hội thoại', r.status === 200 && r.data.messages.length >= 2);
 
   // Bài viết: admin đăng, bản nháp và bài hẹn giờ chưa hiện, hết hạn thì ẩn
   r = await call(cust, 'POST', '/admin/posts', { title: 'x', content: 'y', status: 'PUBLISHED' });

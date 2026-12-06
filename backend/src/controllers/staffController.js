@@ -1,7 +1,7 @@
 import { AppointmentService } from '../services/appointmentService.js';
 import { PaymentService } from '../services/paymentService.js';
 import { ScheduleService } from '../services/scheduleService.js';
-import { ChatService } from '../services/chatService.js';
+import { NotificationService } from '../services/notificationService.js';
 import { ok } from '../utils/response.js';
 
 // Dùng cho Y tá (và Admin).
@@ -22,15 +22,8 @@ export const StaffController = {
 
   confirmPayment: async (req, res) => ok(res, await PaymentService.confirmAtCounter(req.params.id, req.user.id), 'Đã xác nhận thanh toán'),
 
-  // ---- Chat ----
-  chats: async (req, res) => ok(res, await ChatService.listForStaff(req.query.status)),
-  // GET /api/staff/chats/history?status=&staffId=&keyword=&from=&to=&page=&pageSize=
-  chatHistory: async (req, res) => ok(res, await ChatService.history(req.query)),
-  // GET /api/staff/chats/:id → { conversation, messages }
-  chatDetail: async (req, res) => ok(res, await ChatService.detail(Number(req.params.id))),
-  chatMessages: async (req, res) => ok(res, await ChatService.messages(Number(req.params.id))),
-  claimChat: async (req, res) => ok(res, await ChatService.claim(Number(req.params.id), req.user), 'Đã nhận hội thoại'),
-  sendChat: async (req, res) => ok(res, await ChatService.sendFromStaff(Number(req.params.id), req.user, req.body.content)),
-  closeChat: async (req, res) => ok(res, await ChatService.closeByStaff(Number(req.params.id), req.user), 'Đã kết thúc hội thoại'),
-  returnChatToBot: async (req, res) => ok(res, await ChatService.returnToBot(Number(req.params.id), req.user), 'Đã trả lại cho chatbot'),
+  // Chuông thông báo của y tá: lịch hẹn bị hủy (khách tự hủy, khách không đến)
+  notifications: async (req, res) => ok(res, await NotificationService.inbox(req.user.id)),
+  readNotification: async (req, res) => ok(res, await NotificationService.markRead(req.user.id, req.params.id)),
+  readAllNotifications: async (req, res) => ok(res, await NotificationService.markAllRead(req.user.id)),
 };

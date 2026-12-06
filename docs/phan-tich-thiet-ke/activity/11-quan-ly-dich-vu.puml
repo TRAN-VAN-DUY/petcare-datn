@@ -8,16 +8,25 @@ title Biểu đồ hoạt động: Thêm dịch vụ
 start
 :Nhấn Thêm dịch vụ;
 |Hệ thống|
-:Lấy danh sách loại dịch vụ;
+:Lấy danh sách **service_categories**;
 :Hiển thị form thêm dịch vụ;
 |Quản trị viên|
 repeat
-  :Nhập tên, loại, giá, thời lượng, mô tả,\nquy trình, lưu ý, ảnh, trạng thái và nhấn Lưu;
+  :Nhập tên, loại, loài áp dụng, giá, thời lượng,\nmô tả, quy trình, lưu ý trước khi đến,\nchăm sóc sau, nổi bật, trạng thái;
+  while (Còn ảnh cần tải lên?) is (còn)
+    |Hệ thống|
+    :Kiểm tra ảnh (JPG / PNG / WebP, tối đa 2 MB),\ntải lên Cloudinary, trả URL;
+  endwhile (hết)
+  |Quản trị viên|
+  :Nhấn Lưu;
   |Hệ thống|
-  :Kiểm tra tên, loại, giá >= 0,\nthời lượng 1-480 phút, độ dài mô tả;
-  backward :Thông báo lỗi tại trường tương ứng;
+  :Kiểm tra tên, loại, giá >= 0, thời lượng 1-480 phút,\nvăn bản <= 5.000 ký tự, loài áp dụng,\ntối đa 8 ảnh phụ;
+  backward :Thông báo lỗi;
 repeat while (Dữ liệu hợp lệ?) is (không) not (có)
-:Lưu dịch vụ mới;
+:Thêm **services** (kể cả process_steps,\npreparation_notes, aftercare_notes, target_species);
+if (Có ảnh phụ?) then (có)
+  :Thêm **service_images** theo sort_order;
+endif
 :Thông báo thành công, làm mới danh sách;
 stop
 @enduml
@@ -29,18 +38,19 @@ title Biểu đồ hoạt động: Sửa / ngừng cung cấp dịch vụ
 
 |Quản trị viên|
 start
-:Tìm kiếm theo từ khóa, loại dịch vụ;
+:Tìm theo tên dịch vụ, lọc loại dịch vụ;
 |Hệ thống|
-:Tìm dịch vụ (kể cả đã ngừng);
+:Tìm **services** (kể cả đã ngừng) kèm tên loại\ntừ **service_categories**, điểm từ **service_reviews**;
+:Lấy ảnh phụ từ **service_images**;
 if (Có kết quả?) then (không)
   :Hiển thị trạng thái rỗng;
   stop
 endif
 :Hiển thị danh sách dịch vụ;
 |Quản trị viên|
-:Chọn dịch vụ, sửa thông tin hoặc chuyển\ntrạng thái Ngừng cung cấp, nhấn Lưu;
+:Chọn dịch vụ, sửa thông tin, ảnh hoặc chuyển\ntrạng thái Ngừng cung cấp, nhấn Lưu;
 |Hệ thống|
-:Tìm dịch vụ theo mã;
+:Tìm **services** theo id;
 if (Tìm thấy?) then (không)
   :Thông báo lỗi không tìm thấy;
   stop
@@ -48,11 +58,14 @@ elseif (Dữ liệu hợp lệ?) then (không)
   :Thông báo lỗi dữ liệu;
   stop
 else (có)
-  :Lưu thông tin mới;
+  :Cập nhật **services** (thông tin, status);
+  if (Có gửi danh sách ảnh phụ?) then (có)
+    :Xóa rồi thêm lại **service_images**\ntheo thứ tự mới;
+  endif
   note right
-    Dịch vụ ngừng cung cấp không hiện
-    với khách và không đặt lịch được.
-    Lịch hẹn cũ giữ nguyên giá đã chốt.
+    status = 'INACTIVE': không hiện với khách,
+    không đặt lịch được. Lịch hẹn cũ giữ giá
+    đã chốt trong appointment_services.
   end note
   :Thông báo thành công;
 endif
@@ -73,11 +86,15 @@ repeat
   backward :Thông báo nhập tên loại dịch vụ;
 repeat while (Tên trống?) is (có) not (không)
 if (Thêm mới hay đổi tên?) then (thêm mới)
-  :Tạo loại dịch vụ;
+  :Thêm **service_categories**;
 else (đổi tên)
-  :Cập nhật tên loại dịch vụ;
+  :Cập nhật **service_categories**.name;
 endif
-:Lấy lại danh sách loại dịch vụ;
+if (Trùng tên loại đã có?) then (có)
+  :Thông báo dữ liệu đã tồn tại;
+  stop
+endif
+:Lấy lại danh sách **service_categories**;
 :Thông báo thành công, cập nhật danh sách;
 stop
 @enduml

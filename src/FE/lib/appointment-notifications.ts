@@ -21,6 +21,8 @@ export type BellItem = {
   title: string;
   body: string;
   appointment_id: number | null;
+  /** Đường dẫn mở khi bấm (thông báo backend không gắn lịch hẹn, ví dụ kết quả duyệt nghỉ) */
+  link?: string | null;
   is_read: boolean;
   created_at: string;
 };
@@ -118,6 +120,7 @@ export function fromServer(n: Notification): BellItem {
     title: n.title,
     body: n.body,
     appointment_id: n.appointment_id,
+    link: n.link,
     is_read: Boolean(n.is_read),
     created_at: n.created_at,
   };
@@ -208,9 +211,14 @@ export function deriveDoctorFeed(
 
 /**
  * Chuông của y tá: lịch hẹn mới được đặt với bất kỳ bác sĩ nào (tại quầy, hoặc online đã thanh toán)
- * và lịch đã đặt bị hủy. Dựng từ danh sách lịch hẹn của y tá (backend chưa có API thông báo cho y tá).
+ * và lịch đã đặt bị hủy. Dựng từ danh sách lịch hẹn của y tá; thông báo hủy nào backend đã gửi thì bỏ bản dựng.
  */
-export function deriveNurseFeed(userId: number, appts: AppointmentRow[]): BellItem[] {
+export function deriveNurseFeed(
+  userId: number,
+  appts: AppointmentRow[],
+  server: Notification[] = [],
+): BellItem[] {
+  const has = new Set(server.map((n) => `${n.type}-${n.appointment_id}`));
   const events: LocalEvent[] = [];
   for (const a of appts) {
     if (!isRecent(a.created_at) || !isBooked(a)) continue;
@@ -224,7 +232,7 @@ export function deriveNurseFeed(userId: number, appts: AppointmentRow[]): BellIt
       body: who,
       at: a.created_at,
     });
-    if (a.status === "CANCELLED")
+    if (a.status === "CANCELLED" && !has.has(`APPOINTMENT_CANCELLED-${a.id}`))
       events.push({
         ...base,
         type: "APPOINTMENT_CANCELLED",

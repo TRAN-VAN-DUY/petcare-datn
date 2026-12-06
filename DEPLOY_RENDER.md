@@ -182,7 +182,7 @@ Không cần đặt múi giờ: server tự chạy theo `Asia/Ho_Chi_Minh` và M
 | `PAYMENT_PROVIDER` | `sepay` |
 | `SEPAY_ACCOUNT_NUMBER`, `SEPAY_BANK`, `SEPAY_ACCOUNT_NAME` | Số tài khoản MB, `MBBank`, tên chủ tài khoản in hoa không dấu |
 | `SEPAY_API_TOKEN`, `SEPAY_WEBHOOK_API_KEY` | Lấy ở mục 3.6 của hướng dẫn kỹ thuật |
-| `CHAT_STAFF_WAIT_MS`, `CLINIC_HOTLINE` | `180000` (3 phút chờ nhân viên), số hotline |
+| `CLINIC_HOTLINE` | Số hotline (chatbot nhắc khách gọi khi cần gấp) |
 
 ## Cập nhật code về sau
 

@@ -12,45 +12,62 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện quản lý\nlịch làm việc" as GD
 control "Điều khiển\nlịch làm việc" as DK
-entity "Tài khoản\n(bác sĩ)" as BS
-entity "Lịch làm việc" as LLV
-entity "Lịch nghỉ" as LN
-entity "Lịch hẹn" as LH
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+entity "pets" as pets
 
-QTV -> GD : Chọn tuần, chọn bác sĩ
-GD -> DK : Lấy lịch tuần (tuần, bác sĩ)
+QTV -> GD : Chọn tuần, chọn bác sĩ (hoặc tất cả)
+GD -> DK : Lấy lịch tuần (tuần)
 activate DK
-DK -> BS : Lấy danh sách bác sĩ đang hoạt động
-BS --> DK : Danh sách bác sĩ
-DK -> LLV : Lấy giờ làm theo thứ trong tuần
-LLV --> DK : Giờ làm
-DK -> LN : Lấy buổi nghỉ đã duyệt trong tuần
-LN --> DK : Buổi nghỉ
+DK -> users : Lấy users role = 'DOCTOR', status = 'ACTIVE'
+users --> DK : Danh sách bác sĩ
+DK -> doctor_schedules : Lấy giờ làm theo weekday của các bác sĩ
+doctor_schedules --> DK : Giờ làm (chưa có thì dùng mặc định\nthứ Hai - thứ Bảy, 08:00 - 17:00)
+DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED' trong tuần
+doctor_leaves --> DK : Buổi nghỉ
 DK --> GD : Lịch tuần của từng bác sĩ
 deactivate DK
-GD --> QTV : Hiển thị thời khóa biểu tuần
-
-QTV -> GD : Nhấn Sửa giờ làm, chọn các thứ làm việc,\ngiờ bắt đầu, giờ kết thúc và nhấn Lưu
-GD -> GD : Kiểm tra dữ liệu nhập
-GD -> DK : Cập nhật giờ làm (bác sĩ, danh sách ngày)
+GD -> DK : Lấy lịch hẹn trong tuần (bác sĩ)
 activate DK
-DK -> BS : Kiểm tra là bác sĩ
-BS --> DK : Kết quả
-DK -> DK : Kiểm tra thứ hợp lệ, giờ bắt đầu < giờ kết thúc
-DK -> LH : Lấy lịch hẹn sắp tới của bác sĩ
-LH --> DK : Danh sách lịch hẹn
-DK -> DK : Tìm lịch hẹn nằm ngoài giờ làm mới
-alt Dữ liệu không hợp lệ
-  DK --> GD : Lỗi dữ liệu
+DK -> appointments : Tìm appointments theo doctor_id, start_at trong tuần
+DK -> pets : Lấy tên bé (JOIN)
+DK -> users : Lấy tên khách, bác sĩ (JOIN)
+appointments --> DK : Danh sách lịch hẹn
+DK --> GD : Lịch hẹn
+deactivate DK
+GD --> QTV : Hiển thị bảng phân ca / thời khóa biểu tuần
+
+QTV -> GD : Nhấn Sửa giờ làm, bật các thứ làm việc,\nchọn giờ bắt đầu, giờ kết thúc và nhấn Lưu
+GD -> GD : Kiểm tra giờ kết thúc sau giờ bắt đầu
+GD -> DK : Cập nhật giờ làm (bác sĩ, danh sách thứ)
+activate DK
+DK -> users : Lấy users theo id
+users --> DK : Tài khoản
+DK -> DK : Kiểm tra weekday 1-7, giờ HH:MM,\ngiờ bắt đầu < giờ kết thúc
+alt Không phải bác sĩ hoặc dữ liệu không hợp lệ
+  DK --> GD : Lỗi
   GD --> QTV : Thông báo lỗi
-else Có lịch hẹn nằm ngoài giờ làm mới
-  DK --> GD : Lỗi kèm danh sách lịch hẹn bị ảnh hưởng
-  GD --> QTV : Thông báo hủy hoặc chuyển các lịch hẹn đó trước
 else Hợp lệ
-  DK -> LLV : Thay toàn bộ giờ làm theo thứ của bác sĩ
-  LLV --> DK : Giờ làm mới
-  DK --> GD : Cập nhật thành công
-  GD --> QTV : Thông báo thành công, vẽ lại thời khóa biểu
+  DK -> appointments : Lấy appointments từ thời điểm hiện tại của bác sĩ\n(BOOKED, CHECKED_IN, IN_PROGRESS)
+  DK -> pets : Lấy tên bé (JOIN)
+  DK -> users : Lấy tên khách (JOIN)
+  appointments --> DK : Lịch hẹn sắp tới
+  DK -> DK : Tìm lịch hẹn rơi vào thứ nghỉ\nhoặc nằm ngoài giờ làm mới
+  alt Có lịch hẹn nằm ngoài giờ làm mới
+    DK --> GD : Từ chối lưu, kèm tối đa 5 lịch hẹn bị ảnh hưởng\n(mã, ngày giờ, tên bé, tên khách)
+    GD --> QTV : Thông báo hủy hoặc chuyển các lịch hẹn đó trước
+  else Không có
+    group Giao dịch
+      DK -> doctor_schedules : Xóa doctor_schedules của bác sĩ
+      DK -> doctor_schedules : Thêm một dòng cho mỗi thứ làm việc
+    end
+    DK -> doctor_schedules : Đọc lại giờ làm
+    doctor_schedules --> DK : Giờ làm mới
+    DK --> GD : Đã lưu lịch làm việc
+    GD --> QTV : Thông báo thành công, vẽ lại thời khóa biểu
+  end
 end
 deactivate DK
 @enduml
@@ -68,41 +85,49 @@ autonumber
 actor "Quản trị viên" as QTV
 boundary "Giao diện\nduyệt lịch nghỉ" as GD
 control "Điều khiển\nlịch nghỉ" as DK
-entity "Lịch nghỉ" as LN
-entity "Lịch hẹn" as LH
+entity "doctor_leaves" as doctor_leaves
+entity "users" as users
+entity "appointments" as appointments
 
-QTV -> GD : Mở danh sách yêu cầu nghỉ, lọc theo trạng thái
-GD -> DK : Lấy yêu cầu nghỉ kèm cảnh báo
+QTV -> GD : Mở trang Duyệt lịch nghỉ, lọc theo trạng thái\n(mặc định Chờ duyệt)
+GD -> DK : Lấy yêu cầu nghỉ kèm cảnh báo (trạng thái)
 activate DK
-DK -> LN : Lấy danh sách yêu cầu nghỉ
-LN --> DK : Danh sách yêu cầu
+DK -> doctor_leaves : Lấy doctor_leaves theo status,\nđếm yêu cầu chưa bị từ chối cùng tuần
+DK -> users : Lấy tên bác sĩ, người duyệt (JOIN)
+doctor_leaves --> DK : Danh sách yêu cầu
 loop Mỗi yêu cầu chưa bị từ chối
-  DK -> LH : Kiểm tra có lịch hẹn trong buổi nghỉ
-  LH --> DK : Kết quả
-  DK -> DK : Kiểm tra vượt 1 buổi nghỉ / tuần
+  DK -> appointments : Lấy appointments chưa hủy của bác sĩ trong ngày nghỉ
+  appointments --> DK : Lịch hẹn
+  DK -> DK : Có lịch hẹn chồng buổi nghỉ? Vượt 1 buổi / tuần?
 end
 DK --> GD : Danh sách kèm cảnh báo
 deactivate DK
-GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng)
+GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng);\nbuổi đã có lịch hẹn: cảnh báo cần liên hệ khách đổi lịch
 
-QTV -> GD : Chọn yêu cầu, chọn Duyệt hoặc Từ chối,\nnhập lý do từ chối / ghi chú
-GD -> DK : Xử lý yêu cầu nghỉ (mã, quyết định, lý do, ghi chú)
+alt Duyệt
+  QTV -> GD : Nhấn Duyệt
+else Từ chối
+  QTV -> GD : Nhấn Từ chối, nhập lý do
+end
+GD -> DK : Xử lý yêu cầu nghỉ (mã, APPROVED / REJECTED,\nlý do từ chối, ghi chú của quản trị viên)
 activate DK
-DK -> LN : Lấy yêu cầu nghỉ
-LN --> DK : Yêu cầu nghỉ
-alt Từ chối mà không có lý do
+DK -> DK : Kiểm tra trạng thái hợp lệ,\ntừ chối phải có lý do
+DK -> doctor_leaves : Lấy doctor_leaves theo id
+doctor_leaves --> DK : Yêu cầu nghỉ
+alt Thiếu lý do từ chối hoặc ghi chú quá 500 ký tự
   DK --> GD : Lỗi dữ liệu
-  GD --> QTV : Thông báo nhập lý do từ chối
-else Yêu cầu đã được xử lý trước đó
-  DK --> GD : Lỗi đã xử lý
+  GD --> QTV : Thông báo lỗi
+else Không tìm thấy hoặc status khác 'PENDING'
+  DK --> GD : Lỗi yêu cầu đã được xử lý
   GD --> QTV : Thông báo lỗi
 else Hợp lệ
-  DK -> LN : Cập nhật trạng thái, người duyệt, thời điểm duyệt
-  note right of LN
-    Buổi nghỉ đã duyệt được loại khỏi
-    các khung giờ khách có thể đặt.
+  DK -> doctor_leaves : Cập nhật status, reject_reason, admin_note,\nreviewed_by, reviewed_at
+  note right of doctor_leaves
+    Buổi nghỉ đã duyệt bị loại khỏi khung giờ
+    khách có thể đặt. Lịch hẹn đã có trong buổi
+    đó không tự hủy, quản trị viên xử lý riêng.
   end note
-  DK --> GD : Cập nhật thành công
+  DK --> GD : Đã cập nhật yêu cầu nghỉ
   GD --> QTV : Thông báo thành công, làm mới danh sách
 end
 deactivate DK

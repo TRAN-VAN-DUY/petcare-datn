@@ -125,13 +125,4 @@ export const MailService = {
       ),
     );
   },
-
-  newChatMessage(email, fullName) {
-    send(
-      email,
-      'Bạn có tin nhắn mới từ nhân viên tư vấn',
-      layout('Tin nhắn mới', `<p>Chào ${fullName || 'bạn'}, nhân viên tư vấn vừa trả lời bạn.</p>
-        <p><a href="${env.frontendUrl}/?chat=1">Mở khung chat</a></p>`),
-    );
-  },
 };

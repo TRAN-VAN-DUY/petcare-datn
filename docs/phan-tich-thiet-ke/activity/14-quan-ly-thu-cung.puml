@@ -6,9 +6,10 @@ title Biểu đồ hoạt động: Xem danh sách và hồ sơ thú cưng
 
 |Quản trị viên|
 start
-:Mở trang quản lý thú cưng, nhập từ khóa\n(tên bé, tên hoặc số điện thoại chủ);
+:Mở trang quản lý thú cưng,\nnhập từ khóa (tên bé, tên chủ nuôi);
 |Hệ thống|
-:Tìm thú cưng kèm thông tin chủ;
+:Tìm **pets** theo tên bé hoặc tên chủ (JOIN **users**),\nđếm lượt khám từ **appointments**;
+:Lọc theo loài;
 if (Có kết quả?) then (không)
   :Thông báo không có thú cưng phù hợp;
   stop
@@ -17,9 +18,13 @@ endif
 |Quản trị viên|
 :Chọn một thú cưng;
 |Hệ thống|
-:Lấy thông tin thú cưng;
-:Lấy lịch hẹn, dịch vụ và hồ sơ khám;
-:Ghép lịch hẹn với hồ sơ khám tương ứng;
+:Lấy **pets** theo id kèm thông tin chủ (**users**);
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Lấy **appointments**, **appointment_services**\nvà **medical_records** của bé;
+:Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám;
 :Hiển thị thông tin và lịch sử khám;
 stop
 @enduml
@@ -36,13 +41,13 @@ start
 :Hiển thị form;
 |Quản trị viên|
 repeat
-  :Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản, ảnh\nvà nhấn Lưu;
+  :Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản,\nảnh, ghi chú và nhấn Lưu;
   |Hệ thống|
-  :Tìm chủ thú cưng;
-  :Kiểm tra chủ là khách hàng, tên, loài, giới tính,\ncân nặng 0-200 kg, ngày sinh không ở tương lai;
-  backward :Thông báo lỗi tại trường tương ứng\nhoặc yêu cầu chọn lại chủ;
+  :Lấy chủ từ **users**, kiểm tra role = 'CUSTOMER';
+  :Kiểm tra tên, loài, giới tính,\ncân nặng trong (0, 200) kg, ngày sinh không ở tương lai;
+  backward :Thông báo lỗi hoặc yêu cầu chọn chủ;
 repeat while (Hợp lệ?) is (không) not (có)
-:Lưu thú cưng mới;
+:Thêm **pets** với owner_id;
 :Thông báo thành công, làm mới danh sách;
 stop
 @enduml
@@ -61,21 +66,21 @@ start
 repeat
   :Sửa thông tin (có thể đổi chủ) và nhấn Lưu;
   |Hệ thống|
-  :Tìm thú cưng;
+  :Lấy **pets** theo id;
   if (Tìm thấy?) then (không)
     :Thông báo lỗi không tìm thấy;
     stop
   endif
-  if (Có đổi chủ?) then (có)
-    :Tìm chủ mới, kiểm tra là khách hàng;
-  endif
   :Kiểm tra dữ liệu;
+  if (Có đổi chủ?) then (có)
+    :Lấy chủ mới từ **users**, kiểm tra role = 'CUSTOMER';
+  endif
   backward :Thông báo lỗi dữ liệu\nhoặc yêu cầu chọn lại chủ;
 repeat while (Hợp lệ?) is (không) not (có)
 if (Có đổi chủ?) then (có)
-  :Cập nhật chủ mới;
+  :Cập nhật **pets**.owner_id;
 endif
-:Lưu thông tin mới;
+:Cập nhật thông tin **pets**;
 :Thông báo thành công;
 stop
 @enduml
@@ -95,12 +100,16 @@ if (Xác nhận xóa?) then (không)
   stop
 endif
 |Hệ thống|
-:Tìm thú cưng;
-:Đếm lịch hẹn của thú cưng;
+:Lấy **pets** theo id;
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Đếm **appointments** theo pet_id;
 if (Đã có lịch hẹn?) then (có)
   :Thông báo không xóa được để giữ hồ sơ khám,\ngợi ý sửa thông tin thay vì xóa;
 else (chưa)
-  :Xóa thú cưng;
+  :Xóa **pets** theo id;
   :Thông báo thành công, làm mới danh sách;
 endif
 stop

@@ -510,7 +510,7 @@ export const ChatBookingService = {
 
   // Gemini gọi công cụ cancelAppointment (khách nhắn "hủy lịch cho tôi"...). hints: { appointmentId, petName, date, reason }.
   // Chỉ một lịch khớp thì hủy luôn (giống đặt nhanh); nhiều lịch thì liệt kê để khách nói rõ lịch nào; không có thì báo.
-  // Hủy bằng đúng AppointmentService.customerCancel của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
+  // Hủy bằng đúng AppointmentService.cancelByCustomer của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
   async handleCancelIntent(conv, user, hints = {}) {
     const ctx = context(conv, user);
     if (!(await ensureCustomer(ctx))) return ctx.out;
@@ -562,7 +562,7 @@ export const ChatBookingService = {
       const a = matches[0];
       const reason = `Hủy qua chatbot${hints.reason ? `: ${hints.reason}` : ''}`;
       try {
-        await AppointmentService.customerCancel(user, a.id, reason);
+        await AppointmentService.cancelByCustomer(user, a.id, { reason });
       } catch (err) {
         if (err instanceof HttpError && err.status < 500) {
           await say(ctx, `Không hủy được lịch hẹn #${a.id}: ${err.message}`);
@@ -600,11 +600,11 @@ export const ChatBookingService = {
         return { draft: ctx.draft ?? null, messages: ctx.out };
       }
 
-      // Hủy lịch vừa đặt nhanh (nút "Hủy lịch này" trên thẻ đặt thành công). customerCancel kiểm tra lịch thuộc khách.
+      // Hủy lịch vừa đặt nhanh (nút "Hủy lịch này" trên thẻ đặt thành công). cancelByCustomer kiểm tra lịch thuộc khách.
       if (action === 'cancel_booked') {
         const id = Number(body.appointmentId);
         await echo(ctx, `Hủy lịch hẹn #${id}`, action);
-        await AppointmentService.customerCancel(user, id, 'Khách hủy ngay sau khi đặt qua chatbot');
+        await AppointmentService.cancelByCustomer(user, id, { reason: 'Khách hủy ngay sau khi đặt qua chatbot' });
         await say(ctx, `Đã hủy lịch hẹn #${id}. Bạn có thể nhắn lại thời gian khác, hoặc bấm "Đặt lịch" để tự chọn từng bước.`, {
           type: 'booking_cancelled', appointmentId: id,
         });

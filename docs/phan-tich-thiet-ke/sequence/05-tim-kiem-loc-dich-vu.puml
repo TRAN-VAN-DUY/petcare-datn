@@ -12,27 +12,30 @@ autonumber
 actor "Người dùng" as ND
 boundary "Giao diện\ndanh sách dịch vụ" as GD
 control "Điều khiển\ndịch vụ" as DK
-entity "Loại dịch vụ" as LDV
-entity "Dịch vụ" as DV
-entity "Đánh giá" as DG
+entity "service_categories" as service_categories
+entity "services" as services
+entity "service_reviews" as service_reviews
+entity "service_images" as service_images
+entity "appointment_services" as appointment_services
+entity "appointments" as appointments
 
 ND -> GD : Mở trang dịch vụ
-GD -> DK : Lấy loại dịch vụ
+GD -> DK : Lấy loại dịch vụ và toàn bộ dịch vụ đang cung cấp
 activate DK
-DK -> LDV : Lấy danh sách loại
-LDV --> DK : Danh sách loại
-DK --> GD : Danh sách loại
+DK -> service_categories : Lấy danh sách loại
+DK -> services : Lấy dịch vụ status = 'ACTIVE'
+DK --> GD : Danh sách loại, dịch vụ
 deactivate DK
-GD --> ND : Hiển thị bộ lọc
+GD --> ND : Hiển thị bộ lọc kèm số dịch vụ mỗi loại
 
 ND -> GD : Nhập từ khóa, chọn loại dịch vụ, khoảng giá,\nkhoảng thời lượng, cách sắp xếp
-GD -> DK : Tìm dịch vụ (từ khóa, loại, giá thấp nhất, giá cao nhất)
+GD -> DK : Tìm dịch vụ (keyword, categoryId, minPrice, maxPrice)
 activate DK
-DK -> DV : Tìm dịch vụ đang cung cấp theo điều kiện
-DV --> DK : Danh sách dịch vụ kèm điểm đánh giá
-DK --> GD : Danh sách dịch vụ
+DK -> services : Tìm dịch vụ status = 'ACTIVE' theo tên, category_id,\nkhoảng price, kèm tên loại
+DK -> service_reviews : Tính điểm trung bình, số lượt\n(chỉ đánh giá status = 'VISIBLE')
+DK --> GD : Danh sách dịch vụ kèm điểm đánh giá
 deactivate DK
-GD -> GD : Lọc theo thời lượng, sắp xếp theo lựa chọn\n(nhóm dịch vụ, giá, thời lượng, tên)
+GD -> GD : Lọc theo thời lượng, sắp xếp theo lựa chọn\n(loại dịch vụ, giá, thời lượng, tên), chia trang
 
 alt Không có dịch vụ phù hợp
   GD --> ND : Hiển thị trạng thái rỗng, gợi ý xóa bộ lọc
@@ -40,15 +43,22 @@ else Có kết quả
   GD --> ND : Hiển thị danh sách dịch vụ
   opt Xem chi tiết một dịch vụ
     ND -> GD : Chọn dịch vụ
-    GD -> DK : Lấy chi tiết dịch vụ (mã)
+    GD -> DK : Lấy chi tiết dịch vụ (id)
     activate DK
-    DK -> DV : Lấy dịch vụ đang cung cấp
-    DV --> DK : Mô tả, quy trình, lưu ý, giá, thời lượng
-    DK -> DG : Lấy điểm trung bình và nhận xét đang hiện
-    DG --> DK : Đánh giá
-    DK --> GD : Chi tiết dịch vụ
+    DK -> services : Tìm dịch vụ theo id
+    services --> DK : Mô tả, quy trình, lưu ý trước và sau,\nloài áp dụng, giá, thời lượng, status
+    alt Không tồn tại hoặc status = 'INACTIVE'
+      DK --> GD : Lỗi 404
+      GD --> ND : Thông báo không tìm thấy dịch vụ
+    else Đang cung cấp
+      DK -> service_images : Lấy ảnh phụ theo sort_order
+      DK -> service_reviews : Lấy thống kê số sao và nhận xét đang hiện\n(phân trang, lọc theo số sao)
+      DK -> appointment_services : Đếm dịch vụ hay được đặt chung lịch hẹn
+      DK -> appointments : Bỏ các lịch hẹn đã hủy
+      DK --> GD : Chi tiết, ảnh, đánh giá, dịch vụ hay đặt kèm
+      GD --> ND : Hiển thị chi tiết, nút Yêu thích và Đặt lịch
+    end
     deactivate DK
-    GD --> ND : Hiển thị chi tiết, nút Yêu thích và Đặt lịch
   end
 end
 @enduml

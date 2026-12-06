@@ -10,7 +10,7 @@ import {
   type ProfileInput,
   type ReviewInput,
 } from "@/FE/services/customer.service";
-import { chatService, type GuestContact } from "@/FE/services/chat.service";
+import { chatService } from "@/FE/services/chat.service";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { publicKeys } from "@/FE/hooks/queries/use-public";
 import { ApiError } from "@/FE/lib/errors";
@@ -296,14 +296,6 @@ export function useSendChatMessageMutation() {
   return useMutation({
     mutationFn: ({ conversationId, content }: { conversationId: number; content: string }) =>
       chatService.sendMessage(conversationId, content),
-  });
-}
-
-/** Nhờ nhân viên vào tư vấn; khách vãng lai gửi kèm họ tên, số điện thoại */
-export function useRequestStaffMutation() {
-  return useMutation({
-    mutationFn: ({ conversationId, guest }: { conversationId: number; guest?: GuestContact }) =>
-      chatService.requestStaff(conversationId, guest),
   });
 }
 

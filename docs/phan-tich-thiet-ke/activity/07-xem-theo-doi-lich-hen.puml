@@ -8,12 +8,12 @@ title Biểu đồ hoạt động: Xem danh sách và chi tiết lịch hẹn c�
 start
 :Mở trang Lịch hẹn của tôi;
 |Hệ thống|
-:Tìm lịch hẹn của khách;
-:Chia lịch hẹn theo tab Sắp tới, Đã xong, Đã hủy;
+:Tìm lịch hẹn của khách trong **appointments**\n(bỏ lịch giữ chỗ online đã hủy);
+:Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;
 |Khách hàng|
-:Chọn tab;
+:Chọn tab, lọc theo thanh toán;
 |Hệ thống|
-if (Tab có lịch hẹn?) then (không)
+if (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng, gợi ý đặt lịch;
   stop
 endif
@@ -21,14 +21,14 @@ endif
 |Khách hàng|
 :Chọn một lịch hẹn;
 |Hệ thống|
-:Lấy lịch hẹn và dịch vụ;
+:Lấy lịch hẹn từ **appointments**;
 if (Lịch hẹn thuộc khách?) then (không)
   :Thông báo không tìm thấy;
   stop
 endif
-:Lấy hồ sơ khám (ghi chú của bác sĩ nếu đã khám);
-:Lấy đánh giá đã gửi;
-:Hiển thị tiến độ dịch vụ, ghi chú khám,\ntrạng thái thanh toán, nút Thanh toán / Hủy / Đánh giá;
+:Lấy dịch vụ (**appointment_services**), hồ sơ khám\n(**medical_records**), đánh giá đã gửi (**service_reviews**);
+:Hiển thị tiến độ dịch vụ, ghi chú khám, thanh toán;
+:Hiện nút Thanh toán online (online, chưa trả),\nĐánh giá (đã xong), Hủy lịch (BOOKED, chưa trả, chưa tới giờ);
 stop
 @enduml
 
@@ -45,15 +45,23 @@ start
 |Khách hàng|
 :Nhập lý do và xác nhận;
 |Hệ thống|
-:Lấy lịch hẹn;
+:Lấy lịch hẹn từ **appointments**;
 if (Lịch hẹn thuộc khách?) then (không)
   :Thông báo lỗi không có quyền;
   stop
-elseif (Đã bắt đầu khám, đã thanh toán\nhoặc đã tới giờ hẹn?) then (có)
+elseif (Còn BOOKED và chưa tới giờ hẹn?) then (không)
   :Thông báo liên hệ phòng khám để hủy;
   stop
-else (không)
-  :Cập nhật trạng thái Đã hủy kèm lý do;
+elseif (Có lý do, tối đa 400 ký tự?) then (không)
+  :Thông báo lỗi dữ liệu;
+  stop
+else (có)
+  :Cập nhật **appointments** CANCELLED, cancel_reason;
+  :Hủy giao dịch PENDING trong **payments**;
+  if (Lịch trả tại quầy hoặc đã thanh toán?) then (có)
+    :Thêm thông báo hủy cho bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+    :Gửi email xác nhận hủy lịch cho khách;
+  endif
   :Thông báo hủy thành công, cập nhật danh sách;
 endif
 stop
@@ -73,8 +81,8 @@ start
 repeat
   :Chọn số sao, nhập nhận xét và nhấn Gửi;
   |Hệ thống|
-  :Lấy lịch hẹn và dịch vụ;
-  if (Thuộc khách và đã hoàn thành?) then (không)
+  :Lấy lịch hẹn (**appointments**) và dịch vụ\n(**appointment_services**);
+  if (Thuộc khách và COMPLETED?) then (không)
     :Thông báo chỉ đánh giá được lịch đã khám xong;
     stop
   endif
@@ -82,9 +90,9 @@ repeat
   backward :Thông báo lỗi;
 repeat while (Dữ liệu hợp lệ?) is (không) not (có)
 repeat
-  :Lưu đánh giá của một dịch vụ\n(gửi lại thì sửa đánh giá cũ);
+  :Lưu đánh giá một dịch vụ vào **service_reviews**\n(gửi lại thì sửa đánh giá cũ);
 repeat while (Còn dịch vụ được đánh giá?) is (còn) not (hết)
-:Đánh dấu đã đọc thông báo mời đánh giá;
+:Đánh dấu đã đọc thông báo REVIEW_REQUEST\ntrong **notifications**;
 :Hiển thị lời cảm ơn;
 stop
 @enduml
@@ -97,13 +105,17 @@ title Biểu đồ hoạt động: Theo dõi thông báo về lịch hẹn
 |Khách hàng|
 start
 note right
-  Thông báo được tạo khi lịch hẹn đặt thành công,
+  Thông báo được tạo khi đặt lịch tại quầy,
   thanh toán xong, bị đổi lịch, bị hủy,
   hoặc khám xong (mời đánh giá).
 end note
+:Mở trang có chuông thông báo;
+|Hệ thống|
+:Mỗi 20 giây lấy 20 thông báo mới nhất, số chưa đọc\n(**notifications**) và lịch hẹn của khách (**appointments**);
+:Bổ sung thông báo dựng từ lịch hẹn;
+|Khách hàng|
 :Nhấn chuông thông báo;
 |Hệ thống|
-:Lấy thông báo mới nhất và số chưa đọc;
 if (Có thông báo?) then (không)
   :Hiển thị trạng thái rỗng;
   stop
@@ -113,10 +125,10 @@ endif
 :Chọn một thông báo hoặc nhấn\nĐánh dấu tất cả đã đọc;
 |Hệ thống|
 if (Thao tác?) then (Chọn một thông báo)
-  :Cập nhật thông báo đã đọc;
-  :Mở lịch hẹn liên quan;
+  :Cập nhật is_read trong **notifications**\n(thông báo dựng từ lịch hẹn: lưu ở trình duyệt);
+  :Mở danh sách lịch hẹn, làm nổi bật lịch liên quan;
 else (Đánh dấu tất cả)
-  :Cập nhật mọi thông báo của khách đã đọc;
+  :Cập nhật is_read mọi thông báo của khách\ntrong **notifications**;
   :Xóa số đếm chưa đọc;
 endif
 stop

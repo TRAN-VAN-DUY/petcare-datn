@@ -1,6 +1,7 @@
 import { LeaveModel } from '../models/leaveModel.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { ScheduleModel } from '../models/scheduleModel.js';
+import { NotificationService } from './notificationService.js';
 import { SESSION_RANGES, addDays, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 import { badRequest, conflict, notFound } from '../utils/httpError.js';
 
@@ -65,6 +66,9 @@ export const LeaveService = {
     if (leave.status !== 'PENDING') throw badRequest('Yêu cầu này đã được xử lý');
     if (String(adminNote || '').length > 500) throw badRequest('Ghi chú tối đa 500 ký tự');
     await LeaveModel.review(id, { status, rejectReason, adminNote: String(adminNote || '').trim(), reviewerId });
-    return LeaveModel.findById(id);
+    const reviewed = await LeaveModel.findById(id);
+    // Báo bác sĩ kết quả trong chuông thông báo (lỗi gửi thông báo không làm hỏng việc duyệt)
+    NotificationService.leaveReviewed(reviewed);
+    return reviewed;
   },
 };

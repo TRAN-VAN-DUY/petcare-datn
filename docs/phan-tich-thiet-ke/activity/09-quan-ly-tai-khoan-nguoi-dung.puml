@@ -6,21 +6,26 @@ title Biểu đồ hoạt động: Xem danh sách và chi tiết tài khoản ng
 
 |Quản trị viên|
 start
-:Mở trang quản lý người dùng,\nnhập từ khóa, chọn trạng thái;
+:Mở trang Khách hàng, nhập từ khóa\n(tên, email, số điện thoại), chọn trạng thái;
 |Hệ thống|
-:Tìm tài khoản vai trò khách hàng theo bộ lọc;
+:Tìm **users** có role = 'CUSTOMER' theo bộ lọc;
+:Tính số liệu từ **pets**, **appointments**,\n**service_reviews** cho mỗi tài khoản;
 if (Có kết quả?) then (không)
-  :Thông báo không có tài khoản phù hợp;
+  :Thông báo không tìm thấy khách hàng;
   stop
 endif
-:Hiển thị danh sách;
+:Hiển thị bảng phân trang;
 |Quản trị viên|
 :Chọn một tài khoản;
 |Hệ thống|
-:Lấy thông tin tài khoản;
-:Lấy thú cưng của khách;
-:Lấy lịch hẹn gần đây của khách;
-:Hiển thị thông tin, thú cưng, lịch hẹn;
+:Lấy **users** theo id;
+if (Tồn tại và là khách hàng?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Lấy **pets** theo owner_id;
+:Lấy 20 **appointments** gần nhất của khách;
+:Hiển thị thông tin, bé cưng, lịch hẹn\n(trạng thái rỗng nếu chưa có);
 stop
 @enduml
 
@@ -31,22 +36,19 @@ title Biểu đồ hoạt động: Cập nhật thông tin tài khoản người
 
 |Quản trị viên|
 start
-:Chọn tài khoản, nhấn Sửa;
-|Hệ thống|
-:Hiển thị form với thông tin hiện tại;
-|Quản trị viên|
 repeat
   :Sửa họ tên, số điện thoại, địa chỉ,\nảnh đại diện và nhấn Lưu;
   |Hệ thống|
-  :Tìm tài khoản khách hàng;
-  if (Tìm thấy và là khách hàng?) then (không)
+  :Lấy **users** theo id;
+  if (Tồn tại và là khách hàng?) then (không)
     :Thông báo lỗi không tìm thấy;
     stop
   endif
   :Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng;
   backward :Thông báo lỗi tại trường tương ứng;
 repeat while (Dữ liệu hợp lệ?) is (không) not (có)
-:Lưu thông tin mới;
+:Cập nhật **users** (full_name, phone,\naddress, avatar_url);
+:Xóa tài khoản khỏi bộ nhớ đệm phiên;
 :Thông báo thành công, làm mới danh sách;
 stop
 @enduml
@@ -58,23 +60,24 @@ title Biểu đồ hoạt động: Khóa / mở khóa tài khoản người dùn
 
 |Quản trị viên|
 start
-:Chọn tài khoản, nhấn Khóa hoặc Mở khóa;
+:Mở chi tiết khách, nhấn Khóa hoặc Mở khóa;
 |Hệ thống|
-:Hiển thị hộp thoại xác nhận;
+:Hiển thị khung xác nhận kèm hệ quả;
 |Quản trị viên|
 if (Xác nhận?) then (không)
   stop
 endif
 |Hệ thống|
-:Tìm tài khoản khách hàng;
-if (Tìm thấy?) then (không)
+:Lấy **users** theo id;
+if (Tồn tại và là khách hàng?) then (không)
   :Thông báo lỗi không tìm thấy;
   stop
 endif
-:Cập nhật trạng thái (Hoạt động / Bị khóa);
+:Cập nhật **users**.status = 'ACTIVE' / 'LOCKED';
 if (Là thao tác khóa?) then (có)
-  :Hủy mọi phiên đăng nhập của tài khoản;
+  :Xóa các phiên của tài khoản khỏi bộ nhớ đệm;
+  :Cập nhật **session_tokens**.is_deleted = 1\ncho mọi phiên của tài khoản;
 endif
-:Thông báo thành công, cập nhật trạng thái;
+:Thông báo thành công, làm mới chi tiết và danh sách;
 stop
 @enduml

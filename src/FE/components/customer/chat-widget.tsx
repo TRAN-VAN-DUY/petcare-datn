@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Bot,
   History,
-  Headset,
   Loader2,
   LogIn,
   MessageCircle,
@@ -19,7 +18,6 @@ import {
   useChatBookingActionMutation,
   useCloseChatMutation,
   useOpenChatMutation,
-  useRequestStaffMutation,
   useSendChatMessageMutation,
 } from "@/FE/hooks/queries/use-customer";
 import { useServices } from "@/FE/hooks/queries/use-public";
@@ -40,8 +38,6 @@ const inputClass = cn(
 
 const STATUS_NOTE: Record<Conversation["status"], string> = {
   BOT: "Trợ lý tự động trả lời về dịch vụ và giá",
-  WAITING_STAFF: "Đang chờ nhân viên vào tư vấn",
-  WITH_STAFF: "Nhân viên đang tư vấn cho bạn",
   CLOSED: "Cuộc trò chuyện đã kết thúc",
 };
 
@@ -69,7 +65,6 @@ export function ChatWidget() {
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [guestForm, setGuestForm] = useState<{ name: string; phone: string } | null>(null);
   // Khung danh sách tin nhắn: chỉ cuộn khung này (không dùng scrollIntoView vì nó cuộn cả trang phía sau)
   const scrollerRef = useRef<HTMLDivElement>(null);
   const scrollToEnd = useCallback(() => {
@@ -80,7 +75,6 @@ export function ChatWidget() {
   // Khách vãng lai: chat.service tự gửi kèm mã khách (X-Guest-Key) và lưu mã mới
   const { mutateAsync: openConversation } = useOpenChatMutation();
   const sendMessage = useSendChatMessageMutation();
-  const requestStaffMutation = useRequestStaffMutation();
   const closeChat = useCloseChatMutation();
   const { mutateAsync: runBookingAction } = useChatBookingActionMutation();
   const [actionBusy, setActionBusy] = useState(false);
@@ -139,20 +133,14 @@ export function ChatWidget() {
     if (!open && !conversation) void load(true);
   };
 
-  // Đang chờ / đang nói chuyện với nhân viên: gọi lại mỗi 5 giây để nhận tin mới
   const status = conversation?.status;
-  useEffect(() => {
-    if (!open || (status !== "WAITING_STAFF" && status !== "WITH_STAFF")) return;
-    const timer = window.setInterval(() => void load(true), 5000);
-    return () => window.clearInterval(timer);
-  }, [open, status, load]);
 
   useEffect(() => {
     scrollToEnd();
   }, [messages, pending, open, scrollToEnd]);
 
   // Chữ chạy cho câu trả lời mới: lịch sử có sẵn lúc tải hội thoại thì hiện ngay,
-  // chỉ tin của bot / nhân viên đến SAU đó mới chạy chữ
+  // chỉ tin của bot đến SAU đó mới chạy chữ
   const knownIds = useRef<Set<number> | null>(null);
   const [typingIds, setTypingIds] = useState<Set<number>>(() => new Set());
   useEffect(() => {
@@ -166,10 +154,7 @@ export function ChatWidget() {
       return;
     }
     const known = knownIds.current;
-    const fresh = saved.filter(
-      (m) =>
-        !known.has(m.id) && (m.sender_type === "BOT" || m.sender_type === "STAFF") && !!m.content,
-    );
+    const fresh = saved.filter((m) => !known.has(m.id) && m.sender_type === "BOT" && !!m.content);
     saved.forEach((m) => known.add(m.id));
     if (fresh.length) setTypingIds((prev) => new Set([...prev, ...fresh.map((m) => m.id)]));
   }, [messages, conversation]);
@@ -206,7 +191,7 @@ export function ChatWidget() {
         conv = (await fetchConversation()).conversation;
         setConversation(conv);
       }
-      // Chatbot có thể mất tới khoảng 20 giây; quá thời gian thì backend chuyển sang chờ nhân viên
+      // Chatbot có thể mất tới khoảng 20 giây; quá thời gian thì backend báo trợ lý đang bận
       const data = await sendMessage.mutateAsync({ conversationId: conv.id, content });
       if (data && "messages" in data && Array.isArray(data.messages)) {
         // Backend mới trả luôn câu trả lời (và thẻ đặt lịch): hiện ngay, không gọi thêm request
@@ -226,32 +211,6 @@ export function ChatWidget() {
     }
   };
 
-  const requestStaff = async (guest?: { name: string; phone: string }) => {
-    if (!conversation) return;
-    if (!user && !conversation.guest_name && !guest) {
-      setGuestForm({ name: "", phone: "" });
-      return;
-    }
-    if (guest && (!guest.name.trim() || !/^0\d{9}$/.test(guest.phone.replace(/\s/g, "")))) {
-      setError("Bạn nhập họ tên và số điện thoại 10 số để nhân viên liên hệ.");
-      return;
-    }
-    try {
-      const data = await requestStaffMutation.mutateAsync({
-        conversationId: conversation.id,
-        ...(guest
-          ? { guest: { guestName: guest.name.trim(), guestPhone: guest.phone.replace(/\s/g, "") } }
-          : {}),
-      });
-      if (data && typeof data === "object" && "status" in data) setConversation(data);
-      setGuestForm(null);
-      setError("");
-      void load(true);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  };
-
   const close = async () => {
     if (!conversation) return;
     try {
@@ -261,7 +220,6 @@ export function ChatWidget() {
     }
     setConversation(null);
     setMessages([]);
-    setGuestForm(null);
     setInput("");
     setError("");
     setTypingIds(new Set());
@@ -322,11 +280,7 @@ export function ChatWidget() {
           <div className="flex items-center justify-between gap-2 border-b border-border py-2 pl-4 pr-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
-                {status === "WITH_STAFF" ? (
-                  <Headset className="size-4" aria-hidden />
-                ) : (
-                  <Bot className="size-4" aria-hidden />
-                )}
+                <Bot className="size-4" aria-hidden />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold">
@@ -456,9 +410,6 @@ export function ChatWidget() {
                             : "w-fit bg-secondary text-secondary-foreground",
                       )}
                     >
-                      {m.sender_type === "STAFF" && (
-                        <span className="block text-xs font-semibold text-primary">Nhân viên</span>
-                      )}
                       {typing ? (
                         <TypingText
                           text={m.content}
@@ -540,67 +491,8 @@ export function ChatWidget() {
             )}
           </div>
 
-          {guestForm && (
-            <form
-              className="space-y-2 border-t border-border p-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void requestStaff(guestForm);
-              }}
-            >
-              <p className="text-sm font-semibold">Để lại thông tin để nhân viên liên hệ</p>
-              <label htmlFor="chat-guest-name" className="sr-only">
-                Họ tên
-              </label>
-              <input
-                id="chat-guest-name"
-                value={guestForm.name}
-                onChange={(e) => setGuestForm({ ...guestForm, name: e.target.value })}
-                placeholder="Họ tên"
-                autoComplete="name"
-                className={inputClass}
-              />
-              <label htmlFor="chat-guest-phone" className="sr-only">
-                Số điện thoại
-              </label>
-              <input
-                id="chat-guest-phone"
-                type="tel"
-                inputMode="tel"
-                value={guestForm.phone}
-                onChange={(e) => setGuestForm({ ...guestForm, phone: e.target.value })}
-                placeholder="Số điện thoại"
-                autoComplete="tel"
-                className={inputClass}
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setGuestForm(null)}
-                  className={cn(
-                    "min-h-11 flex-1 rounded-xl border border-border text-sm font-semibold hover:bg-secondary",
-                    quick,
-                    focusRing,
-                  )}
-                >
-                  Huỷ
-                </button>
-                <button
-                  type="submit"
-                  className={cn(
-                    "min-h-11 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90",
-                    quick,
-                    focusRing,
-                  )}
-                >
-                  Gửi yêu cầu
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Cuộc trò chuyện bị nhân viên kết thúc: mời mở cuộc mới (bình thường dùng nút bút ở đầu khung) */}
-          {!inHistory && conversation && !guestForm && closed && (
+          {/* Cuộc trò chuyện đã kết thúc: mời mở cuộc mới (bình thường dùng nút bút ở đầu khung) */}
+          {!inHistory && conversation && closed && (
             <div className="flex flex-wrap gap-2 border-t border-border px-4 pt-2">
               {closed && (
                 <button
@@ -618,7 +510,7 @@ export function ChatWidget() {
             </div>
           )}
 
-          {!inHistory && !guestForm && (
+          {!inHistory && (
             <form className="flex gap-2 p-4" onSubmit={(e) => void send(e)}>
               <label htmlFor="chat-input" className="sr-only">
                 Câu hỏi của bạn

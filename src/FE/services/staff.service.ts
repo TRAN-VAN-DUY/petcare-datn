@@ -1,9 +1,7 @@
 import { http } from "./http-client";
 import type {
   AppointmentRow,
-  Conversation,
   MedicalRecordRow,
-  Message,
   PaymentQr,
   Notification,
   StaffAppointmentDetail,
@@ -51,16 +49,6 @@ export type StaffProfileInput = {
   avatarUrl?: string | undefined;
 };
 
-/** Hội thoại khách được chatbot chuyển sang nhân viên (GET /staff/chats) */
-export type StaffConversation = Conversation & {
-  customer_name?: string | null;
-  assigned_staff_id?: number | null;
-  last_message?: string | null;
-};
-
-/** Thao tác trên hội thoại: nhận tư vấn, kết thúc, trả lại chatbot */
-export type StaffChatAction = "claim" | "close" | "return-bot";
-
 /** Khoảng ngày lọc lịch hẹn, dạng YYYY-MM-DD */
 export type StaffAppointmentRange = { from: string; to: string };
 
@@ -84,16 +72,11 @@ export const staffService = {
     http.get<StaffWeekSchedule>("/staff/doctor-schedules", { weekStart }),
 
   records: (filters: StaffRecordFilters) => http.get<MedicalRecordRow[]>("/staff/records", filters),
+  notifications: () => http.get<{ items: Notification[]; unread: number }>("/staff/notifications"),
+  markNotificationRead: (id: number) => http.put(`/staff/notifications/${id}/read`),
+  markAllNotificationsRead: () => http.put("/staff/notifications/read-all"),
 
   profile: () => http.get<ProfileResponse>("/staff/profile").then(toStaffProfile),
   updateProfile: (input: StaffProfileInput) =>
     http.put<ProfileResponse>("/staff/profile", input).then(toStaffProfile),
-
-  chats: (status: Conversation["status"]) =>
-    http.get<StaffConversation[]>("/staff/chats", { status }),
-  chatMessages: (id: number) => http.get<Message[]>(`/staff/chats/${id}/messages`),
-  sendChatMessage: (id: number, content: string) =>
-    http.post(`/staff/chats/${id}/messages`, { content }),
-  chatAction: (id: number, action: StaffChatAction) =>
-    http.post<StaffConversation | null>(`/staff/chats/${id}/${action}`),
 };

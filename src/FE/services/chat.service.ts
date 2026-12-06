@@ -23,8 +23,6 @@ export type ChatHistoryItem = {
   message_count: number;
 };
 
-export type GuestContact = { guestName: string; guestPhone: string };
-
 /** Khách vãng lai gửi kèm mã khách để backend nhận ra hội thoại cũ */
 function guestHeaders(): Record<string, string> | undefined {
   const key = guestKeyStore.get();
@@ -43,12 +41,6 @@ export const chatService = {
     http.post<SendMessageResult>(
       `/chat/conversations/${conversationId}/messages`,
       { content },
-      guestHeaders(),
-    ),
-  requestStaff: (conversationId: number, guest?: GuestContact) =>
-    http.post<Conversation | null>(
-      `/chat/conversations/${conversationId}/request-staff`,
-      guest ?? {},
       guestHeaders(),
     ),
   /** Khách bấm nút trên thẻ đặt lịch của chatbot; trả các tin mới (thẻ bước tiếp theo) */

@@ -98,7 +98,7 @@ Luồng hiển thị: URL → router tìm route → layout gốc → component t
 | Khách vãng lai | `/api/services`, `/api/posts`, `/api/booking/slots`, `/api/chat/*` | Xem dịch vụ, xem giờ trống, chat với bot |
 | Khách hàng | `/api/me/*` | Thú cưng, đặt lịch, thanh toán, yêu thích, đánh giá |
 | Bác sĩ | `/api/doctor/*` | Lịch làm, ghi hồ sơ khám, đăng ký nghỉ |
-| Y tá | `/api/staff/*` | Check-in, thu tiền tại quầy, trả lời chat |
+| Y tá | `/api/staff/*` | Check-in, thu tiền tại quầy, chuông thông báo lịch hủy |
 | Admin | `/api/admin/*` | Tài khoản, dịch vụ, lịch làm, duyệt nghỉ, thống kê |
 
 Mỗi nhóm gắn `requireAuth` và `requireRole(...)` **một lần cho cả nhóm route**, nên không thể quên kiểm quyền ở một API lẻ.
@@ -145,7 +145,7 @@ Nhược điểm phải xử lý: CORS, xác thực khác tên miền (dùng hea
 
 Ví dụ: `GET /me/pets`, `POST /me/pets`, `PUT /me/pets/:id`, `DELETE /me/favorites/:serviceId`, `DELETE /me/appointments/:id` (bỏ lịch giữ chỗ).
 
-Một số chỗ dùng dạng **hành động**: `POST /appointments/:id/cancel`, `/check-in`, `/claim`. Đây là cách phổ biến khi thao tác là chuyển trạng thái có quy tắc riêng chứ không phải sửa trường thuần.
+Một số chỗ dùng dạng **hành động**: `POST /appointments/:id/cancel`, `/check-in`, `/confirm-payment`. Đây là cách phổ biến khi thao tác là chuyển trạng thái có quy tắc riêng chứ không phải sửa trường thuần.
 
 **Thầy hỏi vặn:** "Server giữ phiên trong bảng `session_tokens`, vậy có còn stateless không?"
 **Trả lời:** Stateless trong REST nghĩa là server không nhớ **ngữ cảnh giữa các request** (kiểu "bước trước khách đã chọn gì" trong RAM). Mỗi request vẫn mang đủ token; bảng phiên chỉ là dữ liệu để kiểm token còn hiệu lực, giống kiểm tài khoản trong DB. Bản nháp đặt lịch qua chatbot (`booking_draft`) cũng là dữ liệu nghiệp vụ lưu trong DB, không phải trạng thái trong RAM.
@@ -162,7 +162,7 @@ Một số chỗ dùng dạng **hành động**: `POST /appointments/:id/cancel`
 | 401 | Chưa đăng nhập, token sai, phiên đã hết hạn hoặc bị thu hồi |
 | 403 | Đã đăng nhập nhưng không có quyền: khách xem lịch người khác, bác sĩ ghi hồ sơ lịch không phải của mình |
 | 404 | Không tìm thấy |
-| 409 | Xung đột: giờ vừa bị người khác đặt, hội thoại đã có y tá nhận, dữ liệu trùng (`ER_DUP_ENTRY`) |
+| 409 | Xung đột: giờ vừa bị người khác đặt, thao tác đặt lịch trong chat đang chạy, dữ liệu trùng (`ER_DUP_ENTRY`) |
 | 503 | Database tạm không kết nối được |
 | 500 | Lỗi không lường trước, có ghi log |
 
@@ -204,12 +204,12 @@ Yêu cầu của webhook: server có **địa chỉ công khai**, và phải **x
 - **Long polling:** client hỏi, server giữ request tới khi có dữ liệu hoặc hết thời gian.
 - **WebSocket:** một kết nối TCP hai chiều giữ lâu, server đẩy dữ liệu ngay khi có.
 
-Backend có sẵn Socket.IO. Frontend hiện dùng **polling**: chat 5 giây, trạng thái thanh toán 4 giây, chuông thông báo 20 giây.
+Backend có sẵn Socket.IO. Frontend hiện dùng **polling**: trạng thái thanh toán 4 giây, chuông của khách 20 giây, chuông của bác sĩ và y tá 30 giây. Chat không cần polling: khách gửi tin là nhận câu trả lời của trợ lý trong cùng một request.
 
 Lý do: Render gói miễn phí ngủ sau 15 phút và khởi động lại khi deploy; kết nối dài dễ đứt, phải xử lý kết nối lại và đồng bộ tin bị lỡ. Polling đơn giản, chạy chắc, tải chỉ vài request mỗi người mỗi phút.
 
 **Thầy hỏi vặn:** "100 người cùng mở web thì polling tạo bao nhiêu request?"
-**Trả lời:** Chuông 20 giây: 100 × 3 = 300 request/phút. Chat chỉ polling khi mở khung chat, thanh toán chỉ khi đang hiện QR. Mỗi request là một truy vấn có index, vài mili giây. Tổng vẫn nhỏ. Quy mô lớn thì nên chuyển sang Socket.IO; backend đã sẵn sàng.
+**Trả lời:** Chuông 20 giây: 100 × 3 = 300 request/phút. Thanh toán chỉ polling khi đang hiện QR. Mỗi request là một truy vấn có index, vài mili giây. Tổng vẫn nhỏ. Quy mô lớn thì nên chuyển sang Socket.IO; backend đã sẵn sàng.
 
 **Chỉ cho thầy:** [chat-widget.tsx](../src/FE/components/customer/chat-widget.tsx), [notification-bell.tsx](../src/FE/components/notification-bell.tsx), [booking-qr-dialog.tsx](../src/FE/components/customer/booking/booking-qr-dialog.tsx)
 
@@ -284,18 +284,17 @@ Socket.IO gắn vào **chung HTTP server** với Express, cùng cổng. Kết n�
 **Chỉ cho thầy:** [sockets/index.js](../backend/src/sockets/index.js)
 
 ### C3. "Room" là gì? Em chia room ra sao? Có chặn người lạ nghe trộm hội thoại không?
-**Trả lời:** Room là nhóm socket nhận chung một sự kiện. Có 3 loại:
-- `staff`: mọi y tá và admin, nhận tin chat mới từ khách.
+**Trả lời:** Room là nhóm socket nhận chung một sự kiện. Có 2 loại:
 - `user:{id}`: mọi tab của một người dùng, nhận chuông thông báo.
 - `conv:{id}`: những ai đang mở một hội thoại.
 
-Client xin vào `conv:{id}` thì server gọi `canAccessConversation`: khách chỉ vào hội thoại của mình (theo `user_id` hoặc `guestKey`), nhân viên vào mọi hội thoại. Room `staff` và `user:{id}` do **server tự gán** theo phiên, client không tự chọn được.
+Client xin vào `conv:{id}` thì server gọi `canAccessConversation`: chỉ chủ hội thoại được vào (tài khoản theo `user_id`, khách vãng lai theo `guestKey`). Nhân viên cũng không vào được hội thoại của khách, vì phòng khám không có nhân viên trực chat. Room `user:{id}` do **server tự gán** theo phiên, client không tự chọn được.
 
 **Chỉ cho thầy:** [sockets/index.js](../backend/src/sockets/index.js)
 
 ### C4. Server đẩy sự kiện ở đâu? Socket lỡ sự kiện thì sao?
 **Trả lời:**
-- `chatMessaging.post` lưu tin nhắn vào DB rồi phát `chat:message` tới `conv:{id}` và `staff`.
+- `chatMessaging.post` lưu tin nhắn vào DB rồi phát `chat:message` tới `conv:{id}`.
 - `notificationService.notify` lưu thông báo vào DB rồi phát `notification:new` tới `user:{id}`.
 
 Thứ tự luôn là **lưu DB trước, đẩy sau**. Socket lỡ sự kiện thì dữ liệu vẫn có trong DB, frontend tải lại là thấy.
@@ -305,13 +304,13 @@ Thứ tự luôn là **lưu DB trước, đẩy sau**. Socket lỡ sự kiện t
 ### C5. Có backend socket mà frontend lại polling, như vậy có lãng phí không?
 **Trả lời:** Backend được thiết kế để frontend khác hoặc app dùng socket. Frontend hiện tại chọn polling vì ổn định trên hạ tầng miễn phí (B8). Đổi sang socket chỉ cần sửa frontend: `io(url, { auth: { token } })`, lắng nghe `chat:message`, `notification:new`, vẫn giữ polling chậm làm dự phòng. Em nhận đây là điểm cần cải tiến.
 
-### C6. `customerOnline` dùng làm gì? Frontend polling thì nó có đúng không?
-**Trả lời:** Kiểm khách có đang mở khung chat không bằng cách xem room hội thoại có socket nào. Nếu không, khi y tá trả lời, hệ thống gửi **email báo** cho khách, tối đa 10 phút một lần cho mỗi hội thoại để không spam.
+### C6. Sao phòng khám không cho y tá chat trực tiếp với khách?
+**Trả lời:** Phòng khám nhỏ, y tá vừa tiếp đón, vừa check-in, vừa thu tiền ở quầy nên không có người trực chat. Nếu vẫn có nút "gặp nhân viên" thì khách bấm xong phải chờ, nhất là ngoài giờ, trải nghiệm còn tệ hơn không có. Vì vậy em bỏ hẳn luồng chuyển nhân viên: khách chỉ trò chuyện với trợ lý ảo, việc cần người thật (cấp cứu, triệu chứng, khiếu nại, hoàn tiền) được hướng dẫn gọi hotline hoặc đặt lịch khám.
 
-**Thầy hỏi vặn:** "Frontend đang polling, không mở socket, vậy `customerOnline` luôn trả false à?"
-**Trả lời:** Đúng. Với frontend hiện tại hệ thống luôn coi khách offline, nên y tá trả lời lần đầu (và sau mỗi 10 phút) sẽ gửi mail, kể cả khi khách đang mở chat. Có giới hạn 10 phút nên không bị spam, nhưng đây là chỗ chưa khớp giữa backend và frontend; sửa bằng cách cho frontend kết nối socket.
+**Thầy hỏi vặn:** "Bỏ tính năng đi thì database còn cột thừa không?"
+**Trả lời:** Còn: `conversations.status` vẫn có giá trị WAITING_STAFF, WITH_STAFF, và các cột `assigned_staff_id`, `handover_reason`, `waiting_since`. Em giữ nguyên lược đồ để không phải sửa database đang chạy; code không đọc, không ghi các cột này nữa. Khi có đợt nâng cấp lược đồ thì xóa bằng một migration.
 
-**Chỉ cho thầy:** [sockets/index.js](../backend/src/sockets/index.js), [chatService.js](../backend/src/services/chatService.js) (`sendFromStaff`)
+**Chỉ cho thầy:** [chatService.js](../backend/src/services/chatService.js) (`botReply`), [sockets/index.js](../backend/src/sockets/index.js) (`canAccessConversation`)
 
 ### C7. Chạy nhiều server thì Socket.IO có vấn đề gì?
 **Trả lời:** Room nằm trong RAM của từng server. Người kết nối vào server A không nhận được sự kiện phát từ server B. Cần **Redis adapter** để các server chia sẻ sự kiện qua Redis pub/sub, và load balancer bật **sticky session** (giữ một client ở cùng một server) vì giai đoạn long polling cần vậy.
@@ -625,18 +624,18 @@ Dòng thời gian: A và B cùng bấm. A lấy được khóa trước. B chạ
 **Chỉ cho thầy:** [appointmentModel.js:84](../backend/src/models/appointmentModel.js#L84)
 
 ### F11. Cùng một bé, đặt hai bác sĩ khác nhau cùng giờ, cùng lúc thì sao?
-**Trả lời:** Hai lượt khóa **hai dòng bác sĩ khác nhau** nên không xếp hàng theo khóa bác sĩ. Lớp chặn là bước kiểm trùng lịch thú cưng `activeByPetOverlapping`, chạy trong transaction với `FOR UPDATE`.
+**Trả lời:** Hai lượt khóa **hai dòng bác sĩ khác nhau** nên không xếp hàng theo khóa bác sĩ. Lớp chặn là bước kiểm trùng lịch thú cưng `activeByPetOverlapping`, chạy trong transaction nhưng là `SELECT` thường, **không có `FOR UPDATE`**.
 - Một lượt commit trước khi lượt kia kiểm → lượt sau thấy lịch trùng, báo 409 "Bé … đã có lịch hẹn …".
-- Cả hai kiểm cùng lúc khi chưa có lịch nào: với REPEATABLE READ, InnoDB đặt **khóa khoảng (gap lock)** trên index `pet_id`. Hai bên cùng giữ khóa khoảng rồi cùng chèn → InnoDB phát hiện **deadlock** và hủy một giao dịch. Không bị đặt trùng, nhưng lượt bị hủy nhận lỗi 500 "Lỗi hệ thống" thay vì câu báo dễ hiểu.
+- Cả hai kiểm đúng cùng lúc khi chưa có lịch nào: với REPEATABLE READ, `SELECT` thường đọc ảnh chụp nhất quán, không khóa gì. Hai bên đều thấy "chưa trùng" rồi cùng chèn → **bé có hai lịch chồng giờ với hai bác sĩ**. Cửa sổ này rất hẹp (vài mili giây, cùng một chủ bấm ở hai tab), nhưng có tồn tại.
 
-**Hạn chế và cách sửa:** khóa thêm dòng thú cưng (`SELECT … FROM pets WHERE id=? FOR UPDATE`) trước khi kiểm, và cho `errorHandler` đổi lỗi `ER_LOCK_DEADLOCK` thành 409 "vui lòng thử lại".
+**Hạn chế và cách sửa:** khóa thêm dòng thú cưng (`SELECT id FROM pets WHERE id=? FOR UPDATE`) trước bước kiểm. Hai lượt cùng bé sẽ xếp hàng trên dòng `pets` như cách đang xếp hàng trên dòng bác sĩ, lượt sau chắc chắn thấy lịch của lượt trước.
 
 **Chỉ cho thầy:** [appointmentService.js:198](../backend/src/services/appointmentService.js#L198), [appointmentModel.js:62](../backend/src/models/appointmentModel.js#L62)
 
 ### F12. Deadlock là gì? Hệ thống có thể bị không, xử lý thế nào?
 **Trả lời:** Deadlock là khi giao dịch A giữ khóa X chờ Y, giao dịch B giữ Y chờ X, cả hai chờ nhau mãi. InnoDB tự phát hiện và **hủy một giao dịch** (lỗi `ER_LOCK_DEADLOCK`), giao dịch kia chạy tiếp.
 
-Trong đồ án, đặt lịch luôn khóa theo **thứ tự cố định** (dòng bác sĩ → lịch hẹn → thú cưng) nên giảm khả năng deadlock giữa các lượt cùng bác sĩ. Trường hợp còn có thể xảy ra là F11. Khi đó transaction bị rollback sạch, không hỏng dữ liệu; lỗi hiện chưa được đổi thành câu thân thiện.
+Trong đồ án, đặt lịch luôn khóa theo **thứ tự cố định** (dòng bác sĩ trong `users` → các lịch hẹn trong ngày của bác sĩ) nên các lượt cùng bác sĩ xếp hàng, không chờ vòng. Nếu deadlock vẫn xảy ra (ví dụ Admin đổi lịch song song với khách đặt), transaction bị rollback sạch, không hỏng dữ liệu; nhưng `errorHandler` chưa đổi `ER_LOCK_DEADLOCK` thành câu thân thiện nên khách thấy 500. Nếu sau này thêm khóa dòng `pets` (F11) thì phải giữ đúng một thứ tự: bác sĩ trước, thú cưng sau.
 
 ### F13. Index nào quan trọng? Index nhiều có hại gì?
 **Trả lời:**
@@ -922,7 +921,7 @@ Chọn function calling vì dữ liệu của phòng khám là **dữ liệu ngh
 **Trả lời:** Các hàm `serviceBrief`, `apptBrief`, `petBrief` **thu gọn** dữ liệu trước khi gửi: chỉ tên dịch vụ, giờ, trạng thái, tên bé. Không gửi email, số điện thoại, địa chỉ của khách, trừ công cụ tìm khách hàng của admin.
 
 **Thầy hỏi vặn:** "Hồ sơ bệnh án có gửi sang Gemini không?"
-**Trả lời:** Không có công cụ nào trả nội dung hồ sơ bệnh án cho Gemini. Câu hỏi về bệnh, thuốc thì chatbot hướng khách đặt khám hoặc gặp nhân viên.
+**Trả lời:** Không có công cụ nào trả nội dung hồ sơ bệnh án cho Gemini. Câu hỏi về bệnh, thuốc thì chatbot không chẩn đoán, mà hướng khách gọi hotline hoặc đặt lịch khám.
 
 ### I5. "Thứ 6 tuần này", "chiều mai" được quy đổi thế nào? Sao không để Gemini tự tính ngày?
 **Trả lời:** Gemini chỉ chọn **tên khoảng** (`today`, `tomorrow`, `this_week`, `next_month`…) hoặc ngày cụ thể; **server tự tính ngày** bằng `periodRange` theo giờ Việt Nam. LLM hay tính sai ngày trong tuần và không biết chắc "hôm nay" là ngày nào. Nguyên tắc: việc tính toán được chắc chắn thì **giao cho code**, AI chỉ hiểu ý.
@@ -952,7 +951,7 @@ Không cho Gemini tự đặt vì AI có thể hiểu sai hoặc bịa (sai bé,
 **Trả lời:**
 - Mỗi lần gọi có **timeout** (`withTimeout`), có hạn chót tổng cho cả vòng hỏi đáp.
 - Lỗi 503 (quá tải), 429 (hết quota), 404 (model không còn) thì **chuyển sang model dự phòng** trong `GEMINI_FALLBACK_MODELS`.
-- Hết cách thì trả lời "trợ lý đang bận", gợi ý nút Đặt lịch và hotline, và giữ hội thoại ở chế độ bot. **Không tự chuyển cho nhân viên**, vì ngoài giờ không có ai trực, khách sẽ chờ mãi.
+- Hết cách thì trả lời "trợ lý đang bận", gợi ý nút Đặt lịch và hotline, và giữ hội thoại ở chế độ bot để khách hỏi lại sau ít phút.
 
 **Chỉ cho thầy:** [chatbotService.js:118](../backend/src/services/chatbotService.js#L118) (`generate`), [chatService.js:95](../backend/src/services/chatService.js#L95)
 
@@ -960,20 +959,20 @@ Không cho Gemini tự đặt vì AI có thể hiểu sai hoặc bịa (sai bé,
 **Trả lời:** Không. `smallTalkReply` bỏ dấu, bỏ dấu câu, so khớp **cả câu** với mẫu chào, cảm ơn, tạm biệt và trả lời ngay. Tiết kiệm vài giây và quota. So khớp cả câu để "chào bạn, cho mình hỏi giá tiêm phòng" vẫn đi tới Gemini.
 
 ### I10. Tình huống cấp cứu? Từ khóa có bắt nhầm không?
-**Trả lời:** Regex `EMERGENCY` (khó thở, co giật, ngộ độc, chảy máu, bất tỉnh…) khớp thì **không gọi Gemini**: trả hotline, chuyển hội thoại sang trạng thái chờ nhân viên ngay. Ưu tiên an toàn: thà chuyển nhầm còn hơn để AI tư vấn ca cấp cứu.
+**Trả lời:** Regex `EMERGENCY` (khó thở, co giật, ngộ độc, chảy máu, bất tỉnh…) khớp thì **không gọi Gemini**: trả lời ngay số hotline và khuyên đưa bé tới phòng khám. Ưu tiên an toàn: thà báo nhầm còn hơn để AI tư vấn ca cấp cứu.
 
-**Thầy hỏi vặn:** "Khách hỏi 'bé bị chảy máu nhẹ ở chân thì dùng dịch vụ gì' cũng bị chuyển nhân viên?"
-**Trả lời:** Câu chứa "chảy máu" thì có; đây là **dương tính giả** em chấp nhận vì an toàn. Cải tiến: kết hợp mức độ (từ "nhẹ") hoặc để Gemini phân loại mức khẩn cấp, nhưng vẫn luôn kèm hotline.
+**Thầy hỏi vặn:** "Khách hỏi 'bé bị chảy máu nhẹ ở chân thì dùng dịch vụ gì' cũng chỉ nhận số hotline?"
+**Trả lời:** Câu chứa "chảy máu" thì có; đây là **dương tính giả** em chấp nhận vì an toàn. Khách vẫn hỏi lại bằng câu khác được. Cải tiến: kết hợp mức độ (từ "nhẹ") hoặc để Gemini phân loại mức khẩn cấp, nhưng vẫn luôn kèm hotline.
 
 **Chỉ cho thầy:** [chatbotService.js:12](../backend/src/services/chatbotService.js#L12)
 
-### I11. Hội thoại có những trạng thái nào? Hai y tá cùng bấm "Nhận" một hội thoại?
-**Trả lời:** BOT → WAITING_STAFF (khách yêu cầu, cấp cứu, hoặc bot chuyển) → WITH_STAFF (y tá nhận) → CLOSED; y tá có thể trả hội thoại về BOT. Nhận hội thoại là một câu UPDATE có điều kiện `status='WAITING_STAFF'`: nguyên tử, chỉ một người thành công, người còn lại nhận 409 "Hội thoại đã có người nhận".
+### I11. Hội thoại có những trạng thái nào?
+**Trả lời:** Hai trạng thái đang dùng: BOT (trợ lý ảo trả lời) và CLOSED (khách bấm kết thúc). Mỗi tài khoản hoặc mã khách chỉ có một hội thoại chưa đóng; đóng rồi mở lại khung chat thì tạo hội thoại mới, hội thoại cũ vẫn xem lại được trong lịch sử. Không có trạng thái chờ nhân viên vì phòng khám không có người trực chat (C6).
 
-**Chỉ cho thầy:** [chatModel.js](../backend/src/models/chatModel.js) (`claim`), [chatService.js:191](../backend/src/services/chatService.js#L191)
+**Chỉ cho thầy:** [chatService.js](../backend/src/services/chatService.js) (`getOrCreate`, `closeByCustomer`)
 
 ### I12. Khách vãng lai chat được, nhận diện họ thế nào? Người khác đoán được mã không?
-**Trả lời:** Lần đầu mở chat, server cấp **mã khách** (UUID ngẫu nhiên). Frontend lưu mã và gửi header `X-Guest-Key`, có cookie dự phòng. Mã dùng để tìm lại hội thoại và kiểm quyền. UUID ngẫu nhiên (122 bit) thì không đoán được, và mã không bao giờ được trả về trong danh sách hội thoại của nhân viên.
+**Trả lời:** Lần đầu mở chat, server cấp **mã khách** (UUID ngẫu nhiên). Frontend lưu mã và gửi header `X-Guest-Key`, có cookie dự phòng. Mã dùng để tìm lại hội thoại và kiểm quyền. UUID ngẫu nhiên (122 bit) thì không đoán được. Mã chỉ được trả về cho chính khách đó khi mở chat; danh sách lịch sử hội thoại bỏ `guest_key` trước khi trả.
 
 **Chỉ cho thầy:** [chatController.js](../backend/src/controllers/chatController.js)
 
@@ -1292,10 +1291,15 @@ Thầy hay hỏi dạng này để xem em có thật sự nghĩ tới các trư�
 **Trả lời:** Process đặt `TZ=Asia/Ho_Chi_Minh` và MySQL đặt `+07:00` nên không phụ thuộc vị trí server. Nếu đồng hồ hệ thống sai thì kiểm "giờ đã qua" và các mốc 15 phút sai theo; máy chủ đám mây đồng bộ giờ bằng NTP nên rủi ro thấp.
 
 ### N8. Khách đặt lịch qua chat và trên web cùng lúc cho cùng một bé, cùng giờ?
-**Trả lời:** Cả hai cùng đi vào `AppointmentService.book`. Cùng bác sĩ → khóa dòng bác sĩ chặn. Khác bác sĩ → kiểm trùng lịch thú cưng chặn (có thể ra deadlock như F11, một bên bị hủy). Không có hai lịch chồng nhau cho cùng một bé.
+**Trả lời:** Cả hai cùng đi vào `AppointmentService.book`. Cùng bác sĩ → khóa dòng bác sĩ chặn. Khác bác sĩ → kiểm trùng lịch thú cưng chặn nếu một lượt đã commit. Nếu hai lượt kiểm đúng cùng một khoảnh khắc thì vẫn lọt (F11), vì bước kiểm không khóa dòng; em tự nhận đây là hạn chế và cách sửa là khóa dòng `pets`.
 
-### N9. Một y tá nhận hội thoại rồi bận, không trả lời?
-**Trả lời:** Hội thoại ở WITH_STAFF với y tá đó. Y tá khác hoặc admin vẫn xem được danh sách và có thể trả hội thoại về bot. Hiện chưa có tự động chuyển sau thời gian chờ; có thể thêm bộ hẹn giờ trả về hàng chờ.
+### N9. Khách hủy lịch hoặc không đến thì bác sĩ, y tá biết bằng cách nào? Giờ đó có đặt lại được không?
+**Trả lời:** Khách tự hủy (trên web hoặc qua chatbot) và lịch quá giờ tự hủy đều đổi trạng thái sang CANCELLED, rồi ghi thông báo vào bảng `notifications` cho bác sĩ của lịch và **mọi y tá đang hoạt động**. Chuông của bác sĩ, y tá đọc bảng này mỗi 30 giây. Giờ đó trống lại ngay, vì hai truy vấn tìm giờ rảnh (`activeByDoctorsOnDate`, `activeByPetOverlapping`) bỏ qua lịch CANCELLED.
+
+**Thầy hỏi vặn:** "Lịch online chưa trả tiền mà khách bỏ thì có báo không?"
+**Trả lời:** Không. Lịch đó chỉ là giữ chỗ, chưa từng được chốt với bác sĩ, nên báo hủy chỉ gây nhiễu. Tương tự, admin duyệt hay từ chối yêu cầu nghỉ thì bác sĩ nhận thông báo kèm lý do từ chối.
+
+**Chỉ cho thầy:** [appointmentService.js:118](../backend/src/services/appointmentService.js#L118) (`cancelByCustomer`), [notificationService.js](../backend/src/services/notificationService.js) (`appointmentCancelledForNurses`, `leaveReviewed`)
 
 ### N10. Ai đó tải lên file chứa mã độc đặt tên `.jpg`?
 **Trả lời:** Nếu byte đầu không đúng chữ ký JPEG/PNG/WebP thì bị từ chối 400. Nếu là ảnh hợp lệ có nhét thêm dữ liệu, file được lưu với tên ngẫu nhiên trên Cloudinary và chỉ phục vụ như ảnh, không bao giờ được thực thi trên server.
@@ -1309,7 +1313,6 @@ Thầy hay hỏi dạng này để xem em có thật sự nghĩ tới các trư�
 - Không đặt trùng giờ: transaction và khóa dòng bác sĩ (F7, F8).
 - Không xử lý tiền hai lần: UPDATE có điều kiện (G6).
 - Không giữ chỗ mãi: tác vụ nền tự hủy, hỏi nhà cung cấp lần cuối (G8).
-- Hai y tá không nhận trùng hội thoại (I11).
 - Chatbot không vượt quyền: phân quyền ở tầng công cụ, không ở prompt (E13).
 
 Điểm chung: **không tin vào "kiểm tra rồi làm"**, mà đưa điều kiện vào chính câu lệnh ghi hoặc dùng khóa của database.
@@ -1329,12 +1332,12 @@ Thầy hay hỏi dạng này để xem em có thật sự nghĩ tới các trư�
 
 ### O5. Nếu làm lại em sẽ sửa gì? (danh sách hạn chế tự nhận)
 **Trả lời:**
-1. Khóa thêm dòng thú cưng khi đặt lịch và đổi lỗi deadlock thành 409 dễ hiểu (F11).
+1. Khóa thêm dòng thú cưng khi đặt lịch để chặn trùng giờ cho cùng một bé (F11), và đổi lỗi deadlock thành 409 dễ hiểu (F12).
 2. Đưa điều kiện vào câu hủy lịch của tác vụ nền (G9).
 3. Lấy khung giờ đặt lịch từ giờ làm thật thay vì cố định 08:00–17:00 (G2).
 4. Chỉ lưu hash của token, bỏ cột token gốc (E6).
 5. Thêm rate limit, nhất là cho chatbot (E15, I14).
-6. Frontend dùng Socket.IO thay polling (C5), sửa `customerOnline` (C6).
+6. Frontend dùng Socket.IO thay polling (C5).
 7. Màn hình đối soát giao dịch không khớp và hoàn tiền (G7).
 8. Unit test cho thuật toán giờ trống và test đồng thời; CI trước khi deploy (M1, L2).
 9. Chặn admin mở lại lịch đã hủy mà không kiểm giờ rảnh (G4).

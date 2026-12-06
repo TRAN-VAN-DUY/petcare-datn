@@ -1,5 +1,6 @@
 ' 2.21 Xem danh sách và chi tiết lịch hẹn của tất cả các bác sĩ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo AppointmentService.listForStaff, PaymentService.appointmentDetailForCounter, AppointmentService.checkIn
 
 @startuml SD-2.21a-XemLichHenTatCaBacSi
 title Biểu đồ tuần tự: Y tá xem danh sách và chi tiết lịch hẹn
@@ -12,35 +13,52 @@ autonumber
 actor "Y tá" as YT
 boundary "Giao diện\nlịch hẹn" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
-entity "Hồ sơ khám" as HS
-participant "Cổng thanh toán" as CTT
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+entity "payments" as payments
+participant "Cổng thanh toán\n(payOS / SePay)" as CTT
 
-YT -> GD : Mở tab Lịch hẹn, chọn ngày (mặc định hôm nay),\nbác sĩ, trạng thái, nhập tên khách / bé / số điện thoại
-GD -> DK : Lấy lịch hẹn (ngày, bác sĩ, trạng thái, từ khóa)
+YT -> GD : Mở tab Lịch hẹn khám bệnh
+GD -> DK : Lấy lịch hẹn của phòng khám
 activate DK
-DK -> LH : Tìm lịch hẹn của mọi bác sĩ theo bộ lọc
-LH --> DK : Danh sách lịch hẹn
+DK -> appointments : Tìm lịch hẹn của mọi bác sĩ\n(kèm tên bé, tên chủ, tên bác sĩ từ pets, users)
+appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
-alt Danh sách rỗng
+opt Lọc
+  YT -> GD : Nhập tên bé hoặc tên chủ, chọn từ ngày, đến ngày,\nchọn trạng thái
+  GD -> GD : Lọc trên danh sách đã tải
+end
+GD -> GD : Xếp theo giờ, nhóm theo ngày
+alt Không có lịch hẹn phù hợp
   GD --> YT : Hiển thị trạng thái rỗng
 else Có lịch hẹn
-  GD --> YT : Hiển thị danh sách nhóm theo ngày, xếp theo giờ
-  YT -> GD : Chọn một lịch hẹn
-  GD -> DK : Lấy chi tiết lịch hẹn (mã)
+  GD --> YT : Hiển thị từng nhóm ngày: bé, chủ, giờ, bác sĩ,\ntrạng thái check-in, thanh toán, nút Mở hồ sơ
+  YT -> GD : Nhấn Mở hồ sơ của một lịch hẹn
+  GD -> DK : Lấy chi tiết lịch hẹn (id)
   activate DK
-  DK -> LH : Lấy lịch hẹn và dịch vụ
-  LH --> DK : Lịch hẹn, dịch vụ
-  opt Lịch hẹn chưa thanh toán
-    DK -> CTT : Tra cứu giao dịch đang chờ\n(khách có thể vừa quét QR)
-    CTT --> DK : Trạng thái giao dịch
+  DK -> appointments : Lấy lịch hẹn theo id
+  appointments --> DK : Lịch hẹn
+  DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+  appointment_services --> DK : Dịch vụ
+  DK -> medical_records : Lấy hồ sơ khám theo appointment_id
+  medical_records --> DK : Hồ sơ khám (nếu có)
+  opt payment_status = 'UNPAID' (khách có thể vừa quét QR)
+    DK -> payments : Lấy giao dịch PENDING mới nhất
+    payments --> DK : Giao dịch đang chờ
+    DK -> CTT : Tra cứu trạng thái giao dịch
+    CTT --> DK : Trạng thái
+    opt Đã nhận đủ tiền
+      DK -> payments : Cập nhật status = 'PAID', paid_at
+      DK -> appointments : Cập nhật payment_status = 'PAID' (SD-2.23)
+    end
+    DK -> appointments : Đọc lại lịch hẹn
+    appointments --> DK : Lịch hẹn mới nhất
   end
-  DK -> HS : Lấy hồ sơ khám
-  HS --> DK : Hồ sơ khám (nếu có)
   DK --> GD : Chi tiết lịch hẹn
   deactivate DK
-  GD --> YT : Hiển thị chi tiết: khách, bé, bác sĩ, dịch vụ,\ntrạng thái khám, thanh toán, nút Check-in / Thu tiền
+  GD --> YT : Hiển thị chủ, bé, bác sĩ phụ trách, thanh toán, check-in,\ndịch vụ, hồ sơ khám (khi COMPLETED),\nnút Check-in (SD-2.21b) / Thanh toán (SD-2.23)
 end
 @enduml
 
@@ -56,20 +74,28 @@ autonumber
 actor "Y tá" as YT
 boundary "Giao diện\nlịch hẹn" as GD
 control "Điều khiển\nlịch hẹn" as DK
-entity "Lịch hẹn" as LH
+entity "appointments" as appointments
 
-YT -> GD : Chọn lịch hẹn của khách vừa đến, nhấn Check-in
-GD -> DK : Check-in (mã lịch hẹn)
-activate DK
-DK -> LH : Lấy lịch hẹn
-LH --> DK : Lịch hẹn
-alt Trạng thái khác Đã đặt
-  DK --> GD : Lỗi không check-in được
-  GD --> YT : Thông báo lỗi
-else Đã đặt
-  DK -> LH : Cập nhật trạng thái Đã đến
-  DK --> GD : Lịch hẹn đã cập nhật
-  GD --> YT : Thông báo check-in thành công,\nbác sĩ thấy bé đã đến trên danh sách
+YT -> GD : Chọn lịch hẹn của khách vừa đến\n(Lịch hẹn hôm nay hoặc hồ sơ lịch hẹn)
+alt status <> 'BOOKED'
+  GD --> YT : Không hiện nút Check-in
+else payment_status = 'UNPAID'
+  GD --> YT : Khóa nút Check-in, nhắc cần thanh toán trước (SD-2.23)
+else BOOKED và đã thanh toán
+  YT -> GD : Nhấn Check-in
+  GD -> DK : Check-in (id)
+  activate DK
+  DK -> appointments : Lấy lịch hẹn theo id
+  appointments --> DK : Lịch hẹn
+  alt Không tìm thấy hoặc status <> 'BOOKED'
+    DK --> GD : Lỗi chỉ check-in được lịch hẹn đang chờ
+    GD --> YT : Thông báo lỗi
+  else Hợp lệ
+    DK -> appointments : Cập nhật status = 'CHECKED_IN'
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD -> GD : Làm mới danh sách, thời khóa biểu, chi tiết
+    GD --> YT : Thông báo đã check-in cho bé
+  end
+  deactivate DK
 end
-deactivate DK
 @enduml
