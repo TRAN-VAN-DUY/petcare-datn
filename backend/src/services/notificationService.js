@@ -122,7 +122,15 @@ export const NotificationService = {
       userId: leave.doctor_id,
       type: LEAVE_REVIEWED,
       title: approved ? `Yêu cầu nghỉ ${when} đã được duyệt` : `Yêu cầu nghỉ ${when} bị từ chối`,
-      body: extra.filter(Boolean).join('. ') || (approved ? 'Buổi này đã được bỏ khỏi lịch nhận khách.' : 'Bạn vẫn làm việc theo lịch như cũ.'),
+      body:
+        [
+          ...extra,
+          approved && leave.cancelledAppointments
+            ? `Phòng khám đã hủy ${leave.cancelledAppointments} lịch hẹn trong buổi này và báo cho khách`
+            : null,
+        ]
+          .filter(Boolean)
+          .join('. ') || (approved ? 'Buổi này đã được bỏ khỏi lịch nhận khách.' : 'Bạn vẫn làm việc theo lịch như cũ.'),
       link: '/bac-si?tab=schedule',
     });
   }),

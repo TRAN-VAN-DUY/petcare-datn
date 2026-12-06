@@ -13,7 +13,7 @@ start
 |Khách hàng|
 :Nhập câu hỏi;
 |Hệ thống|
-if (Tin trống, quá 2000 ký tự\nhoặc hội thoại đã đóng?) then (có)
+if (Hội thoại không thuộc người gọi, tin trống,\nquá 2000 ký tự hoặc hội thoại đã đóng?) then (có)
   :Báo lỗi;
   stop
 endif

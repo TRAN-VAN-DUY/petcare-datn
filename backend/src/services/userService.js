@@ -136,7 +136,7 @@ export const UserService = {
     if (!u) return null;
     const [pets, appointments] = await Promise.all([
       PetModel.listByOwner(u.id),
-      AppointmentModel.list({ userId: u.id, limit: 500 }),
+      AppointmentModel.list({ userId: u.id }),
     ]);
     return {
       ...u,

@@ -3,7 +3,7 @@
 import { pool, query } from '../src/config/db.js';
 import { generateToken, hashToken } from '../src/services/jwtService.js';
 import { SessionModel } from '../src/models/sessionModel.js';
-import { toDateTimeStr, addDays, todayStr, mondayOf, weekdayOf } from '../src/utils/time.js';
+import { CLINIC_WORKDAYS, isClinicWorkday, toDateTimeStr, addDays, todayStr, mondayOf, weekdayOf } from '../src/utils/time.js';
 import { AppointmentService } from '../src/services/appointmentService.js';
 
 const B = `http://localhost:${process.env.PORT || 4000}/api`;
@@ -82,9 +82,9 @@ try {
   r = await call(cust, 'POST', '/me/favorites', { serviceId: 1 });
   check('thêm dịch vụ đã chọn', r.status === 200);
 
-  // Ngày làm việc xa trong tương lai (ngoài phạm vi dữ liệu demo), bỏ Chủ nhật
+  // Ngày làm việc xa trong tương lai (ngoài phạm vi dữ liệu demo), bỏ thứ Bảy, Chủ nhật
   let date = addDays(todayStr(), 30);
-  if (weekdayOf(date) === 7) date = addDays(date, 1);
+  while (!isClinicWorkday(date)) date = addDays(date, 1);
   const ids = `${s30.id},${s15.id}`;
   r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${ids}`);
   check('khung giờ trống', r.status === 200 && r.data.totalDuration === 45 && r.data.slots[0]?.time === '08:00', `${r.data?.slots?.length} slot`);
@@ -108,7 +108,7 @@ try {
   r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${s15.id}&petId=${petId}`);
   check('giờ thú cưng đã có lịch hẹn không hiện khi đặt', !r.data.slots.some((x) => ['08:00', '08:30'].includes(x.time)) && r.data.slots.some((x) => x.time === '09:00'));
   // Admin sửa lịch làm việc làm lịch hẹn đã đặt rơi ra ngoài giờ làm thì bị chặn
-  const allDays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startTime: '08:00', endTime: '17:00' }));
+  const allDays = CLINIC_WORKDAYS.map((weekday) => ({ weekday, startTime: '08:00', endTime: '17:00' }));
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.filter((d) => d.weekday !== weekdayOf(date)) });
   check('sửa lịch bỏ ngày đã có lịch hẹn bị chặn', r.status === 409 && r.message.includes(`#${apptId}`), r.message);
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.map((d) => ({ ...d, startTime: '09:00' })) });

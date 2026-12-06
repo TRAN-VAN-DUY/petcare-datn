@@ -24,14 +24,14 @@ activate DK
 DK -> users : Lấy users role = 'DOCTOR', status = 'ACTIVE'
 users --> DK : Danh sách bác sĩ
 DK -> doctor_schedules : Lấy giờ làm theo weekday của các bác sĩ
-doctor_schedules --> DK : Giờ làm (chưa có thì dùng mặc định\nthứ Hai - thứ Bảy, 08:00 - 17:00)
+doctor_schedules --> DK : Giờ làm (chưa có thì dùng mặc định\nthứ Hai - thứ Sáu, 08:00 - 17:00)
 DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED' trong tuần
 doctor_leaves --> DK : Buổi nghỉ
 DK --> GD : Lịch tuần của từng bác sĩ
 deactivate DK
-GD -> DK : Lấy lịch hẹn trong tuần (bác sĩ)
+GD -> DK : Lấy lịch hẹn trong tuần\n(bác sĩ, nếu đã chọn một bác sĩ)
 activate DK
-DK -> appointments : Tìm appointments theo doctor_id, start_at trong tuần
+DK -> appointments : Tìm appointments có start_at trong tuần\n(lọc doctor_id nếu có)
 DK -> pets : Lấy tên bé (JOIN)
 DK -> users : Lấy tên khách, bác sĩ (JOIN)
 appointments --> DK : Danh sách lịch hẹn
@@ -88,6 +88,10 @@ control "Điều khiển\nlịch nghỉ" as DK
 entity "doctor_leaves" as doctor_leaves
 entity "users" as users
 entity "appointments" as appointments
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SK
 
 QTV -> GD : Mở trang Duyệt lịch nghỉ, lọc theo trạng thái\n(mặc định Chờ duyệt)
 GD -> DK : Lấy yêu cầu nghỉ kèm cảnh báo (trạng thái)
@@ -102,33 +106,62 @@ loop Mỗi yêu cầu chưa bị từ chối
 end
 DK --> GD : Danh sách kèm cảnh báo
 deactivate DK
-GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng);\nbuổi đã có lịch hẹn: cảnh báo cần liên hệ khách đổi lịch
+GD --> QTV : Hiển thị danh sách (hoặc trạng thái rỗng);\nbuổi đã có lịch hẹn: cảnh báo duyệt sẽ hủy các lịch đó
 
 alt Duyệt
   QTV -> GD : Nhấn Duyệt
+  opt Buổi nghỉ đã có lịch hẹn
+    GD --> QTV : Hộp xác nhận: duyệt sẽ hủy các lịch hẹn\nvới lý do "Bác sĩ bận việc đột xuất"
+    QTV -> GD : Nhấn Duyệt và hủy lịch
+  end
 else Từ chối
-  QTV -> GD : Nhấn Từ chối, nhập lý do
+  QTV -> GD : Nhấn Từ chối, nhập lý do từ chối
 end
-GD -> DK : Xử lý yêu cầu nghỉ (mã, APPROVED / REJECTED,\nlý do từ chối, ghi chú của quản trị viên)
+GD -> DK : Xử lý yêu cầu nghỉ (mã, APPROVED / REJECTED,\nlý do từ chối)
 activate DK
-DK -> DK : Kiểm tra trạng thái hợp lệ,\ntừ chối phải có lý do
-DK -> doctor_leaves : Lấy doctor_leaves theo id
-doctor_leaves --> DK : Yêu cầu nghỉ
-alt Thiếu lý do từ chối hoặc ghi chú quá 500 ký tự
+DK -> DK : Kiểm tra trạng thái là APPROVED / REJECTED,\ntừ chối phải có lý do
+alt Trạng thái sai hoặc thiếu lý do từ chối
   DK --> GD : Lỗi dữ liệu
   GD --> QTV : Thông báo lỗi
-else Không tìm thấy hoặc status khác 'PENDING'
-  DK --> GD : Lỗi yêu cầu đã được xử lý
-  GD --> QTV : Thông báo lỗi
-else Hợp lệ
-  DK -> doctor_leaves : Cập nhật status, reject_reason, admin_note,\nreviewed_by, reviewed_at
-  note right of doctor_leaves
-    Buổi nghỉ đã duyệt bị loại khỏi khung giờ
-    khách có thể đặt. Lịch hẹn đã có trong buổi
-    đó không tự hủy, quản trị viên xử lý riêng.
-  end note
-  DK --> GD : Đã cập nhật yêu cầu nghỉ
-  GD --> QTV : Thông báo thành công, làm mới danh sách
+else Dữ liệu hợp lệ
+  DK -> doctor_leaves : Lấy doctor_leaves theo id
+  doctor_leaves --> DK : Yêu cầu nghỉ
+  alt Không tìm thấy hoặc status khác 'PENDING'
+    DK --> GD : Lỗi không tìm thấy / đã được xử lý
+    GD --> QTV : Thông báo lỗi
+  else Ghi chú quản trị viên quá 500 ký tự
+    DK --> GD : Lỗi dữ liệu
+    GD --> QTV : Thông báo lỗi
+  else Hợp lệ
+    DK -> doctor_leaves : Cập nhật status, reject_reason, admin_note,\nreviewed_by, reviewed_at = NOW()
+    DK -> doctor_leaves : Đọc lại yêu cầu nghỉ theo id
+    doctor_leaves --> DK : Yêu cầu nghỉ đã xử lý
+    opt status = APPROVED
+      DK -> appointments : Lấy appointments chưa hủy của bác sĩ\nchồng lên buổi nghỉ
+      appointments --> DK : Lịch hẹn trong buổi
+      loop Mỗi lịch hẹn
+        DK -> appointments : Cập nhật status = CANCELLED,\ncancel_reason = "Bác sĩ bận việc đột xuất"\n(chỉ khi còn BOOKED / CHECKED_IN)
+        DK -> payments : Hủy payments đang PENDING của lịch
+        DK -> notifications : Thêm notifications APPOINTMENT_CANCELLED cho khách\n(link /lich-hen/<mã>) và cho mọi y tá đang làm việc
+        DK -> SK : Phát notification:new
+        DK -> MAIL : Gửi email báo hủy kèm lý do\n(đã thanh toán: phòng khám liên hệ hoàn tiền)
+      end
+    end
+    note right of doctor_leaves
+      Buổi nghỉ đã duyệt bị loại khỏi khung giờ
+      khách có thể đặt; lịch đã hủy không còn
+      chiếm giờ của bác sĩ.
+    end note
+    DK -> notifications : Thêm notifications cho bác sĩ (doctor_id):\ntype LEAVE_REVIEWED, title "đã được duyệt" /\n"bị từ chối", body lý do từ chối / ghi chú /\nsố lịch hẹn đã hủy, link /bac-si?tab=schedule
+    notifications --> DK : Thông báo vừa tạo
+    DK -> SK : Phát notification:new tới phòng user:<doctor_id>
+    note right of SK
+      Gửi thông báo lỗi thì chỉ ghi log,
+      không làm hỏng việc duyệt.
+    end note
+    DK --> GD : Đã cập nhật yêu cầu nghỉ
+    GD --> QTV : Thông báo thành công, làm mới danh sách
+  end
 end
 deactivate DK
 @enduml

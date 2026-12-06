@@ -46,6 +46,8 @@ const STATUS_TONE: Record<string, Tone> = {
 function LeavesPage() {
   const [status, setStatus] = useState<LeaveStatus | "">("PENDING");
   const [rejecting, setRejecting] = useState<LeaveRequest | null>(null);
+  // Đơn nghỉ trùng buổi đã có lịch hẹn: hỏi lại trước khi duyệt vì các lịch đó sẽ bị hủy
+  const [approving, setApproving] = useState<LeaveRequest | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const reviewLeave = useReviewLeaveMutation();
   const { data, isLoading, isError, refetch, isPlaceholderData } = useLeaves(status);
@@ -64,13 +66,21 @@ function LeavesPage() {
   ) => {
     setBusyId(leave.id);
     try {
-      await reviewLeave.mutateAsync({
+      const result = await reviewLeave.mutateAsync({
         id: leave.id,
         status: next,
         rejectReason,
       });
-      toast.success(next === "APPROVED" ? "Đã duyệt đơn nghỉ" : "Đã từ chối đơn nghỉ");
+      const cancelled = result?.cancelledAppointments ?? 0;
+      toast.success(
+        next === "REJECTED"
+          ? "Đã từ chối đơn nghỉ"
+          : cancelled > 0
+            ? `Đã duyệt đơn nghỉ và hủy ${cancelled} lịch hẹn trong buổi này. Khách đã được báo qua email và chuông thông báo.`
+            : "Đã duyệt đơn nghỉ",
+      );
       setRejecting(null);
+      setApproving(null);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -167,8 +177,8 @@ function LeavesPage() {
                         {clash && (
                           <p className="mt-1 flex items-start gap-1.5 text-xs text-warning">
                             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                            Buổi này đã có lịch hẹn của khách. Nếu duyệt, cần liên hệ khách để đổi
-                            lịch.
+                            Buổi này đã có lịch hẹn của khách. Nếu duyệt, các lịch đó sẽ tự hủy và
+                            khách được báo qua email, chuông thông báo.
                           </p>
                         )}
                       </td>
@@ -199,7 +209,7 @@ function LeavesPage() {
                             <AdminButton
                               icon={Check}
                               loading={busyId === l.id}
-                              onClick={() => void review(l, "APPROVED")}
+                              onClick={() => (clash ? setApproving(l) : void review(l, "APPROVED"))}
                             >
                               Duyệt
                             </AdminButton>
@@ -215,6 +225,35 @@ function LeavesPage() {
           </div>
         )}
       </Panel>
+
+      {approving && (
+        <AdminDialog
+          open
+          onOpenChange={(o) => !o && setApproving(null)}
+          title="Duyệt đơn nghỉ và hủy lịch hẹn"
+          description={`${approving.doctor_name} · ${formatApiDate(approving.leave_date)} · ${LEAVE_SESSION[approving.session] ?? ""}`}
+          footer={
+            <>
+              <AdminButton variant="secondary" onClick={() => setApproving(null)}>
+                Quay lại
+              </AdminButton>
+              <AdminButton
+                icon={Check}
+                loading={busyId === approving.id}
+                onClick={() => void review(approving, "APPROVED")}
+              >
+                Duyệt và hủy lịch
+              </AdminButton>
+            </>
+          }
+        >
+          <p className="text-sm leading-6">
+            Buổi này bác sĩ đã có lịch hẹn của khách. Khi duyệt, mọi lịch hẹn chưa khám trong buổi
+            sẽ tự hủy với lý do <b>Bác sĩ bận việc đột xuất</b>. Hệ thống gửi email và thông báo
+            chuông tới từng khách; lịch đã thanh toán sẽ được phòng khám liên hệ hoàn tiền.
+          </p>
+        </AdminDialog>
+      )}
 
       {rejecting && (
         <RejectDialog

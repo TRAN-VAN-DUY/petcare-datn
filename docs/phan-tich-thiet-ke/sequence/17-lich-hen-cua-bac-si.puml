@@ -19,7 +19,7 @@ entity "appointments" as appointments
 BS -> GD : Chọn mục Lịch hẹn sắp tới hoặc\nLịch hẹn đã hoàn thành ở menu trái
 GD -> DK : Lấy lịch hẹn của bác sĩ
 activate DK
-DK -> appointments : Tìm lịch hẹn có doctor_id = bác sĩ đang đăng nhập\n(kèm tên bé, loài, tên chủ từ pets, users)
+DK -> appointments : Tìm toàn bộ lịch hẹn có doctor_id = bác sĩ đang đăng nhập\n(kèm tên bé, loài, tên chủ từ pets, users; không giới hạn số dòng)
 appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
@@ -59,14 +59,18 @@ GD -> DK : Lấy chi tiết lịch hẹn (id)
 activate DK
 DK -> appointments : Lấy lịch hẹn theo id\n(kèm thông tin bé từ pets, chủ từ users)
 appointments --> DK : Lịch hẹn
-alt Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
-  DK --> GD : Lỗi 404 / 403
+break Không tìm thấy
+  DK --> GD : Lỗi 404
+  GD --> BS : Thông báo lỗi, nút Quay lại danh sách
+end
+DK -> appointment_services : Lấy dịch vụ của lịch hẹn (is_done, done_at)
+appointment_services --> DK : Dịch vụ
+DK -> medical_records : Lấy hồ sơ khám theo appointment_id
+medical_records --> DK : Hồ sơ khám (nếu đã ghi)
+alt doctor_id khác bác sĩ đang đăng nhập
+  DK --> GD : Lỗi 403, lịch hẹn không thuộc phân công
   GD --> BS : Thông báo lỗi, nút Quay lại danh sách
 else Hợp lệ
-  DK -> appointment_services : Lấy dịch vụ của lịch hẹn (is_done, done_at)
-  appointment_services --> DK : Dịch vụ
-  DK -> medical_records : Lấy hồ sơ khám theo appointment_id
-  medical_records --> DK : Hồ sơ khám (nếu đã ghi)
   DK -> medical_records : Lấy hồ sơ khám trước đây theo pet_id\n(bỏ hồ sơ của lịch hẹn này)
   medical_records --> DK : Lịch sử khám
   DK --> GD : Chi tiết lịch hẹn, dịch vụ, hồ sơ, lịch sử khám

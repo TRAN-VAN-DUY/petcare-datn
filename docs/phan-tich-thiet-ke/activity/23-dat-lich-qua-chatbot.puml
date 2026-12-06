@@ -1,6 +1,7 @@
 ' 23. Đặt lịch qua chatbot
 ' Theo backend/src/services/chatBookingService.js: Gemini rút thông tin từ câu chữ, server dẫn từng bước,
 ' lưu bản nháp ở conversations.booking_draft, bước cuối gọi AppointmentService.book giống form web.
+' Chỉ tài khoản CUSTOMER đặt được (ensureCustomer trong handleIntent, kiểm tra role trong handleAction).
 
 @startuml AD-23-DatLichQuaChatbot
 title Biểu đồ hoạt động: Đặt lịch qua chatbot
@@ -14,6 +15,10 @@ start
 |Google Gemini|
 :Nhận ra ý định đặt lịch, gọi startBooking\nkèm thông tin rút từ câu chữ;
 |Hệ thống|
+if (Người chat là tài khoản CUSTOMER?) then (không)
+  :Chưa đăng nhập: mời đăng nhập;\nvai trò khác: báo chỉ khách hàng đặt được;
+  stop
+endif
 :Lọc giá trị đúng định dạng; đối chiếu\n**services**, **pets** (bé của khách), **users** (bác sĩ);
 if (Lịch mới từ câu gõ?) then (có)
   :Bật đặt nhanh: tự chọn dịch vụ mặc định,\nbác sĩ ít ca nhất, thanh toán tại quầy;
@@ -40,14 +45,17 @@ if (Còn trống?) then (không)
 endif
 :Thêm **appointments**, **appointment_services**;
 if (Phương thức thanh toán?) then (Tại quầy)
-  :Xóa bản nháp, lưu thẻ đặt lịch thành công\nvào **messages** (email, báo bác sĩ);
+  :Gửi email xác nhận, thêm **notifications**\ncho khách và bác sĩ;
+  :Xóa bản nháp, lưu thẻ đặt lịch thành công\nvào **messages**;
 else (Online)
   :Tạo mã QR, thêm giao dịch vào **payments**;
   :Bản nháp sang bước chờ thanh toán, hiện thẻ QR;
   |Khách hàng|
   :Quét mã, bấm "Tôi đã thanh toán";
   |Hệ thống|
+  :Đọc payment_status trong **appointments**;\nchưa trả thì hỏi lại cổng thanh toán, cập nhật **payments**;
   if (Đã nhận tiền?) then (có)
+    :Gửi email, thêm **notifications** cho khách và bác sĩ;
     :Xóa bản nháp, hiện thẻ đặt lịch thành công;
   else (chưa)
     :Giữ thẻ QR để khách kiểm tra lại hoặc hủy;

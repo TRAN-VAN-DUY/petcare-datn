@@ -36,7 +36,7 @@ GD -> DC : POST /chat/conversations
 activate DC
 DC -> conversations : Tìm hội thoại chưa CLOSED theo user_id\nhoặc guest_key; chưa có thì tạo mới (BOT)
 DC -> messages : Đọc tin cũ
-DC --> GD : Hội thoại, tin nhắn, guest_key
+DC --> GD : Hội thoại, tin nhắn, guestKey (khách vãng lai)
 deactivate DC
 
 KH -> GD : Nhập câu hỏi
@@ -67,7 +67,7 @@ group Chatbot trả lời
       AI --> CB : Câu trả lời chữ hoặc lời gọi công cụ
       alt Không gọi công cụ
         CB --> DC : { type: answer, text, serviceIds }
-      else Gọi startBooking / cancelAppointment
+      else Gọi startBooking / cancelAppointment (chỉ vai trò CUSTOMER có hai công cụ này)
         CB --> DC : { type: booking / cancel }
       else Gọi công cụ tra cứu
         CB -> CT : runTool(người dùng, tên, tham số)
@@ -85,6 +85,9 @@ group Chatbot trả lời
         deactivate CT
         CB -> CB : Thêm kết quả vào lịch sử, sang vòng sau
       end
+    end
+    opt Hết 5 vòng vẫn gọi công cụ
+      CB --> DC : { type: answer, text: "Câu hỏi này cần tra cứu nhiều quá..." }
     end
     deactivate CB
     alt Gemini lỗi hết các lần thử hoặc quá hạn chót

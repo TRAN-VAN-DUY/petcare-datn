@@ -15,6 +15,10 @@ import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
 import { AppointmentDetailView } from "@/FE/components/customer/appointment-history";
 import { DetailNav } from "@/FE/components/detail-nav";
+import {
+  RebookAppointmentButton,
+  canRebookAppointment,
+} from "@/FE/components/customer/rebook-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { useMyAppointment } from "@/FE/hooks/queries/use-customer";
 import { ApiError } from "@/FE/lib/errors";
@@ -235,6 +239,15 @@ function AppointmentContent({ appt: a }: { appt: AppointmentDetail }) {
             · {a.total_duration} phút
           </span>
         </p>
+        {canRebookAppointment(a) && (
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <RebookAppointmentButton appt={a} />
+            <p className="max-w-[65ch] text-sm text-muted-foreground">
+              Chúng tôi điền sẵn dịch vụ và bé cưng của lịch này, bạn chỉ cần chọn ngày, giờ và bác
+              sĩ.
+            </p>
+          </div>
+        )}
         <div className="mt-8">
           <StatusSteps appt={a} />
         </div>

@@ -13,7 +13,7 @@ import { AuthService } from './authService.js';
 import { NotificationService } from './notificationService.js';
 // Phụ thuộc vòng với paymentService: chỉ dùng bên trong hàm (discardUnpaid) nên ES Modules vẫn nạp được
 import { PaymentService } from './paymentService.js';
-import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
+import { CLINIC_CLOSED_MESSAGE, isClinicWorkday, isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 
 export const PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
@@ -175,6 +175,7 @@ export const AppointmentService = {
   async book(user, body, { source = 'WEB' } = {}) {
     const { petId, serviceIds, date, startTime, doctorId, paymentMethod, phone, address, note } = body;
     if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và khung giờ');
+    if (!isClinicWorkday(date)) throw badRequest(CLINIC_CLOSED_MESSAGE);
     if (!['ONLINE', 'COUNTER'].includes(paymentMethod)) throw badRequest('Vui lòng chọn phương thức thanh toán');
 
     const pet = await PetModel.findById(petId);
@@ -275,6 +276,7 @@ export const AppointmentService = {
   // Admin đổi ngày giờ hoặc bác sĩ (lịch chưa bắt đầu khám). Kiểm tra lại giờ rảnh của bác sĩ và trùng lịch của thú cưng.
   async adminReschedule(appointmentId, { date, startTime, doctorId }) {
     if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và giờ');
+    if (!isClinicWorkday(date)) throw badRequest(CLINIC_CLOSED_MESSAGE);
     const a = await AppointmentModel.findById(appointmentId);
     if (!a) throw notFound('Không tìm thấy lịch hẹn');
     if (!['BOOKED', 'CHECKED_IN'].includes(a.status)) throw badRequest('Chỉ đổi được lịch hẹn chưa bắt đầu khám');

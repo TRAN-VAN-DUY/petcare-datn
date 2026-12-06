@@ -22,7 +22,7 @@ participant "Cổng thanh toán\n(payOS / SePay)" as CTT
 YT -> GD : Mở tab Lịch hẹn khám bệnh
 GD -> DK : Lấy lịch hẹn của phòng khám
 activate DK
-DK -> appointments : Tìm lịch hẹn của mọi bác sĩ\n(kèm tên bé, tên chủ, tên bác sĩ từ pets, users)
+DK -> appointments : Tìm toàn bộ lịch hẹn của mọi bác sĩ\n(kèm tên bé, tên chủ, tên bác sĩ từ pets, users;\nkhông giới hạn số dòng)
 appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
@@ -31,7 +31,9 @@ opt Lọc
   GD -> GD : Lọc trên danh sách đã tải
 end
 GD -> GD : Xếp theo giờ, nhóm theo ngày
-alt Không có lịch hẹn phù hợp
+alt Không tải được
+  GD --> YT : Thông báo không tải được lịch hẹn
+else Không có lịch hẹn phù hợp
   GD --> YT : Hiển thị trạng thái rỗng
 else Có lịch hẹn
   GD --> YT : Hiển thị từng nhóm ngày: bé, chủ, giờ, bác sĩ,\ntrạng thái check-in, thanh toán, nút Mở hồ sơ
@@ -40,6 +42,10 @@ else Có lịch hẹn
   activate DK
   DK -> appointments : Lấy lịch hẹn theo id
   appointments --> DK : Lịch hẹn
+  break Không tìm thấy
+    DK --> GD : Lỗi 404
+    GD --> YT : Thông báo chưa tải được hồ sơ lịch hẹn,\nnút Quay lại danh sách
+  end
   DK -> appointment_services : Lấy dịch vụ của lịch hẹn
   appointment_services --> DK : Dịch vụ
   DK -> medical_records : Lấy hồ sơ khám theo appointment_id
@@ -47,13 +53,15 @@ else Có lịch hẹn
   opt payment_status = 'UNPAID' (khách có thể vừa quét QR)
     DK -> payments : Lấy giao dịch PENDING mới nhất
     payments --> DK : Giao dịch đang chờ
-    DK -> CTT : Tra cứu trạng thái giao dịch
-    CTT --> DK : Trạng thái
-    opt Đã nhận đủ tiền
-      DK -> payments : Cập nhật status = 'PAID', paid_at
-      DK -> appointments : Cập nhật payment_status = 'PAID' (SD-2.23)
+    opt Có giao dịch PENDING
+      DK -> CTT : Tra cứu trạng thái giao dịch
+      CTT --> DK : Trạng thái
+      opt Đã nhận đủ tiền
+        DK -> payments : Cập nhật status = 'PAID', paid_at
+        DK -> appointments : Cập nhật payment_status = 'PAID' (SD-2.23)
+      end
     end
-    DK -> appointments : Đọc lại lịch hẹn
+    DK -> appointments : Đọc lại chi tiết lịch hẹn
     appointments --> DK : Lịch hẹn mới nhất
   end
   DK --> GD : Chi tiết lịch hẹn
@@ -76,7 +84,7 @@ boundary "Giao diện\nlịch hẹn" as GD
 control "Điều khiển\nlịch hẹn" as DK
 entity "appointments" as appointments
 
-YT -> GD : Chọn lịch hẹn của khách vừa đến\n(Lịch hẹn hôm nay hoặc hồ sơ lịch hẹn)
+YT -> GD : Chọn lịch hẹn của khách vừa đến\n(mục Lịch hẹn hôm nay ở Trang chủ hoặc hồ sơ lịch hẹn)
 alt status <> 'BOOKED'
   GD --> YT : Không hiện nút Check-in
 else payment_status = 'UNPAID'
@@ -87,8 +95,11 @@ else BOOKED và đã thanh toán
   activate DK
   DK -> appointments : Lấy lịch hẹn theo id
   appointments --> DK : Lịch hẹn
-  alt Không tìm thấy hoặc status <> 'BOOKED'
-    DK --> GD : Lỗi chỉ check-in được lịch hẹn đang chờ
+  alt Không tìm thấy
+    DK --> GD : Lỗi 404 không tìm thấy lịch hẹn
+    GD --> YT : Thông báo lỗi
+  else status <> 'BOOKED'
+    DK --> GD : Lỗi 400 chỉ check-in được lịch hẹn đang chờ
     GD --> YT : Thông báo lỗi
   else Hợp lệ
     DK -> appointments : Cập nhật status = 'CHECKED_IN'

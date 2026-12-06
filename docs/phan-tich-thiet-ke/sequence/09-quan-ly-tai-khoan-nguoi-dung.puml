@@ -42,6 +42,8 @@ else Có kết quả
     DK --> GD : Lỗi không tìm thấy tài khoản
     GD --> QTV : Thông báo lỗi, nút Thử lại
   else Là khách hàng
+    DK -> users : Lấy số liệu tổng hợp của tài khoản\n(như danh sách, tìm theo email)
+    users --> DK : Số liệu
     DK -> pets : Lấy pets theo owner_id
     pets --> DK : Danh sách thú cưng
     DK -> appointments : Lấy 20 appointments gần nhất theo user_id

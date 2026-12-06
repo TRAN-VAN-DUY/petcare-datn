@@ -108,6 +108,16 @@ export const AppointmentModel = {
     return r.insertId;
   },
 
+  // Phòng khám hủy lịch chưa khám (ví dụ bác sĩ được duyệt nghỉ): chỉ hủy khi lịch còn BOOKED/CHECKED_IN,
+  // điều kiện nằm trong câu UPDATE nên lịch vừa chuyển sang khám ở nơi khác không bị hủy nhầm. Trả về true nếu đã hủy.
+  async cancelIfNotStarted(id, cancelReason) {
+    const r = await query(
+      "UPDATE appointments SET status = 'CANCELLED', cancel_reason = ? WHERE id = ? AND status IN ('BOOKED','CHECKED_IN')",
+      [cancelReason, id],
+    );
+    return r.affectedRows === 1;
+  },
+
   setStatus: (id, status, cancelReason = null) =>
     query('UPDATE appointments SET status = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?', [status, cancelReason, id]),
 

@@ -111,7 +111,7 @@ export const ChatService = {
 
     // Đặt lịch: server điều khiển từng bước (chatBookingService), Gemini chỉ cung cấp thông tin rút từ câu chữ.
     if (result.type === 'booking') return ChatBookingService.handleIntent(conv, user, result.booking);
-    // Hủy lịch đã đặt: hiện thẻ để khách bấm xác nhận.
+    // Hủy lịch đã đặt: khớp đúng một lịch thì hủy ngay, nhiều lịch thì liệt kê để khách chọn.
     if (result.type === 'cancel') return ChatBookingService.handleCancelIntent(conv, user, result.cancel);
 
     return post(conv.id, 'BOT', result.text, { meta: result.serviceIds.length ? { serviceIds: result.serviceIds } : undefined });

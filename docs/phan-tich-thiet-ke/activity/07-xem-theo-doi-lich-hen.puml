@@ -11,7 +11,7 @@ start
 :Tìm lịch hẹn của khách trong **appointments**\n(bỏ lịch giữ chỗ online đã hủy);
 :Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;
 |Khách hàng|
-:Chọn tab, lọc theo thanh toán;
+:Chọn tab, lọc theo bé cưng, thanh toán;
 |Hệ thống|
 if (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng, gợi ý đặt lịch;
@@ -58,9 +58,15 @@ elseif (Có lý do, tối đa 400 ký tự?) then (không)
 else (có)
   :Cập nhật **appointments** CANCELLED, cancel_reason;
   :Hủy giao dịch PENDING trong **payments**;
+  note right
+    Lịch CANCELLED không còn tính khi tìm giờ rảnh,
+    giờ của bác sĩ được trả lại.
+  end note
   if (Lịch trả tại quầy hoặc đã thanh toán?) then (có)
-    :Thêm thông báo hủy cho bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+    :Thêm thông báo hủy cho bác sĩ và mọi y tá đang hoạt động\n(y tá lấy từ **users**) vào **notifications**, đẩy qua Socket.IO;
     :Gửi email xác nhận hủy lịch cho khách;
+  else (không: lịch online chưa trả, chỉ giữ chỗ)
+    :Không báo ai, không gửi email;
   endif
   :Thông báo hủy thành công, cập nhật danh sách;
 endif
@@ -107,7 +113,7 @@ start
 note right
   Thông báo được tạo khi đặt lịch tại quầy,
   thanh toán xong, bị đổi lịch, bị hủy,
-  hoặc khám xong (mời đánh giá).
+  tự hủy do không đến, hoặc khám xong (mời đánh giá).
 end note
 :Mở trang có chuông thông báo;
 |Hệ thống|

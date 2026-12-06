@@ -118,7 +118,7 @@ export const adminService = {
     http.put(`/admin/doctors/${doctorId}/schedule`, { days }),
   leaves: (status: LeaveStatus | "") => http.get<LeaveRequest[]>("/admin/leaves", { status }),
   reviewLeave: (id: number, status: "APPROVED" | "REJECTED", rejectReason?: string) =>
-    http.put(`/admin/leaves/${id}`, { status, rejectReason }),
+    http.put<{ cancelledAppointments?: number }>(`/admin/leaves/${id}`, { status, rejectReason }),
 
   /* Dịch vụ và loại dịch vụ */
   categories: () => http.get<Category[]>("/categories"),

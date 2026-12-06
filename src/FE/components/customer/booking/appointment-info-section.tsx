@@ -37,6 +37,7 @@ const PAYMENT_OPTIONS = [
 export function AppointmentInfoSection({
   chosen,
   catalogLoading,
+  droppedCount = 0,
   totalMinutes,
   totalPrice,
   pets,
@@ -65,6 +66,8 @@ export function AppointmentInfoSection({
   errors?: Partial<Record<"pet" | "date" | "slot" | "doctor" | "payment", string>>;
   chosen: Service[];
   catalogLoading: boolean;
+  /** Số dịch vụ trên URL không còn cung cấp, đã bị bỏ khỏi danh sách */
+  droppedCount?: number;
   totalMinutes: number;
   totalPrice: number;
   pets: Pet[];
@@ -97,6 +100,7 @@ export function AppointmentInfoSection({
         <ChosenServices
           chosen={chosen}
           loading={catalogLoading}
+          droppedCount={droppedCount}
           totalMinutes={totalMinutes}
           totalPrice={totalPrice}
         />

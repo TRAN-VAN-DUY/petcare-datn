@@ -1,18 +1,50 @@
 import { LeaveModel } from '../models/leaveModel.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { ScheduleModel } from '../models/scheduleModel.js';
+import { PaymentModel } from '../models/paymentModel.js';
 import { NotificationService } from './notificationService.js';
-import { SESSION_RANGES, addDays, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
+import { MailService } from './mailService.js';
+import { getAppointmentDetail } from './appointmentService.js';
+import { SESSION_RANGES, addDays, isClinicWorkday, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 import { badRequest, conflict, notFound } from '../utils/httpError.js';
 
 export const WEEKLY_LEAVE_LIMIT = 1;
 export const EXTRA_LEAVE_NEEDS_CONFIRM = 'EXTRA_LEAVE_NEEDS_CONFIRM';
 
-// Bác sĩ đã có lịch hẹn trong buổi nghỉ chưa (để cảnh báo Admin).
-async function hasAppointmentsInSession(doctorId, date, session) {
+// Lý do ghi vào lịch hẹn bị hủy khi bác sĩ được duyệt nghỉ (hiện trong email, chuông thông báo và trang chi tiết lịch hẹn).
+export const DOCTOR_LEAVE_CANCEL_REASON = 'Bác sĩ bận việc đột xuất';
+
+// Lịch hẹn chưa hủy của bác sĩ chồng lên buổi nghỉ.
+async function appointmentsInSession(doctorId, date, session) {
   const [s, e] = SESSION_RANGES[session];
   const appts = await AppointmentModel.activeByDoctorsOnDate([doctorId], date);
-  return appts.some((a) => timeToMinutes(a.start_at.slice(11, 16)) < e && timeToMinutes(a.end_at.slice(11, 16)) > s);
+  return appts.filter((a) => timeToMinutes(a.start_at.slice(11, 16)) < e && timeToMinutes(a.end_at.slice(11, 16)) > s);
+}
+
+// Bác sĩ đã có lịch hẹn trong buổi nghỉ chưa (để cảnh báo Admin).
+const hasAppointmentsInSession = async (doctorId, date, session) =>
+  (await appointmentsInSession(doctorId, date, session)).length > 0;
+
+// Duyệt nghỉ khi buổi đó đã có lịch: hủy mọi lịch chưa khám của bác sĩ trong buổi, vô hiệu mã QR đang chờ,
+// báo từng khách (chuông + email) kèm lý do, báo y tá để sắp xếp quầy. Giờ đó trống lại (lịch CANCELLED không còn tính).
+// Lỗi gửi mail/thông báo của một lịch không chặn các lịch còn lại.
+async function cancelAppointmentsForLeave(leave) {
+  const appts = await appointmentsInSession(leave.doctor_id, leave.leave_date, leave.session);
+  let cancelled = 0;
+  for (const a of appts) {
+    if (!(await AppointmentModel.cancelIfNotStarted(a.id, DOCTOR_LEAVE_CANCEL_REASON))) continue;
+    cancelled++;
+    await PaymentModel.cancelPendingByAppointment(a.id);
+    try {
+      const detail = await getAppointmentDetail(a.id);
+      NotificationService.appointmentCancelled(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
+      MailService.appointmentCancelled(detail, detail.services);
+    } catch (err) {
+      console.error(`[leave] Không báo được việc hủy lịch hẹn #${a.id}:`, err.message);
+    }
+  }
+  return cancelled;
 }
 
 export const LeaveService = {
@@ -28,7 +60,7 @@ export const LeaveService = {
     if (weekStart <= mondayOf(todayStr())) throw badRequest('Không thể đăng ký cho tuần đã bắt đầu');
 
     const schedule = (await ScheduleModel.getForDoctors([doctorId])).get(doctorId);
-    if (!schedule.some((s) => s.weekday === weekdayOf(leaveDate))) throw badRequest('Ngày này không phải ngày làm việc');
+    if (!isClinicWorkday(leaveDate) || !schedule.some((s) => s.weekday === weekdayOf(leaveDate))) throw badRequest('Ngày này không phải ngày làm việc');
 
     if (await LeaveModel.findActiveSame(doctorId, leaveDate, session)) throw badRequest('Bạn đã đăng ký nghỉ buổi này rồi');
 
@@ -67,8 +99,11 @@ export const LeaveService = {
     if (String(adminNote || '').length > 500) throw badRequest('Ghi chú tối đa 500 ký tự');
     await LeaveModel.review(id, { status, rejectReason, adminNote: String(adminNote || '').trim(), reviewerId });
     const reviewed = await LeaveModel.findById(id);
+    // Duyệt: hủy các lịch hẹn đã có trong buổi nghỉ và báo khách
+    const cancelledAppointments = status === 'APPROVED' ? await cancelAppointmentsForLeave(reviewed) : 0;
     // Báo bác sĩ kết quả trong chuông thông báo (lỗi gửi thông báo không làm hỏng việc duyệt)
-    NotificationService.leaveReviewed(reviewed);
-    return reviewed;
+    const result = { ...reviewed, cancelledAppointments };
+    NotificationService.leaveReviewed(result);
+    return result;
   },
 };

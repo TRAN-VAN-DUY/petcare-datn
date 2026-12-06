@@ -24,15 +24,15 @@ participant "Dịch vụ email" as MAIL
 participant "Socket.IO" as SIO
 
 KH -> GD : Chọn thú cưng, dịch vụ, ngày khám
-GD -> DK : Tìm khung giờ trống (ngày, dịch vụ, thú cưng)
+GD -> DK : Tìm khung giờ trống (ngày, dịch vụ)
 activate DK
 DK -> services : Lấy giá, thời lượng dịch vụ đang hoạt động
 services --> DK : Thông tin dịch vụ
 DK -> users : Lấy bác sĩ đang hoạt động
 DK -> doctor_schedules : Lấy giờ làm theo thứ trong tuần
 DK -> doctor_leaves : Lấy lịch nghỉ đã duyệt (APPROVED) trong ngày
-DK -> appointments : Lấy lịch hẹn chưa hủy của các bác sĩ\nvà của thú cưng trong ngày
-DK -> DK : Duyệt từng mốc 30 phút (08:00-17:00), bỏ giờ đã qua,\ngiữ mốc có ít nhất một bác sĩ rảnh và thú cưng không trùng lịch
+DK -> appointments : Lấy lịch hẹn chưa hủy (status <> CANCELLED)\ncủa các bác sĩ trong ngày
+DK -> DK : Duyệt từng mốc 30 phút (08:00-17:00), bỏ giờ đã qua,\ngiữ mốc có ít nhất một bác sĩ rảnh\n(trùng lịch của thú cưng kiểm tra khi xác nhận đặt)
 DK --> GD : Danh sách khung giờ, tổng thời lượng, tổng tiền
 deactivate DK
 
@@ -43,9 +43,11 @@ else Còn khung giờ
   KH -> GD : Chọn khung giờ
   GD -> DK : Tìm bác sĩ rảnh (ngày, giờ, dịch vụ)
   activate DK
+  DK -> services : Lấy thời lượng dịch vụ
+  DK -> users : Lấy bác sĩ đang hoạt động
   DK -> doctor_schedules : Kiểm tra giờ làm
   DK -> doctor_leaves : Kiểm tra lịch nghỉ
-  DK -> appointments : Kiểm tra lịch hẹn trùng giờ
+  DK -> appointments : Kiểm tra lịch hẹn chưa hủy trùng giờ
   DK --> GD : Danh sách bác sĩ rảnh
   deactivate DK
   GD --> KH : Hiển thị bác sĩ
@@ -60,7 +62,8 @@ else Còn khung giờ
     DK -> users : Khóa dòng bác sĩ (SELECT ... FOR UPDATE)
     DK -> doctor_schedules : Kiểm tra lại giờ làm
     DK -> doctor_leaves : Kiểm tra lại lịch nghỉ
-    DK -> appointments : Kiểm tra lại lịch hẹn của bác sĩ trong ngày (FOR UPDATE)\nvà lịch hẹn chồng giờ của thú cưng
+    DK -> appointments : Kiểm tra lại lịch hẹn chưa hủy của các bác sĩ\ntrong ngày (khóa FOR UPDATE)
+    DK -> appointments : Kiểm tra lịch hẹn chưa hủy chồng giờ của thú cưng\n(đọc thường, không khóa)
     break Bác sĩ hết trống hoặc thú cưng trùng lịch
       DK --> GD : Lỗi 409 trùng lịch (rollback)
       GD --> KH : Thông báo, tải lại khung giờ và bác sĩ rảnh

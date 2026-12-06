@@ -7,13 +7,14 @@ title Biểu đồ hoạt động: Thêm / bỏ dịch vụ yêu thích
 |Khách hàng|
 start
 :Nhấn biểu tượng yêu thích trên một dịch vụ;
+note right
+  Khách hàng hoặc Quản trị viên.
+  Bác sĩ, Y tá đã bị chuyển
+  về /bac-si, /y-ta (AD-22).
+end note
 |Hệ thống|
 if (Đã đăng nhập?) then (chưa)
-  :Chuyển tới trang đăng nhập (AD-01a);
-  stop
-endif
-if (Tài khoản khách hàng?) then (không)
-  :Thông báo chức năng chỉ dành cho khách hàng;
+  :Nhắc đăng nhập, chuyển tới\ntrang đăng nhập (AD-01a);
   stop
 endif
 if (Dịch vụ đã có trong danh sách yêu thích?) then (chưa)

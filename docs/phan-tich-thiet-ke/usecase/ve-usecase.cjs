@@ -103,13 +103,14 @@ for (const i of [0, 2, 3, 4]) assoc([[2266, 920], UC["yt" + i].R]);
 extend([UC.yt1.T, UC.yt0.B], "«extend»", 1900, 795);
 // Quản trị viên
 for (let i = 0; i < 11; i++) assoc([[1200, 1646], UC["ad" + i].B]);
-// Kế thừa: Khách hàng, Bác sĩ, Y tá → Người dùng đã đăng nhập; Quản trị viên → Y tá
+// Kế thừa: Khách hàng, Bác sĩ, Y tá → Người dùng đã đăng nhập; Quản trị viên → Y tá và → Khách hàng
 // Hai làn trái, phải gặp nhau rồi chung một mũi tên vào Người dùng đã đăng nhập
 poly([[86, 1052], [40, 1052], [40, 180], [1460, 180]], { width: 1.6 });
 poly([[2290, 390], [2290, 180], [1460, 180]], { width: 1.6 });
 poly([[2312, 900], [2360, 900], [2360, 180], [2290, 180]], { width: 1.6 });
 general([[1460, 180], [1460, 124]]);
 general([[1222, 1700], [2385, 1700], [2385, 958], [2316, 958]]);
+general([[1178, 1700], [110, 1700], [110, 1126]]);
 // Hệ thống ngoài
 assoc([[1200, 168], UC.chung0.T]);
 assoc([[720, 168], [720, UC.pub4.cy], UC.pub4.R]);
@@ -117,7 +118,8 @@ assoc([[940, 168], [940, UC.kh4.cy], UC.kh4.R]);
 assoc([[940, UC.yt3.cy], UC.yt3.L]);
 
 // ================= Chú thích =================
-text(250, 1770, "Ghi chú: Quản trị viên kế thừa toàn bộ chức năng của Y tá (dùng được cổng y tá). Khách hàng kế thừa chức năng của Khách vãng lai.", { size: 13, anchor: "start", color: "#5c6f69" });
+text(250, 1770, "Ghi chú: Quản trị viên kế thừa toàn bộ chức năng của Y tá (dùng được cổng y tá) và của Khách hàng (dùng được mọi trang khách hàng và /api/me/*). Khách hàng kế thừa chức năng của Khách vãng lai.", { size: 13, anchor: "start", color: "#5c6f69" });
+text(250, 1794, "Bác sĩ và Y tá không dùng trang khách hàng, không có chức năng chat. Đặt lịch và hủy lịch qua chatbot chỉ dành cho tài khoản Khách hàng.", { size: 13, anchor: "start", color: "#5c6f69" });
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">
 <defs>

@@ -248,7 +248,7 @@ export const SERVICES = [
 // Ảnh bác sĩ, y tá: ảnh chân dung áo blouse hoặc đồng phục y tế (cắt theo khuôn mặt).
 export const PORTRAIT = (id) => `https://images.unsplash.com/${id}?w=400&h=400&fit=crop&crop=faces&q=75`;
 
-// Lịch làm việc: [thứ, giờ bắt đầu, giờ kết thúc] (phút trong ngày). Phòng khám mở 08:00–17:00.
+// Lịch làm việc: [thứ, giờ bắt đầu, giờ kết thúc] (phút trong ngày). Phòng khám mở thứ Hai – thứ Sáu, 08:00–17:00.
 const FULL = (days) => days.map((w) => [w, 480, 1020]);
 const MORNING = (days) => days.map((w) => [w, 480, 720]);
 const AFTERNOON = (days) => days.map((w) => [w, 720, 1020]);
@@ -256,25 +256,25 @@ const AFTERNOON = (days) => days.map((w) => [w, 720, 1020]);
 // [họ tên, email, sđt, năm KN, thành tựu, ảnh, các dịch vụ thường làm, lịch làm việc, chất lượng (0–1, ảnh hưởng điểm đánh giá)]
 export const DOCTORS = [
   ['Nguyễn Minh Khoa', 'khoa.nguyen@example.com', '0903112233', 12, 'Thạc sĩ Thú y – ĐH Nông nghiệp Hà Nội. Trưởng khoa Nội, chuyên bệnh tiêu hóa, hô hấp, tim mạch.',
-    'photo-1622902046580-2b47f47f5471', [1, 2, 6, 8, 9, 17, 18, 31, 38], FULL([1, 2, 3, 4, 5, 6]), 0.9],
+    'photo-1622902046580-2b47f47f5471', [1, 2, 6, 8, 9, 17, 18, 31, 38], FULL([1, 2, 3, 4, 5]), 0.9],
   ['Trần Thu Hà', 'ha.tran@example.com', '0912445566', 8, 'Chứng chỉ Da liễu thú nhỏ (Thái Lan, 2021). Điều trị hơn 2.000 ca viêm da, nấm, dị ứng.',
-    'photo-1614608682850-e0d6ed316d47', [3, 5, 22, 37, 34, 35, 36, 1, 4], FULL([1, 2, 3, 4, 5, 6]), 0.85],
+    'photo-1614608682850-e0d6ed316d47', [3, 5, 22, 37, 34, 35, 36, 1, 4], FULL([1, 2, 3, 4, 5]), 0.85],
   ['Lê Hoàng Phúc', 'phuc.le@example.com', '0988776655', 10, 'Bác sĩ ngoại khoa, thực hiện hơn 1.500 ca triệt sản, phẫu thuật mô mềm và nha khoa.',
-    'photo-1612349317150-e413f6a5b16d', [26, 27, 28, 29, 30, 32, 33, 7, 9], [...FULL([1, 2, 3, 4, 5]), ...MORNING([6])], 0.8],
+    'photo-1612349317150-e413f6a5b16d', [26, 27, 28, 29, 30, 32, 33, 7, 9], FULL([1, 2, 3, 4, 5]), 0.8],
   ['Phạm Ngọc Ánh', 'anh.pham@example.com', '0936221144', 5, 'Phụ trách tiêm phòng, dinh dưỡng và hành vi. Thành viên Hội Thú y Hà Nội.',
-    'photo-1659353888906-adb3e0041693', [10, 11, 12, 13, 14, 15, 16, 38, 39, 36], [...FULL([1, 2, 3, 4, 5]), ...MORNING([6])], 0.75],
+    'photo-1659353888906-adb3e0041693', [10, 11, 12, 13, 14, 15, 16, 38, 39, 36], FULL([1, 2, 3, 4, 5]), 0.75],
   ['Đỗ Quang Huy', 'huy.do@example.com', '0977889900', 6, 'Chẩn đoán hình ảnh và xét nghiệm: siêu âm, X-quang. Từng công tác tại Bệnh viện Thú y Hà Nội.',
     'photo-1612531386530-97286d97c2d2', [23, 24, 25, 17, 18, 19, 20, 21, 4], FULL([1, 2, 3, 4, 5]), 0.7],
   ['Vũ Đức Long', 'long.vu@example.com', '0904556677', 15, 'Tiến sĩ Thú y, nguyên giảng viên Khoa Thú y. Chuyên phẫu thuật chỉnh hình và xương khớp.',
-    'photo-1645066928295-2506defde470', [7, 24, 28, 29, 30, 31, 9], FULL([2, 3, 4, 5, 6]), 0.95],
-  ['Trịnh Văn Nam', 'nam.trinh@example.com', '0915667788', 4, 'Bác sĩ thú y tổng quát, chứng chỉ chăm sóc thú cưng lớn tuổi. Trực ca cuối tuần.',
-    'photo-1622253692010-333f2da6031d', [1, 8, 9, 14, 10, 34, 36], FULL([1, 3, 5, 6]), 0.65],
+    'photo-1645066928295-2506defde470', [7, 24, 28, 29, 30, 31, 9], FULL([2, 3, 4, 5]), 0.95],
+  ['Trịnh Văn Nam', 'nam.trinh@example.com', '0915667788', 4, 'Bác sĩ thú y tổng quát, chứng chỉ chăm sóc thú cưng lớn tuổi.',
+    'photo-1622253692010-333f2da6031d', [1, 8, 9, 14, 10, 34, 36], FULL([1, 3, 5]), 0.65],
   ['Hoàng Mai Lan', 'lan.hoang@example.com', '0926778899', 9, 'Chuyên khoa tim mạch và nội tiết thú nhỏ (chứng chỉ ESAVS 2022). Theo dõi bệnh mạn tính.',
-    'photo-1559839734-2b71ea197ec2', [6, 2, 8, 18, 17, 21, 1], [...AFTERNOON([1, 2, 3, 4, 5]), ...FULL([6])], 0.9],
+    'photo-1559839734-2b71ea197ec2', [6, 2, 8, 18, 17, 21, 1], [...AFTERNOON([1, 2, 3, 4]), ...FULL([5])], 0.9],
   ['Đặng Thu Trang', 'trang.dang@example.com', '0937889900', 3, 'Phụ trách tiêm phòng chó mèo con, tư vấn dinh dưỡng và tẩy giun định kỳ.',
-    'photo-1666214280557-f1b5022eb634', [10, 11, 12, 13, 14, 15, 16, 38], MORNING([1, 2, 3, 4, 5, 6]), 0.7],
+    'photo-1666214280557-f1b5022eb634', [10, 11, 12, 13, 14, 15, 16, 38], MORNING([1, 2, 3, 4, 5]), 0.7],
   ['Bùi Minh Thư', 'thu.bui@example.com', '0948990011', 7, 'Chuyên khoa mắt, tai mũi họng và chẩn đoán hình ảnh. Từng làm việc tại phòng khám thú y Singapore.',
-    'photo-1643297654416-05795d62e39c', [4, 5, 23, 24, 17, 20, 22, 3], FULL([1, 2, 3, 4, 5, 6]), 0.85],
+    'photo-1643297654416-05795d62e39c', [4, 5, 23, 24, 17, 20, 22, 3], FULL([1, 2, 3, 4, 5]), 0.85],
 ];
 // [họ tên, email, sđt, ảnh]
 export const NURSES = [
@@ -357,7 +357,7 @@ export const REVIEW_PARTS = {
   extra: ['nhân viên thân thiện', 'đặt lịch online tiện lợi', 'đúng giờ hẹn, không phải chờ', 'phòng khám sạch sẽ, không có mùi', 'giá hợp lý, rõ ràng như trên web',
     'thanh toán QR nhanh', 'có chỗ chờ riêng cho mèo', 'y tá hỗ trợ nhiệt tình'],
   close: ['Sẽ quay lại!', 'Cảm ơn phòng khám.', 'Recommend cho mọi người.', 'Cảm ơn bác sĩ nhiều.', 'Bé nhà mình khỏe re rồi.', ''],
-  minus: ['chỉ là phải chờ thêm khoảng 10 phút', 'giá hơi cao một chút', 'chỗ để xe hơi chật', 'khu chờ đông vào cuối tuần', 'mong có thêm khung giờ buổi tối',
+  minus: ['chỉ là phải chờ thêm khoảng 10 phút', 'giá hơi cao một chút', 'chỗ để xe hơi chật', 'khu chờ đông vào sáng thứ Hai', 'mong có thêm khung giờ buổi tối',
     'hóa đơn chưa ghi rõ từng loại thuốc'],
   low: ['Phải chờ khá lâu dù đã đặt lịch trước.', 'Nhân viên hướng dẫn chưa rõ ràng.', 'Giá cao so với mặt bằng chung.', 'Bé về vẫn chưa đỡ, phải quay lại khám tiếp.',
     'Kết quả xét nghiệm trả chậm hơn hẹn.', 'Thái độ lễ tân chưa thân thiện lắm.'],

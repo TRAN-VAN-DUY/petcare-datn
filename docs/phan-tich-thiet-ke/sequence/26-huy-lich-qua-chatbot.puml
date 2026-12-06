@@ -1,9 +1,10 @@
 ' 26. Hủy lịch qua chatbot
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
-' Theo backend/src/services/chatbotService.js (cancelAppointment → type cancel),
-' chatBookingService.js (handleCancelIntent; handleAction action = cancel_booked), appointmentService.js (hủy lịch của khách).
+' Theo backend/src/services/chatService.js (botReply), chatbotService.js (answer: Gemini gọi công cụ cancelAppointment
+' của chatTools.js, chỉ vai trò CUSTOMER → type cancel), chatBookingService.js (handleCancelIntent; handleAction
+' action = cancel_booked), appointmentService.js (cancelByCustomer).
 ' Không có thẻ xác nhận: khớp đúng một lịch thì hủy luôn; khớp nhiều lịch thì liệt kê để khách nhắn mã lịch.
-' Hủy qua AppointmentService.cancelByCustomer, cùng hàm với nút Hủy trên trang Lịch hẹn của tôi.
+' Hủy qua AppointmentService.cancelByCustomer(khách, mã lịch, { reason }), cùng hàm với nút Hủy trên trang Lịch hẹn của tôi.
 
 @startuml SD-26-HuyLichQuaChatbot
 title Biểu đồ tuần tự: Hủy lịch qua chatbot
@@ -31,11 +32,12 @@ KH -> GD : Nhắn "hủy lịch mai của bé Mướp"
 GD -> DC : POST /chat/conversations/:id/messages
 activate DC
 DC -> messages : Lưu tin của khách (USER)
-DC -> AI : Câu hỏi, lịch sử, công cụ của vai trò Khách hàng
-AI --> DC : Gọi cancelAppointment(mã lịch, tên bé, ngày, lý do)
-DC -> DLC : handleCancelIntent(gợi ý đã lọc đúng định dạng)
+DC -> AI : answer: câu hỏi, lịch sử, công cụ của vai trò Khách hàng
+AI --> DC : Gọi cancelAppointment(mã lịch, tên bé, ngày, lý do)\n→ { type: cancel }
+DC -> DLC : handleCancelIntent(hội thoại, khách, gợi ý đã lọc đúng định dạng)
 deactivate DC
 activate DLC
+DLC -> DLC : ensureCustomer: chỉ tài khoản CUSTOMER
 DLC -> conversations : Đọc booking_draft (bỏ qua lịch đang chờ QR)
 DLC -> appointments : Lịch BOOKED của khách, sắp theo giờ hẹn
 alt Không còn lịch nào hủy được
@@ -51,18 +53,18 @@ else Có lịch hủy được
     DLC -> messages : Liệt kê tối đa 10 lịch, mời nhắn mã lịch (BOT)
     note right of DLC : Khách nhắn "hủy lịch #12",\nGemini gọi lại cancelAppointment
   else Khớp đúng một lịch
-    DLC -> DL : Hủy lịch (khách, mã lịch, "Hủy qua chatbot: lý do")
+    DLC -> DL : cancelByCustomer(khách, mã lịch,\n{ reason: "Hủy qua chatbot: lý do" })
     activate DL
-    DL -> appointments : Kiểm tra lịch thuộc khách, còn BOOKED,\nchưa tới giờ hẹn
+    DL -> appointments : Kiểm tra lịch thuộc khách, còn BOOKED,\nchưa tới giờ hẹn, có lý do (tối đa 400 ký tự)
     alt Không hợp lệ
       DL --> DLC : Lỗi 4xx
       DLC -> messages : "Không hủy được lịch hẹn #..." (BOT)
     else Hợp lệ
       DL -> appointments : status = CANCELLED, lý do hủy
       DL -> payments : Hủy giao dịch PENDING
-      opt Thanh toán tại quầy hoặc đã thanh toán
-        DL -> notifications : Báo bác sĩ giờ đã trống
-        DL -> MAIL : Email xác nhận hủy
+      opt payment_method = COUNTER hoặc payment_status = PAID
+        DL -> notifications : Báo bác sĩ giờ đã trống,\nbáo mọi y tá đang hoạt động (ACTIVE)
+        DL -> MAIL : Email xác nhận hủy cho khách
       end
       DL --> DLC : Xong
       deactivate DL
@@ -74,13 +76,20 @@ DLC --> GD : Các tin vừa tạo
 deactivate DLC
 GD --> KH : Hiển thị kết quả
 
-== Hủy ngay sau khi đặt nhanh ==
+== Hủy từ thẻ đặt lịch thành công (thường dùng ngay sau khi đặt nhanh) ==
 KH -> GD : Bấm "Hủy lịch này" trên thẻ đặt lịch thành công
 GD -> DLC : POST /chat/conversations/:id/actions (cancel_booked)
 activate DLC
+DLC -> DLC : handleAction kiểm tra role CUSTOMER
 DLC -> messages : Lưu "Hủy lịch hẹn #..." (USER)
-DLC -> DL : Hủy lịch (khách, mã lịch)
-DL -> appointments : Kiểm tra và chuyển CANCELLED
+DLC -> DL : cancelByCustomer(khách, mã lịch,\n{ reason: "Khách hủy ngay sau khi đặt qua chatbot" })
+activate DL
+DL -> appointments : Kiểm tra như trên, chuyển CANCELLED
+DL -> payments : Hủy giao dịch PENDING
+DL -> notifications : Báo bác sĩ và các y tá\n(lịch tại quầy hoặc đã thanh toán)
+DL -> MAIL : Email xác nhận hủy (cùng điều kiện)
+DL --> DLC : Xong (lỗi 4xx thì trả lỗi cho khung chat)
+deactivate DL
 DLC -> messages : "Đã hủy lịch hẹn #..." (BOT)
 DLC --> GD : Các tin vừa tạo
 deactivate DLC

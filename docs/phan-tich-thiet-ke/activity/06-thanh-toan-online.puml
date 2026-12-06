@@ -39,12 +39,15 @@ endif
 :Gửi webhook báo tiền vào;
 |Hệ thống|
 :Kiểm tra Apikey (SePay) hoặc chữ ký HMAC (payOS);
-:Tìm giao dịch PENDING trong **payments**\ntheo nội dung TC{mã} hoặc order_code;
+:Tìm giao dịch trong **payments**: SePay theo nội dung\nTC{mã} (PENDING mới nhất), payOS theo order_code;
 if (Có giao dịch và số tiền khớp?) then (có)
   :Cập nhật **payments** PAID (chỉ khi đang PENDING);
   :Cập nhật **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
-  :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
-  :Thêm thông báo cho khách và bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+  if (Lịch hẹn vừa chuyển sang PAID?) then (có)
+    :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+    :Thêm thông báo cho khách và bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+  else (không)
+  endif
 else (không)
   :Bỏ qua, lịch hẹn vẫn UNPAID;
 endif
@@ -82,6 +85,11 @@ else (Rời trang, không thanh toán)
   if (Vẫn UNPAID và BOOKED?) then (có)
     :Cập nhật **appointments** CANCELLED, cancel_reason;
     :Hủy giao dịch PENDING trong **payments**;
+    note right
+      Không gửi thông báo, email.
+      Lịch CANCELLED không còn tính khi
+      tìm giờ rảnh: giờ bác sĩ trống lại.
+    end note
   endif
 endif
 stop

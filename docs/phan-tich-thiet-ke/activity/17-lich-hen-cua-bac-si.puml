@@ -9,7 +9,7 @@ title Biểu đồ hoạt động: Bác sĩ xem danh sách lịch hẹn được
 start
 :Chọn mục Lịch hẹn sắp tới hoặc\nLịch hẹn đã hoàn thành;
 |Hệ thống|
-:Lấy lịch hẹn có doctor_id của bác sĩ\ntừ **appointments**;
+:Lấy toàn bộ lịch hẹn có doctor_id của bác sĩ\ntừ **appointments**;
 :Bỏ lịch đã hủy, tách Sắp tới (chưa hoàn thành)\nhoặc Đã hoàn thành (mới nhất trước);
 |Bác sĩ|
 if (Nhập tên bé / chủ hoặc khoảng ngày?) then (có)
@@ -18,7 +18,9 @@ if (Nhập tên bé / chủ hoặc khoảng ngày?) then (có)
 endif
 |Hệ thống|
 :Nhóm lịch hẹn theo ngày;
-if (Có lịch hẹn phù hợp?) then (không)
+if (Tải được lịch hẹn?) then (không)
+  :Thông báo không tải được lịch hẹn;
+elseif (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng;
 else (có)
   :Hiển thị từng nhóm ngày: tên bé, tên chủ,\nloài, ngày giờ khám, nút Mở hồ sơ;
@@ -36,12 +38,16 @@ start
 :Nhấn Mở hồ sơ của một lịch hẹn;
 |Hệ thống|
 :Lấy lịch hẹn từ **appointments**;
-if (Tìm thấy và thuộc phân công của bác sĩ?) then (không)
+if (Tìm thấy lịch hẹn?) then (không)
   :Thông báo lỗi, nút Quay lại danh sách;
   stop
 endif
-:Lấy dịch vụ từ **appointment_services**;
-:Lấy hồ sơ khám của lịch hẹn này\nvà các lần khám trước của bé từ **medical_records**;
+:Lấy dịch vụ từ **appointment_services**\nvà hồ sơ khám của lịch hẹn từ **medical_records**;
+if (Thuộc phân công của bác sĩ?) then (không)
+  :Thông báo lỗi không thuộc phân công,\nnút Quay lại danh sách;
+  stop
+endif
+:Lấy các lần khám trước của bé từ **medical_records**;
 :Hiển thị chủ, thông tin bé, thanh toán, trạng thái,\ndịch vụ, hồ sơ khám trước đây;
 if (Lịch hẹn đang BOOKED, CHECKED_IN\nhoặc IN_PROGRESS?) then (có)
   :Mở form cập nhật hồ sơ khám (AD-2.20);

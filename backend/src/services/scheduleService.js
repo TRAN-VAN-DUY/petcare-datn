@@ -3,7 +3,7 @@ import { ScheduleModel } from '../models/scheduleModel.js';
 import { LeaveModel } from '../models/leaveModel.js';
 import { UserModel } from '../models/userModel.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
-import { addDays, isValidDateStr, isValidTimeStr, mondayOf, timeToMinutes, toDateTimeStr, todayStr, weekdayOf } from '../utils/time.js';
+import { CLINIC_CLOSED_MESSAGE, CLINIC_WORKDAYS, addDays, isValidDateStr, isValidTimeStr, mondayOf, timeToMinutes, toDateTimeStr, todayStr, weekdayOf } from '../utils/time.js';
 import { badRequest, conflict, notFound } from '../utils/httpError.js';
 
 // Lịch làm việc một tuần: lịch theo thứ + buổi nghỉ đã duyệt + yêu cầu nghỉ trong tuần.
@@ -53,6 +53,7 @@ export const ScheduleService = {
         throw badRequest('Lịch làm việc không hợp lệ');
       }
       if (timeToMinutes(d.startTime) >= timeToMinutes(d.endTime)) throw badRequest('Giờ bắt đầu phải trước giờ kết thúc');
+      if (!CLINIC_WORKDAYS.includes(Number(d.weekday))) throw badRequest(CLINIC_CLOSED_MESSAGE);
     }
     // Không để lịch hẹn đã đặt của khách rơi ra ngoài giờ làm mới (bỏ ngày làm, rút ngắn giờ).
     const WD = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];

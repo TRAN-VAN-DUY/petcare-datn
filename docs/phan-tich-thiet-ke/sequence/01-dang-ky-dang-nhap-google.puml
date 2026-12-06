@@ -1,6 +1,7 @@
 ' 1. Đăng ký và đăng nhập bằng Google
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
-' Theo AuthService.loginWithGoogle, AuthService.logout (backend/src/services/authService.js)
+' Theo AuthService.loginWithGoogle, AuthService.logout (backend/src/services/authService.js),
+' POST /api/auth/google, POST /api/auth/logout; trang đích theo src/routes/dang-nhap.tsx
 
 @startuml SD-01a-DangKyDangNhapGoogle
 title Biểu đồ tuần tự: Đăng ký và đăng nhập bằng Google
@@ -39,7 +40,7 @@ else Mã hợp lệ
     users --> DK : Tài khoản mới
   else status = 'LOCKED'
     DK --> GD : Lỗi 403 tài khoản không được phép đăng nhập
-    GD --> ND : Thông báo liên hệ quản trị viên
+    GD --> ND : Thông báo tài khoản đang bị khóa,\nliên hệ phòng khám
   else status = 'ACTIVE'
     opt google_id còn trống
       DK -> users : Cập nhật google_id
@@ -47,6 +48,8 @@ else Mã hợp lệ
     opt Thiếu avatar_url hoặc full_name trống / tên mặc định
       DK -> users : Bổ sung avatar_url, full_name từ Google\n(không ghi đè thông tin người dùng đã sửa)
     end
+    DK -> users : Đọc lại tài khoản theo id
+    users --> DK : Tài khoản
   end
 
   opt Tài khoản hợp lệ
@@ -57,7 +60,7 @@ else Mã hợp lệ
     DK -> session_tokens : Thêm phiên: token, token_hash, user_id,\nip_address, user_agent, expires_at
     DK --> GD : Cookie sessionToken, token, thông tin tài khoản, vai trò
     GD -> GD : Lưu token vào trình duyệt (localStorage)
-    GD --> ND : Chuyển trang theo vai trò\n(Khách hàng: trang đang xem; Bác sĩ, Y tá, Quản trị viên: cổng riêng)
+    GD --> ND : Chuyển trang theo vai trò:\nQuản trị viên: /admin; Bác sĩ: /bac-si; Y tá: /y-ta;\nKhách hàng: trang đang xem (returnTo) hoặc trang chủ
   end
 end
 deactivate DK
@@ -88,5 +91,9 @@ end
 DK --> GD : Xóa cookie sessionToken, đã đăng xuất
 deactivate DK
 GD -> GD : Xóa token trong trình duyệt\n(kể cả khi phiên đã hết hạn)
-GD --> ND : Chuyển về trang chủ
+alt Đăng xuất từ cổng bác sĩ hoặc y tá
+  GD --> ND : Ở lại /bac-si hoặc /y-ta, hiện màn đăng nhập
+else Khách hàng, Quản trị viên
+  GD --> ND : Chuyển về trang chủ
+end
 @enduml

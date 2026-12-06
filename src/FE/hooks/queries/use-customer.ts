@@ -138,6 +138,19 @@ export function useMyAppointment(id: number, enabled = true) {
   });
 }
 
+/** Tải chi tiết một lịch hẹn khi cần (ví dụ bấm Đặt lại lịch hẹn ở danh sách); dùng lại cache nếu đã có */
+export function useFetchMyAppointment() {
+  const qc = useQueryClient();
+  return useCallback(
+    (id: number) =>
+      qc.ensureQueryData({
+        queryKey: customerKeys.appointment(id),
+        queryFn: () => customerService.appointment(id),
+      }),
+    [qc],
+  );
+}
+
 /** Tạo lịch hẹn. Trùng giờ (409) thì làm mới giờ trống và bác sĩ rảnh */
 export function useCreateAppointmentMutation() {
   const qc = useQueryClient();

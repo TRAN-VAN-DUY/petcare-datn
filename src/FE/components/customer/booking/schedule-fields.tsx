@@ -31,6 +31,7 @@ import {
 } from "@/FE/components/customer/booking/booking-format";
 import type { BookingSlots } from "@/FE/hooks/queries/use-public";
 import { errorMessage } from "@/FE/lib/errors";
+import { CLINIC_CLOSED_JS_DAYS, CLINIC_CLOSED_NOTE } from "@/FE/lib/date";
 import { todayVN } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 import type { Doctor, Pet } from "@/FE/types";
@@ -112,7 +113,7 @@ export function PetField({
   );
 }
 
-/** Ngày: từ hôm nay tới hết 30 ngày, trừ Chủ nhật */
+/** Ngày: từ hôm nay tới hết 30 ngày, trừ thứ Bảy và Chủ nhật (phòng khám nghỉ) */
 export function BookingDateField({
   date,
   onChange,
@@ -156,14 +157,14 @@ export function BookingDateField({
             disabled={[
               { before: isoToDate(todayVN()) },
               { after: lastBookableDay() },
-              { dayOfWeek: [0] },
+              { dayOfWeek: CLINIC_CLOSED_JS_DAYS },
             ]}
             defaultMonth={date ? isoToDate(date) : isoToDate(todayVN())}
           />
         </PopoverContent>
       </Popover>
       <FieldError id="date-error" message={error} />
-      <p className="text-xs text-muted-foreground">Chủ nhật phòng khám nghỉ.</p>
+      <p className="text-xs text-muted-foreground">{CLINIC_CLOSED_NOTE}</p>
     </div>
   );
 }

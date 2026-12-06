@@ -3,6 +3,14 @@ import { ArrowRight, ArrowUp, CalendarCheck, Clock, MapPin, PawPrint, Phone } fr
 import { useEffect, useState } from "react";
 import { scrollToTopIfHome } from "@/FE/lib/scroll-home";
 import { useHome } from "@/FE/hooks/queries/use-public";
+import {
+  CLINIC_HOURS_TEXT,
+  WEEKDAY_LABEL,
+  addDaysIso,
+  isClinicWorkday,
+  weekdayOf,
+} from "@/FE/lib/date";
+import { todayVN } from "@/FE/lib/format";
 
 const footerLinks = [
   { to: "/dich-vu", label: "Dịch vụ" },
@@ -11,7 +19,7 @@ const footerLinks = [
   { to: "/goc-cham-soc", label: "Góc chăm sóc" },
 ] as const;
 
-// Giờ làm việc theo đặc tả hệ thống: Thứ 2 – Thứ 7, 08:00 – 17:00, Chủ nhật nghỉ
+// Giờ làm việc: Thứ 2 – Thứ 6, 08:00 – 17:00, Thứ 7 và Chủ nhật nghỉ (CLINIC_WORKDAYS trong lib/date)
 const OPEN_HOUR = 8;
 const CLOSE_HOUR = 17;
 
@@ -30,8 +38,10 @@ const focusRingOnPrimary =
 
 // Trạng thái mở cửa theo giờ Hà Nội, không phụ thuộc múi giờ máy người xem.
 // Chỉ tính sau khi mount để HTML máy chủ và máy khách khớp nhau.
+// Trả về null khi chưa tính, chuỗi rỗng khi đang mở cửa, hoặc lúc mở cửa lại ("lúc 08:00", "08:00 Thứ 2").
 function useOpenNow() {
   const [open, setOpen] = useState<boolean | null>(null);
+  const [reopen, setReopen] = useState("lúc 08:00");
   useEffect(() => {
     const check = () => {
       const now = new Date();
@@ -42,21 +52,30 @@ function useOpenNow() {
           timeZone: "Asia/Ho_Chi_Minh",
         }).format(now),
       );
-      const weekday = new Intl.DateTimeFormat("en-US", {
-        weekday: "short",
-        timeZone: "Asia/Ho_Chi_Minh",
-      }).format(now);
-      setOpen(weekday !== "Sun" && hour >= OPEN_HOUR && hour < CLOSE_HOUR);
+      const today = todayVN();
+      const workday = isClinicWorkday(today);
+      setOpen(workday && hour >= OPEN_HOUR && hour < CLOSE_HOUR);
+      if (workday && hour < OPEN_HOUR) {
+        setReopen("lúc 08:00");
+      } else {
+        let next = addDaysIso(today, 1);
+        while (!isClinicWorkday(next)) next = addDaysIso(next, 1);
+        setReopen(
+          next === addDaysIso(today, 1)
+            ? "08:00 sáng mai"
+            : `08:00 ${WEEKDAY_LABEL[weekdayOf(next)]}`,
+        );
+      }
     };
     check();
     const timer = window.setInterval(check, 60_000);
     return () => window.clearInterval(timer);
   }, []);
-  return open;
+  return { open, reopen };
 }
 
 export function SiteFooter() {
-  const openNow = useOpenNow();
+  const { open: openNow, reopen } = useOpenNow();
   // Hotline và đoạn giới thiệu do Admin sửa ở mục Nội dung trang chủ (GET /home → contents)
   const { data: home } = useHome();
   const hotline = home?.contents.hotline?.body?.trim() ?? "";
@@ -164,7 +183,7 @@ export function SiteFooter() {
                     className={`relative inline-flex size-2.5 rounded-full ${openNow === false ? "bg-warning" : "bg-primary"}`}
                   />
                 </span>
-                {openNow === false ? "Đã đóng cửa · mở lại lúc 08:00" : "Đang mở cửa · đến 17:00"}
+                {openNow === false ? `Đã đóng cửa · mở lại ${reopen}` : "Đang mở cửa · đến 17:00"}
               </p>
               <button
                 type="button"
@@ -236,7 +255,7 @@ export function SiteFooter() {
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/18 text-primary">
                   <Clock className="size-5" />
                 </span>
-                <span className="text-[15px]">Thứ 2 – Thứ 7, 08:00 – 17:00 · Chủ nhật nghỉ</span>
+                <span className="text-[15px]">{CLINIC_HOURS_TEXT}</span>
               </li>
             </ul>
           </div>

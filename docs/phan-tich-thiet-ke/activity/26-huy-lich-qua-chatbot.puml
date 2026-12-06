@@ -1,6 +1,7 @@
 ' 26. Hủy lịch qua chatbot
-' Theo backend/src/services/chatBookingService.js (handleCancelIntent) và appointmentService.js (hủy lịch của khách).
-' Hủy qua AppointmentService.cancelByCustomer, cùng hàm với nút Hủy trên trang Lịch hẹn của tôi.
+' Theo backend/src/services/chatBookingService.js (handleCancelIntent) và appointmentService.js (cancelByCustomer).
+' Hủy qua AppointmentService.cancelByCustomer(khách, mã lịch, { reason }), cùng hàm với nút Hủy trên trang Lịch hẹn của tôi.
+' Chỉ tài khoản CUSTOMER hủy được qua chat (ensureCustomer).
 
 @startuml AD-26-HuyLichQuaChatbot
 title Biểu đồ hoạt động: Hủy lịch qua chatbot
@@ -14,6 +15,10 @@ start
 |Google Gemini|
 :Nhận ra ý định hủy, gọi cancelAppointment\nkèm mã lịch, tên bé, ngày, lý do;
 |Hệ thống|
+if (Người chat là tài khoản CUSTOMER?) then (không)
+  :Mời đăng nhập hoặc báo chỉ khách hàng hủy được;
+  stop
+endif
 :Lấy lịch BOOKED của khách trong **appointments**\n(bỏ lịch đang chờ QR trong **conversations**.booking_draft);
 if (Còn lịch hủy được?) then (không)
   :Báo không có lịch nào còn hủy được;
@@ -25,14 +30,14 @@ if (Số lịch khớp?) then (0 hoặc nhiều)
   stop
 else (đúng một)
 endif
-:Kiểm tra lịch thuộc khách, còn BOOKED,\nchưa tới giờ hẹn;
+:Gọi cancelByCustomer với lý do "Hủy qua chatbot...":\nkiểm tra lịch thuộc khách, còn BOOKED, chưa tới giờ hẹn;
 if (Hợp lệ?) then (không)
   :Báo "Không hủy được lịch hẹn" kèm lý do;
   stop
 endif
 :Cập nhật **appointments** sang CANCELLED,\nhủy giao dịch PENDING trong **payments**;
 if (Thanh toán tại quầy hoặc đã thanh toán?) then (có)
-  :Thêm thông báo cho bác sĩ vào **notifications**,\ngửi email xác nhận hủy;
+  :Thêm **notifications** cho bác sĩ và mọi y tá\nđang hoạt động, gửi email xác nhận hủy cho khách;
 else (không)
 endif
 :Lưu tin "Đã hủy lịch hẹn" vào **messages**\n(đã trả tiền thì nhắc gọi hotline hoàn tiền);

@@ -26,16 +26,22 @@ GD -> DK : Cập nhật hồ sơ (id, notes, healthStatus, weightKg,\ndoneServic
 activate DK
 DK -> appointments : Lấy lịch hẹn theo id
 appointments --> DK : Lịch hẹn (doctor_id, pet_id, status)
-DK -> appointment_services : Lấy dịch vụ của lịch hẹn
-appointment_services --> DK : Dịch vụ
-alt Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
+break Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
   DK --> GD : Lỗi 404 / 403
   GD --> BS : Thông báo lỗi
-else status là COMPLETED hoặc CANCELLED
-  DK --> GD : Lỗi lịch hẹn đã kết thúc
+end
+break status là COMPLETED hoặc CANCELLED
+  DK --> GD : Lỗi 400 lịch hẹn đã kết thúc
   GD --> BS : Thông báo không thể cập nhật
-else Ghi chú trống, cân nặng không > 0, hoặc\nHoàn thành khi còn dịch vụ chưa tick
+end
+break Ghi chú trống hoặc cân nặng (nếu nhập) không > 0
   DK --> GD : Lỗi 400 kèm lý do
+  GD --> BS : Thông báo lỗi
+end
+DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+appointment_services --> DK : Dịch vụ
+alt Hoàn thành khi còn dịch vụ chưa tick
+  DK --> GD : Lỗi 400 cần hoàn thành tất cả dịch vụ
   GD --> BS : Thông báo lỗi
 else Hợp lệ
   DK -> medical_records : Thêm mới hoặc ghi đè theo appointment_id\n(pet_id, doctor_id, notes, health_status, weight_kg)
@@ -46,15 +52,16 @@ else Hợp lệ
     DK -> notifications : INSERT thông báo cho khách,\ntype = 'REVIEW_REQUEST' (mời đánh giá dịch vụ)
     DK -> SOCK : Đẩy notification:new tới khách
     DK --> GD : Lịch hẹn đã hoàn thành
+    GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
     GD --> BS : Thông báo đã hoàn thành hồ sơ khám,\nform chuyển sang chỉ đọc
   else Lưu nháp
     opt status là BOOKED hoặc CHECKED_IN
       DK -> appointments : Cập nhật status = 'IN_PROGRESS'
     end
     DK --> GD : Lịch hẹn đã cập nhật
+    GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
     GD --> BS : Thông báo đã lưu hồ sơ bệnh án
   end
-  GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
 end
 deactivate DK
 @enduml

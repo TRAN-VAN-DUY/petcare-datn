@@ -59,15 +59,17 @@ alt Khách chuyển khoản
   CTT -> DK : Webhook báo tiền vào
   activate DK
   DK -> DK : Kiểm tra Apikey (SePay) hoặc chữ ký HMAC (payOS)
-  DK -> payments : Tìm giao dịch PENDING theo nội dung TC{mã}\n(SePay) hoặc theo order_code (payOS)
+  DK -> payments : SePay: tìm giao dịch PENDING mới nhất theo nội dung TC{mã}\npayOS: tìm giao dịch theo order_code
   opt Có giao dịch và số tiền khớp
     DK -> payments : Cập nhật PAID, reference, paid_at (chỉ khi đang PENDING)
-    DK -> appointments : Cập nhật payment_status = PAID\n(chỉ khi UNPAID và chưa hủy)
-    opt Lịch hẹn vừa chuyển sang PAID
-      DK -> appointment_services : Lấy dịch vụ của lịch hẹn
-      DK -> MAIL : Gửi email thanh toán thành công cho khách
-      DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách,\nAPPOINTMENT_BOOKED cho bác sĩ
-      DK -> SIO : Đẩy thông báo mới tới khách, bác sĩ
+    opt Giao dịch vừa chuyển sang PAID
+      DK -> appointments : Cập nhật payment_status = PAID\n(chỉ khi UNPAID và chưa hủy)
+      opt Lịch hẹn vừa chuyển sang PAID
+        DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+        DK -> MAIL : Gửi email thanh toán thành công cho khách
+        DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách,\nAPPOINTMENT_BOOKED cho bác sĩ
+        DK -> SIO : Đẩy thông báo mới tới khách, bác sĩ
+      end
     end
   end
   deactivate DK
@@ -119,5 +121,10 @@ else Khách rời trang, không thanh toán
     end
   end
   deactivate DK
+  note over DK, appointments
+    Không gửi thông báo, email (lịch chỉ là giữ chỗ).
+    Giờ của bác sĩ được trả lại: khi tìm giờ rảnh,
+    lịch CANCELLED không còn được tính.
+  end note
 end
 @enduml

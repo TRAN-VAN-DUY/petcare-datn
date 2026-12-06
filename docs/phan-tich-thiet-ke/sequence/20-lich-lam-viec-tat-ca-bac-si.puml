@@ -18,7 +18,8 @@ entity "doctor_schedules" as doctor_schedules
 entity "doctor_leaves" as doctor_leaves
 entity "appointments" as appointments
 
-YT -> GD : Mở tab Lịch làm việc, chọn tuần\n(mặc định tuần này)
+YT -> GD : Mở tab Lịch làm việc bác sĩ, chọn tuần\n(mặc định tuần này)
+note over GD, DK : Lịch tuần và lịch hẹn của tuần được tải song song\nkhi vào cổng y tá; đổi tuần thì tải lại cả hai.
 GD -> DK : Lấy lịch tuần của các bác sĩ (weekStart)
 activate DK
 DK -> users : Lấy bác sĩ role = 'DOCTOR', status = 'ACTIVE'
@@ -37,7 +38,9 @@ appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
 
-alt Chưa có bác sĩ nào
+alt Không tải được lịch tuần
+  GD --> YT : Thông báo lỗi tải dữ liệu
+else Chưa có bác sĩ nào
   GD --> YT : Hiển thị trạng thái rỗng
 else Ô chọn bác sĩ là Tất cả bác sĩ
   GD --> YT : Hiển thị bảng tổng quan tuần: mỗi bác sĩ một hàng,\nmỗi ô ghi giờ làm, buổi nghỉ, số lịch hẹn, mức kín lịch

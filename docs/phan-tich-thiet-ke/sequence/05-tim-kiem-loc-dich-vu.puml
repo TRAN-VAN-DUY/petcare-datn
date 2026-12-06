@@ -1,5 +1,7 @@
 ' 2.13 Tìm kiếm, lọc dịch vụ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo GET /api/categories, /api/services (CatalogService.search), /api/services/:id (CatalogService.activeDetail),
+' /api/services/:id/reviews (ReviewService.serviceReviews), /api/services/:id/often-with (CatalogService.oftenBookedWith)
 
 @startuml SD-2.13-TimKiemLocDichVu
 title Biểu đồ tuần tự: Tìm kiếm, lọc dịch vụ
@@ -52,11 +54,20 @@ else Có kết quả
       GD --> ND : Thông báo không tìm thấy dịch vụ
     else Đang cung cấp
       DK -> service_images : Lấy ảnh phụ theo sort_order
-      DK -> service_reviews : Lấy thống kê số sao và nhận xét đang hiện\n(phân trang, lọc theo số sao)
-      DK -> appointment_services : Đếm dịch vụ hay được đặt chung lịch hẹn
+      DK --> GD : Chi tiết dịch vụ và ảnh
+      deactivate DK
+      GD -> DK : Lấy đánh giá (id, số sao, trang)
+      activate DK
+      DK -> service_reviews : Thống kê số sao và nhận xét\nstatus = 'VISIBLE' (phân trang, lọc theo số sao)
+      DK --> GD : Điểm trung bình, số lượt mỗi mức sao, nhận xét
+      deactivate DK
+      GD -> DK : Lấy dịch vụ hay đặt kèm (id)
+      activate DK
+      DK -> appointment_services : Đếm dịch vụ đặt chung lịch hẹn
       DK -> appointments : Bỏ các lịch hẹn đã hủy
-      DK --> GD : Chi tiết, ảnh, đánh giá, dịch vụ hay đặt kèm
-      GD --> ND : Hiển thị chi tiết, nút Yêu thích và Đặt lịch
+      DK -> services : Chỉ lấy dịch vụ đang cung cấp (tối đa 6)
+      DK --> GD : Dịch vụ hay đặt kèm
+      GD --> ND : Hiển thị chi tiết, đánh giá, dịch vụ hay đặt kèm,\nnút Yêu thích và Đặt lịch
     end
     deactivate DK
   end

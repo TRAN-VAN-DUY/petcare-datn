@@ -25,7 +25,7 @@ if (Đã có tài khoản?) then (chưa)
   :Thêm tài khoản vào **users**\n(role = CUSTOMER, họ tên, ảnh từ Google);
 else (có)
   if (status = LOCKED?) then (có)
-    :Thông báo tài khoản không được phép\nđăng nhập, đề nghị liên hệ quản trị viên;
+    :Trả lỗi 403, thông báo tài khoản\nđang bị khóa, đề nghị liên hệ phòng khám;
     stop
   endif
   :Bổ sung google_id, họ tên, ảnh còn trống\nvào **users**;
@@ -35,11 +35,16 @@ endif
 :Trả cookie phiên và token;
 |Người dùng|
 :Trình duyệt lưu token;
-if (Vai trò?) then (Khách hàng)
-  :Chuyển về trang đang xem;
-else (Bác sĩ, Y tá,\nQuản trị viên)
-  :Chuyển tới cổng riêng theo vai trò;
-endif
+switch (Vai trò?)
+case (Khách hàng)
+  :Chuyển về trang đang xem\n(hoặc trang chủ);
+case (Quản trị viên)
+  :Chuyển tới /admin;
+case (Bác sĩ)
+  :Chuyển tới /bac-si;
+case (Y tá)
+  :Chuyển tới /y-ta;
+endswitch
 stop
 @enduml
 
@@ -56,6 +61,10 @@ start
 :Xóa cookie phiên;
 |Người dùng|
 :Xóa token trong trình duyệt;
-:Chuyển về trang chủ;
+if (Đang ở cổng bác sĩ hoặc y tá?) then (có)
+  :Ở lại /bac-si hoặc /y-ta,\nhiện màn đăng nhập;
+else (không)
+  :Chuyển về trang chủ;
+endif
 stop
 @enduml

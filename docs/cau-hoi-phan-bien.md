@@ -802,10 +802,13 @@ Trạng thái thanh toán là **trục riêng**: UNPAID → PAID, độc lập v
 **Chỉ cho thầy:** [appointmentService.js:157](../backend/src/services/appointmentService.js#L157), [appointmentModel.js:129](../backend/src/models/appointmentModel.js#L129)
 
 ### G12. Quy định đăng ký nghỉ của bác sĩ? Duyệt nghỉ rồi lịch khách đã đặt xử lý ra sao?
-**Trả lời:** Chỉ đăng ký cho **tuần sau**, theo buổi sáng hoặc chiều, đúng ngày có lịch làm. Tối đa **một buổi mỗi tuần**; vượt thì backend trả mã `EXTRA_LEAVE_NEEDS_CONFIRM` để frontend hỏi bác sĩ xác nhận gửi thêm. Admin duyệt; nếu buổi đó đã có khách đặt thì admin thấy cảnh báo trước khi duyệt.
+**Trả lời:** Chỉ đăng ký cho **tuần sau**, theo buổi sáng hoặc chiều, đúng ngày làm việc (thứ Hai đến thứ Sáu, có lịch làm). Tối đa **một buổi mỗi tuần**; vượt thì backend trả mã `EXTRA_LEAVE_NEEDS_CONFIRM` để frontend hỏi bác sĩ xác nhận gửi thêm. Admin duyệt; nếu buổi đó đã có khách đặt thì admin thấy cảnh báo và phải xác nhận thêm một lần.
 
 **Thầy hỏi vặn:** "Duyệt nghỉ rồi thì lịch khách đã đặt buổi đó xử lý ra sao?"
-**Trả lời:** Hệ thống chỉ cảnh báo, không tự hủy hay chuyển bác sĩ. Admin phải liên hệ khách để đổi lịch. Có thể cải tiến: gợi ý bác sĩ khác rảnh cùng giờ và đổi bằng một nút.
+**Trả lời:** Duyệt là hệ thống tự hủy mọi lịch chưa khám của bác sĩ trong buổi đó với lý do "Bác sĩ bận việc đột xuất" (`cancelAppointmentsForLeave`). Mỗi lịch: UPDATE có điều kiện `status IN ('BOOKED','CHECKED_IN')` nên lịch vừa bắt đầu khám không bị hủy nhầm, hủy mã QR đang chờ, gửi email và thông báo chuông cho khách (bấm vào mở chi tiết lịch kèm lý do), báo y tá. Lịch đã trả tiền thì email ghi phòng khám sẽ liên hệ hoàn tiền. Khách có nút "Đặt lại lịch hẹn" để đặt lại với cùng dịch vụ và bé cưng. Cải tiến: gợi ý bác sĩ khác rảnh cùng giờ thay vì hủy.
+
+**Thầy hỏi vặn:** "Hủy từng lịch mà không nằm trong một transaction, lỗi giữa chừng thì sao?"
+**Trả lời:** Mỗi lịch được hủy bằng một câu UPDATE độc lập, có điều kiện. Lỗi ở lịch thứ k thì các lịch trước đã hủy và đã báo; buổi nghỉ vẫn đã duyệt. Lỗi gửi email, thông báo của một lịch chỉ ghi log, không chặn các lịch còn lại. Em chấp nhận vì gửi mail không thể rollback, còn trạng thái lịch luôn nhất quán từng dòng.
 
 **Chỉ cho thầy:** [leaveService.js](../backend/src/services/leaveService.js)
 

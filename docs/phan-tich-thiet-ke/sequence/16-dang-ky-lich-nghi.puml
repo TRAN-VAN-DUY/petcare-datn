@@ -1,6 +1,6 @@
 ' 2.18 Đăng ký lịch nghỉ
 ' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
-' Theo LeaveService.register (backend/src/services/leaveService.js)
+' Theo LeaveService.register, LeaveService.review -> NotificationService.leaveReviewed (backend/src/services)
 
 @startuml SD-2.18-DangKyLichNghi
 title Biểu đồ tuần tự: Bác sĩ đăng ký lịch nghỉ
@@ -16,36 +16,64 @@ control "Điều khiển\nlịch nghỉ" as DK
 entity "doctor_schedules" as doctor_schedules
 entity "doctor_leaves" as doctor_leaves
 entity "appointments" as appointments
+entity "notifications" as notifications
+participant "Socket.IO" as SOCK
 
-BS -> GD : Nhấn Đăng ký lịch nghỉ
-GD --> BS : Hiển thị hộp thoại: ngày nghỉ, buổi (sáng/chiều),\nlý do, 2 yêu cầu nghỉ gần nhất
-BS -> GD : Chọn ngày, buổi, nhập lý do, nhấn Gửi đăng ký
+BS -> GD : Nhấn Đăng ký lịch nghỉ (ở Trang chủ hoặc tab Lịch làm việc)
+GD --> BS : Hiển thị hộp thoại: ngày nghỉ, ca (Sáng / Chiều), lý do,\n2 yêu cầu nghỉ gần nhất
+BS -> GD : Chọn ngày, ca, nhập lý do, nhấn Gửi đăng ký
 GD -> GD : Kiểm tra lý do không trống
-GD -> DK : Đăng ký nghỉ (leaveDate, session = MORNING/AFTERNOON,\nreason, confirmExtra nếu đã xác nhận)
-activate DK
-DK -> DK : Kiểm tra ngày hợp lệ, buổi hợp lệ, lý do không trống,\nlý do và ghi chú tối đa 500 ký tự,\ntuần của ngày nghỉ phải sau tuần hiện tại
-DK -> doctor_schedules : Lấy các weekday làm việc của bác sĩ
-doctor_schedules --> DK : Ngày làm (hoặc lịch mặc định)
-DK -> doctor_leaves : Tìm yêu cầu cùng leave_date, session,\nstatus <> 'REJECTED'
-doctor_leaves --> DK : Kết quả
-DK -> doctor_leaves : Đếm yêu cầu chưa bị từ chối trong tuần đó
-doctor_leaves --> DK : Số buổi đã đăng ký
+break Lý do trống
+  GD --> BS : Thông báo vui lòng nhập lý do nghỉ
+end
 
-alt Dữ liệu sai, tuần đã bắt đầu, không phải ngày làm\nhoặc đã đăng ký buổi này
+GD -> DK : Đăng ký nghỉ (leaveDate, session = MORNING / AFTERNOON,\nreason, confirmExtra = true nếu đã xác nhận)
+activate DK
+DK -> DK : Kiểm tra ngày, buổi hợp lệ, lý do không trống,\nlý do và ghi chú tối đa 500 ký tự,\ntuần của ngày nghỉ phải sau tuần hiện tại
+break Dữ liệu sai hoặc tuần đã bắt đầu
   DK --> GD : Lỗi 400 kèm lý do
   GD --> BS : Thông báo lỗi
-else Tuần đã có >= 1 buổi nghỉ và chưa xác nhận
+end
+DK -> doctor_schedules : Lấy các weekday làm việc của bác sĩ
+doctor_schedules --> DK : Ngày làm (chưa khai báo thì dùng lịch mặc định)
+break Ngày nghỉ không phải ngày làm việc
+  DK --> GD : Lỗi 400 kèm lý do
+  GD --> BS : Thông báo lỗi
+end
+DK -> doctor_leaves : Tìm yêu cầu cùng leave_date, session,\nstatus <> 'REJECTED'
+doctor_leaves --> DK : Kết quả
+break Đã đăng ký nghỉ buổi này
+  DK --> GD : Lỗi 400 kèm lý do
+  GD --> BS : Thông báo lỗi
+end
+DK -> doctor_leaves : Đếm yêu cầu chưa bị từ chối trong tuần đó
+doctor_leaves --> DK : Số buổi đã đăng ký
+break Số buổi >= 1 và chưa có confirmExtra
   DK --> GD : Lỗi 409, mã EXTRA_LEAVE_NEEDS_CONFIRM
   GD --> BS : Hiện cảnh báo vượt quy định một buổi mỗi tuần,\nnút đổi thành Vẫn gửi đăng ký
-  note right of BS : Bác sĩ nhấn Vẫn gửi đăng ký thì gửi lại\ntừ bước 5 với confirmExtra = true
-else Hợp lệ
-  DK -> doctor_leaves : INSERT (doctor_id, leave_date, session, reason,\nnote, status = 'PENDING')
-  doctor_leaves --> DK : Yêu cầu nghỉ vừa tạo
-  DK -> appointments : Tìm lịch hẹn chưa hủy của bác sĩ\ntrùng khung giờ buổi nghỉ
-  appointments --> DK : Kết quả
-  DK --> GD : Yêu cầu nghỉ, hasAppointments\n(Admin thấy cảnh báo khi duyệt)
-  GD -> GD : Đóng hộp thoại, làm mới lịch tuần
-  GD --> BS : Thông báo đã gửi, chờ quản lý duyệt (SD-2.28b)
+  note right of BS : Nhấn Vẫn gửi đăng ký thì gửi lại\nyêu cầu với confirmExtra = true
 end
+DK -> doctor_leaves : INSERT (doctor_id, leave_date, session, reason,\nnote), status mặc định 'PENDING'
+doctor_leaves --> DK : Yêu cầu nghỉ vừa tạo
+DK -> appointments : Tìm lịch hẹn chưa hủy của bác sĩ trong ngày nghỉ,\nxét có chồng khung giờ buổi nghỉ không
+appointments --> DK : Kết quả
+DK --> GD : Yêu cầu nghỉ, hasAppointments\n(Admin thấy cảnh báo khi duyệt)
 deactivate DK
+GD -> GD : Làm mới lịch tuần, đóng hộp thoại
+GD --> BS : Thông báo đã gửi yêu cầu nghỉ, chờ quản lý duyệt
+
+== Quản trị viên duyệt hoặc từ chối yêu cầu (SD-2.28b) ==
+DK -> notifications : INSERT thông báo cho bác sĩ, type = 'LEAVE_REVIEWED',\nlink = '/bac-si?tab=schedule' (kèm lý do từ chối, ghi chú nếu có)
+DK -> SOCK : Đẩy notification:new tới bác sĩ
+GD -> DK : Chuông thông báo tự lấy lại mỗi 30 giây
+DK -> notifications : Lấy 20 thông báo mới nhất theo user_id
+notifications --> DK : Thông báo, số chưa đọc
+DK --> GD : Danh sách thông báo
+GD --> BS : Chuông hiện "Yêu cầu nghỉ ... đã được duyệt / bị từ chối"
+opt Nhấn thông báo
+  BS -> GD : Chọn thông báo
+  GD -> DK : Đánh dấu đã đọc
+  DK -> notifications : Cập nhật is_read = 1
+  GD --> BS : Mở tab Lịch làm việc (SD-2.17)
+end
 @enduml

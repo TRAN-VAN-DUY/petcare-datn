@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ChatBookingAction, ChatCard } from "@/FE/types";
+import { CLINIC_CLOSED_NOTE } from "@/FE/lib/date";
 import { formatVND } from "@/FE/lib/format";
 import { cn } from "@/FE/lib/utils";
 
@@ -471,7 +472,7 @@ function PickDate({
       </form>
       {customClosed && (
         <p role="alert" className="mt-1 text-xs text-destructive">
-          Chủ nhật phòng khám nghỉ, bạn chọn ngày khác nhé.
+          {CLINIC_CLOSED_NOTE} Bạn chọn ngày khác nhé.
         </p>
       )}
     </Shell>

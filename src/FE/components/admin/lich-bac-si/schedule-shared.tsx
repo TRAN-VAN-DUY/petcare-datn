@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Timetable, type WeekProps } from "@/FE/components/admin/timetable";
 import { Panel } from "@/FE/components/admin/admin-ui";
+import { CLINIC_WORKDAYS } from "@/FE/lib/date";
 
 /** Thanh lọc một hàng: ô tìm kiếm giãn hết chỗ trống, các ô chọn cùng chiều cao, nút ở cuối */
 export function FilterBar({ children }: { children: ReactNode }) {
@@ -16,7 +17,7 @@ export function PreviewGrid(props: WeekProps) {
   return (
     <Timetable
       {...props}
-      schedule={[1, 2, 3, 4, 5, 6].map((weekday) => ({
+      schedule={CLINIC_WORKDAYS.map((weekday) => ({
         weekday,
         start_time: "08:00",
         end_time: "17:00",

@@ -17,12 +17,13 @@ entity "doctor_schedules" as doctor_schedules
 entity "doctor_leaves" as doctor_leaves
 entity "appointments" as appointments
 
-BS -> GD : Mở tab Lịch làm việc, chọn tuần trên ô chọn tuần\nhoặc nhấn Tuần này (mặc định tuần hiện tại)
+BS -> GD : Mở tab Lịch làm việc (hoặc nhấn thông báo kết quả duyệt nghỉ\ntrên chuông), chọn tuần hoặc nhấn Tuần này (mặc định tuần hiện tại)
+note over GD, DK : Lịch tuần và lịch hẹn được tải song song khi vào cổng bác sĩ.\nĐổi tuần chỉ tải lại lịch tuần; lịch hẹn đã tải đủ một lần.
 GD -> DK : Lấy lịch tuần của bác sĩ (weekStart)
 activate DK
 DK -> DK : Tính thứ Hai và Chủ nhật của tuần
 DK -> doctor_schedules : Lấy weekday, start_time, end_time của bác sĩ
-doctor_schedules --> DK : Giờ làm theo thứ\n(chưa khai báo thì dùng mặc định thứ Hai - thứ Bảy 08:00 - 17:00)
+doctor_schedules --> DK : Giờ làm theo thứ\n(chưa khai báo thì dùng mặc định thứ Hai - thứ Sáu 08:00 - 17:00; thứ Bảy, Chủ nhật nghỉ)
 DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED'\ncó leave_date trong tuần
 doctor_leaves --> DK : Buổi nghỉ đã duyệt (leave_date, session)
 DK -> doctor_leaves : Lấy mọi yêu cầu nghỉ của bác sĩ
@@ -32,7 +33,7 @@ deactivate DK
 
 GD -> DK : Lấy lịch hẹn của bác sĩ
 activate DK
-DK -> appointments : Tìm lịch hẹn theo doctor_id\n(kèm tên bé, chủ từ pets, users)
+DK -> appointments : Tìm toàn bộ lịch hẹn theo doctor_id\n(kèm tên bé, chủ từ pets, users; không giới hạn số dòng)
 appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
@@ -48,5 +49,8 @@ opt Nhấn một khối lịch hẹn
 end
 opt Nhấn In
   GD --> BS : Mở hộp thoại in thời khóa biểu
+end
+opt Nhấn Đăng ký lịch nghỉ
+  GD --> BS : Mở hộp thoại đăng ký nghỉ (SD-2.18)
 end
 @enduml

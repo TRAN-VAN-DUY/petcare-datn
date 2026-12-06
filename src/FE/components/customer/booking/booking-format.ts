@@ -2,7 +2,7 @@ import { todayVN } from "@/FE/lib/format";
 
 // Hàm tính giờ, ngày dùng chung cho các khối của trang Đặt lịch
 
-// Cho đặt trước tối đa 30 ngày. Phòng khám làm Thứ 2 – Thứ 7, Chủ nhật nghỉ.
+// Cho đặt trước tối đa 30 ngày. Ngày làm việc: CLINIC_WORKDAYS trong @/FE/lib/date (Thứ 2 – Thứ 6).
 const BOOKING_DAYS = 30;
 
 const pad = (n: number) => String(n).padStart(2, "0");

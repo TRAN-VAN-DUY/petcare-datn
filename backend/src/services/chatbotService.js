@@ -82,7 +82,7 @@ ${role === 'CUSTOMER' ? `- Mọi câu hỏi về dữ liệu của chính khách
   ngày, giờ, hoặc dừng: gọi startBooking NGAY, không hỏi thêm dịch vụ hay bác sĩ. Chỉ khi khách có nhắc tên dịch vụ thì gọi searchServices trước để lấy id.
   Không tự kiểm tra giờ trống hay chọn bác sĩ, hệ thống tự làm.
 - Khách muốn HỦY lịch hẹn đã đặt (ví dụ "hủy lịch mai của bé Mướp", "hủy lịch #12"): gọi cancelAppointment NGAY với thông tin khách nói.
-  Hệ thống hiện thẻ để khách bấm xác nhận, bạn không tự hủy và không cần hỏi lại.
+  Khớp đúng một lịch thì hệ thống hủy ngay; khớp nhiều lịch thì hệ thống liệt kê để khách nhắn mã lịch. Bạn không cần hỏi lại.
 - Khách muốn ĐỔI lịch đã đặt: hướng dẫn khách hủy lịch cũ (cancelAppointment) rồi đặt lịch mới, hoặc gọi hotline ${env.clinicHotline}.
 ` : ''}${role === 'GUEST' || role === 'CUSTOMER' ? `- Phòng khám không có nhân viên chat trực tuyến. Khách hỏi triệu chứng, bệnh, thuốc, liều dùng, khiếu nại, hoàn tiền
   hoặc muốn gặp người thật: không chẩn đoán, không kê thuốc; khuyên khách gọi hotline ${env.clinicHotline} hoặc đặt lịch khám để bác sĩ kiểm tra.
@@ -175,7 +175,7 @@ export const ChatbotService = {
   // Trả lời một câu hỏi. Kết quả:
   //   { type: 'answer', text, serviceIds }   câu trả lời (serviceIds: dịch vụ được nhắc tới, để hiện liên kết)
   //   { type: 'booking', booking }           khách muốn đặt lịch, chatBookingService hiện thẻ
-  //   { type: 'cancel', cancel }             khách muốn hủy lịch đã đặt, chatBookingService hiện thẻ xác nhận
+  //   { type: 'cancel', cancel }             khách muốn hủy lịch đã đặt, chatBookingService hủy ngay nếu khớp đúng một lịch
   // Ném lỗi khi Gemini lỗi hoặc quá thời gian chờ.
   async answer(question, history = [], { user = null, bookingDraft = null, onToolCall } = {}) {
     if (!ai) throw new Error('GEMINI_NOT_CONFIGURED');

@@ -14,6 +14,10 @@ import {
   CancelAppointmentButton,
   canCancelAppointment,
 } from "@/FE/components/customer/cancel-appointment";
+import {
+  RebookAppointmentButton,
+  canRebookAppointment,
+} from "@/FE/components/customer/rebook-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
 import { useMyAppointments } from "@/FE/hooks/queries/use-customer";
 import type { Appointment } from "@/FE/types";
@@ -79,7 +83,7 @@ const vnWeekday = new Intl.DateTimeFormat("vi-VN", {
 
 // Lưới cột dùng chung cho dòng tên cột và từng dòng lịch hẹn (máy tính)
 const columns =
-  "md:grid md:grid-cols-[96px_minmax(150px,1.1fr)_minmax(110px,0.8fr)_minmax(140px,1fr)_minmax(150px,1fr)_120px] md:items-center md:gap-4";
+  "md:grid md:grid-cols-[96px_minmax(150px,1.1fr)_minmax(110px,0.8fr)_minmax(140px,1fr)_minmax(150px,1fr)_140px] md:items-center md:gap-4";
 
 function MyAppointmentsPage() {
   const { user, loading } = useAuth();
@@ -412,7 +416,7 @@ function MyAppointmentsPage() {
   );
 }
 
-/** Một dòng lịch hẹn. Bấm chỗ trống trong dòng thì mở chi tiết; nút Hủy lịch làm việc riêng */
+/** Một dòng lịch hẹn. Bấm chỗ trống trong dòng thì mở chi tiết; nút Hủy lịch, Đặt lại lịch hẹn làm việc riêng */
 function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted: boolean }) {
   const navigate = useNavigate();
   const start = parseApiDate(appt.start_at);
@@ -488,6 +492,12 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         </Button>
         {canCancelAppointment(appt) && (
           <CancelAppointmentButton appt={appt} className="min-h-11 flex-1 md:flex-none" />
+        )}
+        {canRebookAppointment(appt) && (
+          <RebookAppointmentButton
+            appt={appt}
+            className="flex-1 whitespace-normal leading-tight md:flex-none"
+          />
         )}
       </div>
     </li>

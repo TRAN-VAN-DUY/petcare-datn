@@ -24,7 +24,7 @@ DK -> appointments : Tìm lịch hẹn của khách (kèm tên bé, bác sĩ),\n
 appointments --> DK : Danh sách lịch hẹn
 DK --> GD : Danh sách lịch hẹn
 deactivate DK
-GD -> GD : Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;\nlọc theo thanh toán
+GD -> GD : Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;\nlọc theo bé cưng, thanh toán
 KH -> GD : Chọn tab, bộ lọc
 alt Không có lịch hẹn phù hợp
   GD --> KH : Hiển thị trạng thái rỗng, gợi ý đặt lịch
@@ -61,7 +61,9 @@ actor "Khách hàng" as KH
 boundary "Giao diện\nlịch hẹn của tôi" as GD
 control "Điều khiển\nlịch hẹn" as DK
 entity "appointments" as appointments
+entity "appointment_services" as appointment_services
 entity "payments" as payments
+entity "users" as users
 entity "notifications" as notifications
 participant "Dịch vụ email" as MAIL
 participant "Socket.IO" as SIO
@@ -85,15 +87,29 @@ else Thiếu lý do hoặc lý do quá 400 ký tự
 else Hợp lệ
   DK -> appointments : Cập nhật status = CANCELLED, cancel_reason
   DK -> payments : Hủy giao dịch PENDING (mã QR cũ hết hiệu lực)
-  opt Lịch trả tại quầy hoặc đã thanh toán
-    DK -> notifications : Thêm thông báo hủy lịch cho bác sĩ
-    DK -> SIO : Đẩy thông báo tới bác sĩ
+  note right of appointments
+    Lịch CANCELLED không còn tính khi tìm giờ rảnh
+    nên giờ của bác sĩ được trả lại ngay.
+  end note
+  alt Lịch trả tại quầy (COUNTER) hoặc đã thanh toán
+    DK -> appointments : Lấy lại chi tiết lịch hẹn
+    DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+    DK -> notifications : Thêm APPOINTMENT_CANCELLED cho bác sĩ
+    DK -> users : Lấy các y tá đang hoạt động (NURSE, ACTIVE)
+    DK -> notifications : Thêm APPOINTMENT_CANCELLED cho từng y tá
+    DK -> SIO : Đẩy thông báo tới bác sĩ, y tá
     DK -> MAIL : Gửi email xác nhận hủy lịch cho khách
+  else Lịch online chưa thanh toán (chỉ giữ chỗ)
+    DK -> DK : Không báo ai, không gửi email
   end
   DK --> GD : Đã hủy
   GD --> KH : Thông báo hủy thành công, cập nhật danh sách
 end
 deactivate DK
+note over KH, DK
+  Bác sĩ, y tá xem thông báo hủy trong chuông của mình
+  (GET /api/doctor/notifications, GET /api/staff/notifications).
+end note
 @enduml
 
 
@@ -156,7 +172,8 @@ boundary "Giao diện\nlịch hẹn của tôi" as GDL
 
 note over GD, notifications
   Thông báo được tạo khi đặt lịch tại quầy, thanh toán xong,
-  bị đổi lịch, bị hủy, hoặc khám xong (mời đánh giá).
+  bị đổi lịch, bị phòng khám hủy, bị tự hủy do không đến
+  (quá giờ hẹn chưa check-in), hoặc khám xong (mời đánh giá).
 end note
 
 loop Mỗi 20 giây và khi quay lại tab

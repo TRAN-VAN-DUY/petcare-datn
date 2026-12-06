@@ -41,7 +41,12 @@ else Hợp lệ
     DK -> DK : Dùng lại mã QR đã lưu
   else Chưa có
     DK -> payments : Hủy giao dịch PENDING cũ (CANCELLED)
-    DK -> CTT : Tạo mã QR (payOS) hoặc dựng ảnh VietQR\nnội dung TC{mã lịch hẹn} (SePay)
+    alt SePay
+      DK -> DK : Dựng ảnh VietQR, nội dung TC{mã lịch hẹn}
+    else payOS
+      DK -> CTT : Tạo yêu cầu thanh toán
+      CTT --> DK : Mã QR
+    end
     DK -> payments : Thêm giao dịch (COUNTER, PENDING)
   end
   DK --> GD : Mã QR, thông tin chuyển khoản
@@ -55,11 +60,15 @@ alt Khách chuyển khoản
   activate DK
   DK -> DK : Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền
   DK -> payments : Cập nhật PAID, reference, paid_at (chỉ khi đang PENDING)
-  DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
-  DK -> appointment_services : Lấy dịch vụ của lịch hẹn
-  DK -> MAIL : Gửi email thanh toán thành công cho khách
-  DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
-  DK -> SIO : Đẩy thông báo mới
+  opt Giao dịch vừa chuyển sang PAID
+    DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
+    opt Lịch hẹn vừa chuyển sang PAID
+      DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+      DK -> MAIL : Gửi email thanh toán thành công cho khách
+      DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+      DK -> SIO : Đẩy thông báo mới
+    end
+  end
   deactivate DK
   loop Mỗi 4 giây khi hộp thoại đang mở, đến khi PAID
     GD -> DK : Lấy chi tiết lịch hẹn
@@ -88,10 +97,12 @@ else Khách trả tiền mặt, hoặc chuyển khoản sai nội dung / số ti
       DK -> payments : Thêm giao dịch (COUNTER, PAID, confirmed_by)
     end
     DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
-    DK -> appointment_services : Lấy dịch vụ của lịch hẹn
-    DK -> MAIL : Gửi email thanh toán thành công cho khách
-    DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
-    DK -> SIO : Đẩy thông báo mới
+    opt Lịch hẹn vừa chuyển sang PAID
+      DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+      DK -> MAIL : Gửi email thanh toán thành công cho khách
+      DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+      DK -> SIO : Đẩy thông báo mới
+    end
     DK --> GD : Lịch hẹn đã cập nhật
     GD --> YT : Thông báo đã ghi nhận thanh toán tại quầy
   end

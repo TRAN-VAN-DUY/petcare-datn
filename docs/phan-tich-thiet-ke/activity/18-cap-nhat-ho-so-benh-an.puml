@@ -10,15 +10,15 @@ repeat
   :Tick dịch vụ đã làm xong, nhập tình trạng sức khỏe,\ncân nặng, ghi chú khám,\nnhấn Lưu nháp hoặc Hoàn thành;
   |Hệ thống|
   :Lấy lịch hẹn từ **appointments**;
-  if (Thuộc phân công của bác sĩ?) then (không)
+  if (Tìm thấy và thuộc phân công của bác sĩ?) then (không)
     :Thông báo lỗi không có quyền;
     stop
   elseif (Lịch hẹn đã COMPLETED hoặc CANCELLED?) then (có)
     :Thông báo không thể cập nhật;
     stop
   endif
-  :Lấy dịch vụ từ **appointment_services**;
-  :Kiểm tra ghi chú không trống, cân nặng > 0,\nnếu Hoàn thành thì mọi dịch vụ phải được tick;
+  :Kiểm tra ghi chú không trống,\ncân nặng (nếu nhập) > 0;
+  :Lấy dịch vụ từ **appointment_services**,\nnếu Hoàn thành thì mọi dịch vụ phải được tick;
   backward :Thông báo lỗi kèm lý do;
 repeat while (Hợp lệ?) is (không) not (có)
 :Thêm mới hoặc ghi đè hồ sơ trong **medical_records**;

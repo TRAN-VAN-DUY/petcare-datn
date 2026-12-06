@@ -24,6 +24,12 @@ export const weekdayOf = (dateStr) => {
   return js === 0 ? 7 : js;
 };
 
+// Ngày làm việc của phòng khám: thứ Hai đến thứ Sáu (thứ Bảy, Chủ nhật nghỉ).
+// Mọi nơi kiểm tra ngày đặt lịch / lịch làm việc đều dùng hằng số này.
+export const CLINIC_WORKDAYS = [1, 2, 3, 4, 5];
+export const CLINIC_CLOSED_MESSAGE = 'Phòng khám chỉ làm việc từ thứ Hai đến thứ Sáu';
+export const isClinicWorkday = (dateStr) => CLINIC_WORKDAYS.includes(weekdayOf(dateStr));
+
 // Ngày thứ Hai của tuần chứa dateStr
 export const mondayOf = (dateStr) => {
   const d = parseDate(dateStr);

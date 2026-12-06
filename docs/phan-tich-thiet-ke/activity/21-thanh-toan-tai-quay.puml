@@ -35,9 +35,9 @@ endif
 |Hệ thống|
 :Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền\nvới giao dịch PENDING trong **payments**;
 if (Khớp nội dung và số tiền?) then (có)
-  :Cập nhật **payments** PAID, **appointments**.payment_status = PAID;
+  :Cập nhật **payments** PAID, **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
   :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
-  :Thêm thông báo cho khách vào **notifications**,\nđẩy qua Socket.IO;
+  :Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ), đẩy qua Socket.IO;
   :Giao diện hỏi lại mỗi 4 giây, thấy PAID thì\nbáo đã nhận tiền và đóng hộp thoại;
 else (không)
   :Giữ lịch hẹn UNPAID,\ny tá xác nhận thủ công (AD-2.23b);
@@ -71,8 +71,11 @@ else (không)
   :Tạo bản ghi trong **payments**\n(COUNTER, PAID, confirmed_by);
 endif
 :Cập nhật **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
-:Gửi email thanh toán thành công cho khách;
-:Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ);
+if (Lịch hẹn vừa chuyển sang PAID?) then (có)
+  :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+  :Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ), đẩy qua Socket.IO;
+else (không)
+endif
 :Thông báo đã ghi nhận thanh toán tại quầy;
 stop
 @enduml

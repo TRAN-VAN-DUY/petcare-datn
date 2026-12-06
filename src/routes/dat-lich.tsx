@@ -58,10 +58,16 @@ function readDraft(services: string | undefined): BookingFormDraft | null {
 }
 
 export const Route = createFileRoute("/dat-lich")({
-  validateSearch: (search: Record<string, unknown>): { services?: string } => {
+  // ?services=3,7 (bắt buộc) &petId=12 (Đặt lại lịch hẹn: chọn sẵn bé của lịch cũ)
+  validateSearch: (search: Record<string, unknown>): { services?: string; petId?: number } => {
     const value = search["services"];
-    if (typeof value === "number") return { services: String(value) };
-    return typeof value === "string" && value ? { services: value } : {};
+    const services =
+      typeof value === "number" ? String(value) : typeof value === "string" && value ? value : "";
+    const petId = Number(search["petId"]);
+    return {
+      ...(services ? { services } : {}),
+      ...(Number.isInteger(petId) && petId > 0 ? { petId } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -80,15 +86,16 @@ export const Route = createFileRoute("/dat-lich")({
 function BookingPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const { services: preselected } = Route.useSearch();
+  const { services: preselected, petId: rebookPetId } = Route.useSearch();
   // Nút Quay lại (DetailNav) về trang trước: Dịch vụ đã chọn vẫn còn tick vì lựa chọn nằm trên URL,
   // hoặc trang chi tiết dịch vụ. Mở thẳng link thì về Dịch vụ đã chọn, tick sẵn các dịch vụ đang đặt.
   const goBackFallback = () =>
     void navigate({ to: "/yeu-thich", search: preselected ? { selected: preselected } : {} });
 
   // Khôi phục bản nháp (nếu vừa sang trang Tài khoản / Thú cưng rồi quay lại)
-  const [initial] = useState(() => readDraft(preselected));
-  const [petId, setPetId] = useState(initial?.petId ?? "");
+  // Đặt lại lịch hẹn (có ?petId): bỏ qua bản nháp để ngày, giờ, bác sĩ trống cho khách chọn lại
+  const [initial] = useState(() => (rebookPetId ? null : readDraft(preselected)));
+  const [petId, setPetId] = useState(initial?.petId ?? (rebookPetId ? String(rebookPetId) : ""));
   const [date, setDate] = useState(initial?.date ?? "");
   const [slot, setSlot] = useState(initial?.slot ?? "");
   const [doctorId, setDoctorId] = useState(initial?.doctorId ?? "");
@@ -183,6 +190,8 @@ function BookingPage() {
     () => (catalog ?? []).filter((s) => chosenIds.includes(s.id) && s.status !== "INACTIVE"),
     [catalog, chosenIds],
   );
+  // Dịch vụ trên URL đã ngừng cung cấp hoặc không còn: bỏ đi, báo ngắn ở mục Dịch vụ sử dụng
+  const droppedCount = catalog ? new Set(chosenIds).size - chosen.length : 0;
   const listedPrice = chosen.reduce((sum, s) => sum + s.price, 0);
   const listedMinutes = chosen.reduce((sum, s) => sum + s.duration_minutes, 0);
 
@@ -387,6 +396,7 @@ function BookingPage() {
           <AppointmentInfoSection
             chosen={chosen}
             catalogLoading={catalogLoading}
+            droppedCount={droppedCount}
             totalMinutes={totalMinutes}
             totalPrice={totalPrice}
             pets={pets ?? []}

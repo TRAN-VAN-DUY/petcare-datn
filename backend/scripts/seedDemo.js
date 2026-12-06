@@ -5,6 +5,7 @@
 process.env.TZ = process.env.CLINIC_TIMEZONE || 'Asia/Ho_Chi_Minh';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
+import { CLINIC_WORKDAYS } from '../src/utils/time.js';
 import {
   IMG, AVATAR, PORTRAIT, CATEGORIES as BASE_CATEGORIES, SERVICES as BASE_SERVICES, DOCTORS as BASE_DOCTORS, NURSES, CUSTOMERS, PETS,
   NOTES as BASE_NOTES, LEAVES, POSTS, HO, DEM_NAM, DEM_NU, TEN_NAM, TEN_NU, STREETS, DISTRICTS, BUILDINGS, PET_NAMES, BREEDS, PET_NOTES,
@@ -318,7 +319,7 @@ const stats = { COMPLETED: 0, CANCELLED: 0, BOOKED: 0, CHECKED_IN: 0, IN_PROGRES
 for (let offset = -HISTORY_DAYS; offset <= FUTURE_DAYS; offset++) {
   const date = addDays(TODAY, offset);
   const wd = weekday(date);
-  if (wd === 7) continue;
+  if (!CLINIC_WORKDAYS.includes(wd)) continue;
   for (const doctor of doctors) {
     const work = doctor.work.find((s) => s.w === wd);
     if (!work) continue;
@@ -490,14 +491,14 @@ await conversation({
   userId: customers[3].id, status: 'BOT', minutesAgo: 4,
   messages: [
     ['USER', 'Phòng khám làm việc đến mấy giờ vậy?'],
-    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Bảy, 08:00–17:00, Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
+    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Sáu, 08:00–17:00, thứ Bảy và Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
   ],
 });
 await conversation({
   userId: customers[6].id, status: 'CLOSED', minutesAgo: 60 * 26,
   messages: [
-    ['USER', 'Mình muốn đổi lịch hẹn của bé Bông sang thứ Bảy được không?'],
-    ['BOT', 'Bạn hủy lịch cũ ngay trong khung chat rồi đặt lịch mới vào thứ Bảy nhé. Bạn muốn chúng tôi hiện lịch để hủy không?'],
+    ['USER', 'Mình muốn đổi lịch hẹn của bé Bông sang thứ Sáu được không?'],
+    ['BOT', 'Bạn hủy lịch cũ ngay trong khung chat rồi đặt lịch mới vào thứ Sáu nhé. Bạn muốn chúng tôi hiện lịch để hủy không?'],
     ['USER', 'Ok cảm ơn nhé'],
     ['SYSTEM', 'Hội thoại đã kết thúc.'],
   ],
@@ -511,15 +512,15 @@ await q(
 );
 
 // ---------- Bài viết ----------
-// Bài ghim: nghỉ thứ Bảy đầu tiên sau 15 ngày tới (ngoài khoảng có lịch hẹn demo).
+// Bài ghim: nghỉ thứ Sáu đầu tiên sau 15 ngày tới (ngoài khoảng có lịch hẹn demo).
 let closedDay = addDays(TODAY, 15);
-while (weekday(closedDay) !== 6) closedDay = addDays(closedDay, 1);
+while (weekday(closedDay) !== 5) closedDay = addDays(closedDay, 1);
 const vnDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const hotline = process.env.CLINIC_HOTLINE || '1900 0000';
 const posts = [
-  [`Phòng khám nghỉ thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện`,
-    `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)}. Trường hợp cấp cứu vui lòng gọi hotline.`,
-    `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
+  [`Phòng khám nghỉ thứ Sáu ${vnDate(closedDay)} để bảo trì hệ thống điện`,
+    `Phòng khám tạm nghỉ cả ngày thứ Sáu ${vnDate(closedDay)}. Trường hợp cấp cứu vui lòng gọi hotline.`,
+    `Phòng khám tạm nghỉ cả ngày thứ Sáu ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
     'photo-1581578731548-c64695cc6952', 1, 'PUBLISHED', 5, `${closedDay} 23:59:00`],
   // Bài viết Góc chăm sóc: 11 bài viết lại đầy đủ + 12 bài mới + bản nháp nghỉ Tết (bài cuối của POSTS)
   ...[...REWRITTEN_POSTS, ...NEW_POSTS, POSTS.at(-1)].map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [

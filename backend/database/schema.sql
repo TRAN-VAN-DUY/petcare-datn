@@ -198,7 +198,7 @@ CREATE TABLE IF NOT EXISTS payments (
   FOREIGN KEY (appointment_id) REFERENCES appointments(id)
 );
 
--- Chat: chatbot trả lời trước, khi cần thì chuyển sang y tá.
+-- Chat: khách trò chuyện với trợ lý ảo (chatbot). Trạng thái WAITING_STAFF, WITH_STAFF và các cột assigned_staff_id, handover_reason, waiting_since, guest_name, guest_phone, bot_fail_count còn lại từ bản cũ (chuyển y tá), hiện không dùng.
 CREATE TABLE IF NOT EXISTS conversations (
   id                INT AUTO_INCREMENT PRIMARY KEY,
   user_id           INT NULL,

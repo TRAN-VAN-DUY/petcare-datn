@@ -14,10 +14,11 @@ import { AppointmentService, PHONE_REGEX, loadServices } from './appointmentServ
 import { PaymentService } from './paymentService.js';
 import { post } from './chatMessaging.js';
 import { HttpError, badRequest, conflict, forbidden } from '../utils/httpError.js';
-import { addDays, isValidDateStr, isValidTimeStr, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
+import { CLINIC_CLOSED_MESSAGE, CLINIC_WORKDAYS, addDays, isClinicWorkday, isValidDateStr, isValidTimeStr, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 
 const MAX_DAYS_AHEAD = 60;
-const CLOSED_WEEKDAYS = [7]; // Chủ nhật nghỉ
+// Thứ phòng khám nghỉ (thứ Bảy, Chủ nhật), suy ra từ CLINIC_WORKDAYS; gửi xuống thẻ chọn ngày của chatbot.
+const CLOSED_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].filter((w) => !CLINIC_WORKDAYS.includes(w));
 const PAYMENT_LABEL = { ONLINE: 'Thanh toán online (QR)', COUNTER: 'Thanh toán tại quầy' };
 
 const EMPTY_DRAFT = {
@@ -75,7 +76,7 @@ function dateError(date) {
   const today = todayStr();
   if (date < today) return `Ngày ${viDate(date)} đã qua.`;
   if (date > addDays(today, MAX_DAYS_AHEAD)) return `Chỉ đặt được lịch trong vòng ${MAX_DAYS_AHEAD} ngày tới.`;
-  if (CLOSED_WEEKDAYS.includes(weekdayOf(date))) return `${viDate(date)} phòng khám nghỉ.`;
+  if (!isClinicWorkday(date)) return `${viDate(date)} phòng khám nghỉ. ${CLINIC_CLOSED_MESSAGE}.`;
   return null;
 }
 
@@ -518,7 +519,7 @@ export const ChatBookingService = {
       // Lịch đang chờ QR của lần đặt dở thì để luồng đặt lịch xử lý (nút "Hủy, không đặt nữa").
       const draft = readDraft(await ChatModel.findConversation(conv.id));
       const pendingId = draft?.step === 'paying' ? draft.appointmentId : null;
-      const cancellable = (await AppointmentModel.list({ userId: user.id, status: 'BOOKED', limit: 500 }))
+      const cancellable = (await AppointmentModel.list({ userId: user.id, status: 'BOOKED' }))
         .filter((a) => a.id !== pendingId)
         .sort((a, b) => a.start_at.localeCompare(b.start_at));
 
@@ -574,7 +575,9 @@ export const ChatBookingService = {
         `Đã hủy lịch hẹn #${a.id}:`,
         line(a).replace(/^• #\d+: /, '• '),
         ...(a.payment_status === 'PAID' ? [`Lịch này đã thanh toán, bạn liên hệ hotline ${env.clinicHotline} để được hỗ trợ hoàn tiền nhé.`] : []),
-        'Email xác nhận hủy đã được gửi tới bạn. Muốn đặt lại lịch khác, bạn cứ nhắn cho mình nhé.',
+        // cancelByCustomer chỉ gửi email khi lịch đã được xác nhận (tại quầy hoặc đã thanh toán)
+        ...(a.payment_method === 'COUNTER' || a.payment_status === 'PAID' ? ['Email xác nhận hủy đã được gửi tới bạn.'] : []),
+        'Muốn đặt lại lịch khác, bạn cứ nhắn cho mình nhé.',
       ].join('\n'), { type: 'booking_cancelled', appointmentId: a.id });
       return ctx.out;
     });

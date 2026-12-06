@@ -6,7 +6,7 @@ title Biểu đồ hoạt động: Y tá xem lịch làm việc và lịch ngh�
 
 |Y tá|
 start
-:Mở tab Lịch làm việc;
+:Mở tab Lịch làm việc bác sĩ;
 repeat
   |Y tá|
   :Chọn tuần (mặc định tuần này),\nchọn Tất cả bác sĩ hoặc một bác sĩ\n(đổi bác sĩ chỉ lọc lại dữ liệu đã tải);
@@ -15,7 +15,9 @@ repeat
   :Lấy giờ làm theo thứ từ **doctor_schedules**\nvà buổi nghỉ APPROVED trong tuần từ **doctor_leaves**;
   :Ghép giờ làm, buổi nghỉ và tên từng bác sĩ;
   :Lấy lịch hẹn trong tuần từ **appointments**;
-  if (Có bác sĩ nào?) then (không)
+  if (Tải được lịch tuần?) then (không)
+    :Thông báo lỗi tải dữ liệu;
+  elseif (Có bác sĩ nào?) then (không)
     :Hiển thị trạng thái rỗng;
   elseif (Chế độ xem?) then (Tất cả bác sĩ)
     :Hiển thị bảng tổng quan tuần: mỗi bác sĩ một hàng,\ngiờ làm, buổi nghỉ, số lịch hẹn, mức kín lịch;

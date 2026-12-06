@@ -18,10 +18,18 @@ endif
 :Chọn một lịch hẹn;
 |Hệ thống|
 :Lấy **appointments** theo id;
-if (Chưa thanh toán?) then (có)
-  :Lấy giao dịch PENDING trong **payments**,\ntra cứu trạng thái với payOS;
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
 endif
 :Lấy **appointment_services** và\n**medical_records** (nếu có);
+if (Chưa thanh toán?) then (có)
+  :Lấy giao dịch PENDING trong **payments**,\ntra cứu trạng thái với payOS / SePay;
+  if (Đã trả tiền?) then (có)
+    :Cập nhật **payments** và **appointments**\nthành đã thanh toán;
+  endif
+  :Đọc lại chi tiết lịch hẹn;
+endif
 :Hiển thị chi tiết;
 stop
 @enduml
