@@ -463,6 +463,7 @@ export function DataTable({
   minWidth = 720,
   scrollKey,
   busy = false,
+  fitViewport = false,
 }: {
   children: ReactNode;
   minWidth?: number;
@@ -470,11 +471,30 @@ export function DataTable({
   scrollKey?: unknown;
   /** Đang tải lại theo bộ lọc mới: giữ nguyên hàng tên cột, chỉ làm mờ phần dữ liệu và hiện thanh tải */
   busy?: boolean;
+  /**
+   * Khung bảng cao vừa phần còn lại của màn hình (chừa chỗ cho thanh phân trang bên dưới),
+   * để không phải cuộn cả trang: các dòng cuộn bên trong, hàng tên cột luôn nằm yên trên đầu.
+   */
+  fitViewport?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [fitHeight, setFitHeight] = useState<number | null>(null);
   useEffect(() => {
     box.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
+  useEffect(() => {
+    if (!fitViewport) return;
+    // 96px: thanh phân trang (~60px) cộng lề dưới trang
+    const measure = () => {
+      const el = box.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setFitHeight(Math.max(280, window.innerHeight - top - 96));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [fitViewport]);
   return (
     <div className="relative -mx-4 md:-mx-6" aria-busy={busy}>
       {/* overscroll-contain: cuộn tới cuối bảng thì trang bên ngoài không cuộn theo
@@ -487,6 +507,7 @@ export function DataTable({
           "[&_tbody]:transition-opacity [&_tbody]:duration-200 [&_tbody]:ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:[&_tbody]:transition-none",
           busy && "[&_tbody]:pointer-events-none [&_tbody]:opacity-40",
         )}
+        style={fitHeight !== null ? { maxHeight: fitHeight } : undefined}
       >
         {/* border-separate để hàng tiêu đề sticky giữ được nền và viền khi cuộn */}
         <table

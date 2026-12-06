@@ -1,5 +1,6 @@
 import { PawPrint } from "lucide-react";
-import { Badge } from "@/FE/components/ui/badge";
+import type { ReactNode } from "react";
+import { cn } from "@/FE/lib/utils";
 import { Card, CardContent } from "@/FE/components/ui/card";
 import { type AppointmentStatus, type StaffAppointmentDetail } from "@/FE/types";
 import { formatVND } from "@/FE/lib/format";
@@ -36,12 +37,25 @@ export function AppointmentSummaryCards({
   return (
     <>
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Chủ sở hữu</p>
-          <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
-          <p className="mt-1 text-sm text-slate-700">
-            {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
-          </p>
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Chủ sở hữu
+            </p>
+            <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
+            <p className="mt-1 text-sm text-slate-700">
+              {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
+            </p>
+          </div>
+          {/* Tổng số tiền của lịch hẹn: thông tin chung, tách khỏi ô trạng thái thanh toán */}
+          <div className="shrink-0 rounded-2xl bg-secondary px-5 py-3 sm:text-right">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Tổng số tiền
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-950">
+              {formatVND(detail.total_amount)}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -129,58 +143,62 @@ export function AppointmentSummaryCards({
       </Card>
 
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Thanh toán
-            </p>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <Badge
-                variant="outline"
-                className={`px-3 py-1 text-sm ${
-                  detail.payment_status === "PAID"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                    : "border-amber-200 bg-amber-50 text-amber-900"
-                }`}
-              >
-                {PAYMENT_STATUS_LABEL[detail.payment_status]}
-              </Badge>
-              <span className="text-2xl font-bold tracking-tight text-slate-950">
-                {formatVND(detail.total_amount)}
-              </span>
-            </div>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Ngày giờ khám
-            </p>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+        <CardContent className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
+          <StatusBox label="Thanh toán">
+            <StatusTag
+              className={
+                detail.payment_status === "PAID"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }
+            >
+              {PAYMENT_STATUS_LABEL[detail.payment_status]}
+            </StatusTag>
+          </StatusBox>
+          <StatusBox label="Ngày giờ khám">
+            <StatusTag className="border-slate-300 bg-card text-slate-900">
               {formatDateTimeVi(detail.start_at)}
-            </p>
+            </StatusTag>
             {showDoctorName && (
-              <p className="mt-2 text-sm text-slate-700">Bác sĩ: BS. {detail.doctor_name}</p>
+              <p className="mt-2 text-sm text-slate-700">BS. {detail.doctor_name}</p>
             )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Check-in</p>
-            <div className="mt-3">
-              <Badge variant="outline" className={CHECK_IN_TONE(detail.status)}>
-                {CHECK_IN_LABEL(detail.status)}
-              </Badge>
-            </div>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Trạng thái khám
-            </p>
-            <div className="mt-3">
-              <Badge variant="outline" className={EXAM_TONE[detail.status]}>
-                {EXAM_STATUS_LABEL[detail.status]}
-              </Badge>
-            </div>
-          </div>
+          </StatusBox>
+          <StatusBox label="Check-in">
+            <StatusTag className={CHECK_IN_TONE(detail.status)}>
+              {CHECK_IN_LABEL(detail.status)}
+            </StatusTag>
+          </StatusBox>
+          <StatusBox label="Trạng thái khám">
+            <StatusTag className={EXAM_TONE[detail.status]}>
+              {EXAM_STATUS_LABEL[detail.status]}
+            </StatusTag>
+          </StatusBox>
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** Một ô trạng thái: nhãn in hoa phía trên, giá trị bên dưới */
+function StatusBox({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</p>
+      <div className="mt-3">{children}</div>
+    </div>
+  );
+}
+
+/** Nhãn trạng thái dùng chung cho cả 4 ô: cùng cỡ chữ, độ đậm, khung */
+function StatusTag({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-semibold tabular-nums",
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }

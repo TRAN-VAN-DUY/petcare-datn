@@ -113,26 +113,14 @@ export function NursePaymentTab({
     <div className="space-y-6">
       <NurseTabHeading eyebrow="Thanh toán tại quầy" title="Chờ thanh toán" />
 
-      <Panel bodyClassName="flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
+      <Panel bodyClassName="flex flex-wrap items-center gap-2">
         <SearchBox
           value={search}
           onChange={onSearchChange}
           label="Tìm lịch chờ thanh toán"
           placeholder="Tìm theo tên thú cưng hoặc chủ"
-          className="min-w-0 flex-1"
+          className="min-w-[16rem] flex-1"
         />
-        {/* Tổng tiền theo bộ lọc đang chọn */}
-        <p
-          aria-live="polite"
-          className="flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-xl bg-warning/10 px-4 text-sm ring-1 ring-warning/30"
-        >
-          <span className="text-muted-foreground">
-            Cần thu <span className="tabular-nums">({rows.length})</span>
-          </span>
-          <span className="font-display text-base font-bold tabular-nums">{formatVND(total)}</span>
-        </p>
-        <ClearFiltersButton active={filtered} onClear={clear} />
-        <div className="hidden basis-full xl:block" aria-hidden />
         <DoctorFilter
           id="nurse-payment-doctor"
           value={doctor}
@@ -145,6 +133,17 @@ export function NursePaymentTab({
           to={range.to}
           onChange={setRange}
         />
+        {/* Tổng tiền theo bộ lọc đang chọn */}
+        <p
+          aria-live="polite"
+          className="flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-xl bg-warning/10 px-4 text-sm ring-1 ring-warning/30"
+        >
+          <span className="text-muted-foreground">
+            Cần thu <span className="tabular-nums">({rows.length})</span>
+          </span>
+          <span className="font-display text-base font-bold tabular-nums">{formatVND(total)}</span>
+        </p>
+        <ClearFiltersButton active={filtered} onClear={clear} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -154,7 +153,7 @@ export function NursePaymentTab({
           <ErrorBlock />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={980} scrollKey={paged.page}>
+            <DataTable minWidth={980} scrollKey={paged.page} fitViewport>
               <thead>
                 <tr>
                   <th className={sttThClass}>STT</th>

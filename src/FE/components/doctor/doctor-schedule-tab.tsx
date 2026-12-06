@@ -46,13 +46,6 @@ export function DoctorScheduleTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[24px] border border-slate-200 bg-card p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px] sm:p-6">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Lịch làm việc</p>
-        <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-          Thời khóa biểu
-        </h2>
-      </div>
-
       {/* Thanh lọc trải hết chiều ngang: tuần | về tuần này | in | đăng kí nghỉ */}
       <Panel bodyClassName="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center">
         <WeekSelect monday={scheduleMonday} setMonday={setScheduleMonday} />

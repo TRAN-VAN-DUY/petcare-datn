@@ -4,7 +4,6 @@ import {
   ClearFiltersButton,
   DataTable,
   ErrorBlock,
-  FilterChips,
   LoadingBlock,
   Pagination,
   Panel,
@@ -36,6 +35,7 @@ import {
   AppointmentStatusPill,
   DateRangeFilter,
   DoctorFilter,
+  NurseSelect,
   OwnerCell,
   PaymentStatusPill,
   PetCell,
@@ -103,42 +103,43 @@ export function NurseAppointmentsTab({
     <div className="space-y-6">
       <NurseTabHeading eyebrow="Lịch hẹn khám bệnh" title="Lịch hẹn của tất cả bệnh nhân" />
 
-      <Panel bodyClassName="space-y-4">
-        <div className="flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
-          <SearchBox
-            value={filters.search}
-            onChange={(search) => set({ search })}
-            label="Tìm lịch hẹn"
-            placeholder="Tìm theo tên thú cưng hoặc chủ"
-            className="min-w-0 flex-1"
-          />
-          <ClearFiltersButton active={!isDefault} onClear={reset} />
-          <div className="hidden basis-full xl:block" aria-hidden />
-          <DoctorFilter
-            id="nurse-appointment-doctor"
-            value={filters.doctor}
-            onChange={(doctor) => set({ doctor })}
-            doctors={doctorsOf(sorted)}
-          />
-          <DateRangeFilter
-            idPrefix="nurse-appointment"
-            from={filters.from}
-            to={filters.to}
-            onChange={(range) => set(range)}
-          />
-        </div>
-        <FilterChips
+      {/* Bộ lọc nằm cùng hàng, bên phải ô tìm kiếm; màn hẹp thì tự xuống dòng */}
+      <Panel bodyClassName="flex flex-wrap items-center gap-2">
+        <SearchBox
+          value={filters.search}
+          onChange={(search) => set({ search })}
+          label="Tìm lịch hẹn"
+          placeholder="Tìm theo tên thú cưng hoặc chủ"
+          className="min-w-[16rem] flex-1"
+        />
+        <DoctorFilter
+          id="nurse-appointment-doctor"
+          value={filters.doctor}
+          onChange={(doctor) => set({ doctor })}
+          doctors={doctorsOf(sorted)}
+        />
+        <NurseSelect
+          id="nurse-appointment-status"
           label="Lọc theo trạng thái"
           value={filters.status}
           onChange={(status) => set({ status })}
-          options={[
-            { value: "all", label: `Tất cả (${base.length})` },
-            ...(Object.keys(APPOINTMENT_STATUS_LABEL) as AppointmentStatus[]).map((key) => ({
-              value: key as string,
-              label: `${APPOINTMENT_STATUS_LABEL[key]} (${countOf(key)})`,
-            })),
-          ]}
+          className="w-full sm:w-52"
+        >
+          <option value="all">Mọi trạng thái ({base.length})</option>
+          {(Object.keys(APPOINTMENT_STATUS_LABEL) as AppointmentStatus[]).map((key) => (
+            <option key={key} value={key}>
+              {APPOINTMENT_STATUS_LABEL[key]} ({countOf(key)})
+            </option>
+          ))}
+        </NurseSelect>
+        <DateRangeFilter
+          idPrefix="nurse-appointment"
+          from={filters.from}
+          to={filters.to}
+          onChange={(range) => set(range)}
         />
+        {/* Xoá bộ lọc: về mặc định là lịch hẹn tuần này */}
+        <ClearFiltersButton active={!isDefault} onClear={reset} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -148,7 +149,7 @@ export function NurseAppointmentsTab({
           <ErrorBlock />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={1100} scrollKey={paged.page}>
+            <DataTable minWidth={1100} scrollKey={paged.page} fitViewport>
               <thead>
                 <tr>
                   <th className={sttThClass}>STT</th>

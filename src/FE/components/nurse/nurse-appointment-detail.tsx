@@ -1,4 +1,15 @@
-import { ArrowLeft, LogIn, Wallet } from "lucide-react";
+import { ArrowLeft, ClipboardList, LogIn, Wallet } from "lucide-react";
+import {
+  DataTable,
+  Panel,
+  SttCell,
+  TableEmptyRow,
+  sttThClass,
+  tdClass,
+  thClass,
+  trClass,
+} from "@/FE/components/admin/admin-ui";
+import { cn } from "@/FE/lib/utils";
 import { AppointmentSummaryCards } from "@/FE/components/doctor/appointment-summary-cards";
 import { type AppointmentActions } from "@/FE/components/nurse/appointment-card";
 import { Button } from "@/FE/components/ui/button";
@@ -96,30 +107,68 @@ export function NurseAppointmentDetail({
             </Card>
           )}
 
-          <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-            <CardContent className="space-y-4 p-5 sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Dịch vụ
-              </p>
-              {detail.services.length === 0 ? (
-                <p className="text-sm text-slate-700">Lịch hẹn chưa có dịch vụ nào.</p>
-              ) : (
-                <ul className="divide-y divide-slate-200">
-                  {detail.services.map((service) => (
-                    <li
-                      key={service.id}
-                      className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <span className="font-medium text-slate-950">{service.service_name}</span>
-                      <span className="text-sm text-slate-700">
-                        {service.duration_minutes} phút · {formatVND(service.price)}
-                      </span>
-                    </li>
+          {/* Danh sách dịch vụ: bảng như trang admin, dòng cuối là tổng cộng */}
+          <Panel title="Dịch vụ" bodyClassName="p-0 md:p-0">
+            <div className="px-4 md:px-6">
+              <DataTable minWidth={560}>
+                <thead>
+                  <tr>
+                    <th className={sttThClass}>STT</th>
+                    <th className={thClass}>Dịch vụ</th>
+                    <th className={cn(thClass, "text-right")}>Thời lượng</th>
+                    <th className={cn(thClass, "text-right")}>Đơn giá</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.services.length === 0 && (
+                    <TableEmptyRow
+                      colSpan={4}
+                      icon={ClipboardList}
+                      title="Lịch hẹn chưa có dịch vụ nào"
+                    />
+                  )}
+                  {detail.services.map((service, i) => (
+                    <tr key={service.id} className={trClass}>
+                      <SttCell n={i + 1} />
+                      <td className={cn(tdClass, "font-medium")}>{service.service_name}</td>
+                      <td className={cn(tdClass, "text-right tabular-nums")}>
+                        {service.duration_minutes} phút
+                      </td>
+                      <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>
+                        {formatVND(service.price)}
+                      </td>
+                    </tr>
                   ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                  {detail.services.length > 0 && (
+                    <tr>
+                      <td
+                        colSpan={2}
+                        className={cn(tdClass, "border-b-0 text-right font-semibold")}
+                      >
+                        Tổng cộng
+                      </td>
+                      <td
+                        className={cn(
+                          tdClass,
+                          "border-b-0 text-right tabular-nums text-muted-foreground",
+                        )}
+                      >
+                        {detail.services.reduce((sum, sv) => sum + sv.duration_minutes, 0)} phút
+                      </td>
+                      <td
+                        className={cn(
+                          tdClass,
+                          "border-b-0 text-right font-display text-base font-bold tabular-nums",
+                        )}
+                      >
+                        {formatVND(detail.total_amount)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </DataTable>
+            </div>
+          </Panel>
 
           <NurseDetailActions detail={detail} actions={actions} />
         </>

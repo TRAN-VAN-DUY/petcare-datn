@@ -112,7 +112,7 @@ export function DoctorAppointmentsTab({
           <ErrorBlock />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={900} scrollKey={paged.page}>
+            <DataTable minWidth={900} scrollKey={paged.page} fitViewport>
               <thead>
                 <tr>
                   <th className={sttThClass}>STT</th>

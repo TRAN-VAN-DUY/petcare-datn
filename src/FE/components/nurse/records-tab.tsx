@@ -84,16 +84,14 @@ export function NurseRecordsTab({
     <div className="space-y-6">
       <NurseTabHeading eyebrow="Hồ sơ thú cưng" title="Hồ sơ bệnh án" />
 
-      <Panel bodyClassName="flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
+      <Panel bodyClassName="flex flex-wrap items-center gap-2">
         <SearchBox
           value={filter.search}
           onChange={(search) => set({ search })}
           label="Tìm hồ sơ bệnh án"
           placeholder="Tìm theo tên thú cưng hoặc chủ"
-          className="min-w-0 flex-1"
+          className="min-w-[16rem] flex-1"
         />
-        <ClearFiltersButton active={filtered} onClear={() => setFilter(emptyRecordFilter)} />
-        <div className="hidden basis-full xl:block" aria-hidden />
         <DoctorFilter
           id="nurse-record-doctor"
           value={filter.doctor}
@@ -106,6 +104,7 @@ export function NurseRecordsTab({
           to={filter.to}
           onChange={(range) => set(range)}
         />
+        <ClearFiltersButton active={filtered} onClear={() => setFilter(emptyRecordFilter)} />
       </Panel>
 
       <Panel bodyClassName="p-0 md:p-0">
@@ -115,7 +114,7 @@ export function NurseRecordsTab({
           <ErrorBlock />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={860} scrollKey={paged.page}>
+            <DataTable minWidth={860} scrollKey={paged.page} fitViewport>
               <thead>
                 <tr>
                   <th className={sttThClass}>STT</th>

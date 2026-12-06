@@ -67,8 +67,8 @@ export function AppointmentRecordForm({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ khám bệnh</p>
+      {/* Nút quay lại luôn ở bên trái */}
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           asChild
           variant="secondary"
@@ -79,6 +79,7 @@ export function AppointmentRecordForm({
             Quay lại danh sách
           </Link>
         </Button>
+        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ khám bệnh</p>
       </div>
 
       <AppointmentSummaryCards detail={detail} />

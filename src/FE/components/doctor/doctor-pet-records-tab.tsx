@@ -98,7 +98,7 @@ export function DoctorPetRecordsTab({
           <ErrorBlock />
         ) : (
           <div className="px-4 md:px-6">
-            <DataTable minWidth={760} scrollKey={paged.page}>
+            <DataTable minWidth={760} scrollKey={paged.page} fitViewport>
               <thead>
                 <tr>
                   <th className={sttThClass}>STT</th>

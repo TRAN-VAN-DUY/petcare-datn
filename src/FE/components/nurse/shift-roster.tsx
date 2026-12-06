@@ -65,18 +65,14 @@ export function ShiftRoster({
       {/* Chú thích */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 text-xs text-muted-foreground md:px-6">
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-sm bg-card ring-1 ring-border" aria-hidden /> Có làm
+          <span className="size-3 rounded-sm bg-card ring-1 ring-border" aria-hidden /> Ca làm
         </span>
         <span className="inline-flex items-center gap-2">
           <span
             className="size-3 rounded-sm bg-destructive/15 ring-1 ring-destructive/40"
             aria-hidden
           />{" "}
-          Nghỉ phép
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-sm bg-surface-2 ring-1 ring-border" aria-hidden /> Không
-          có ca
+          Nghỉ (ngoài lịch làm việc hoặc nghỉ phép)
         </span>
         <span>Bấm vào một ô để xem thời khoá biểu của bác sĩ đó.</span>
       </div>
@@ -210,16 +206,15 @@ export function ShiftRoster({
                         <button
                           type="button"
                           onClick={() => onPick(doc.doctorId)}
-                          aria-label={`${label}: ${onLeave ? "nghỉ phép" : hours ? `làm ${toHHMM(hours[0]!)}–${toHHMM(hours[1]!)}, ${count} lịch hẹn` : "không có ca"}`}
+                          aria-label={`${label}: ${onLeave ? "nghỉ phép" : hours ? `làm ${toHHMM(hours[0]!)}–${toHHMM(hours[1]!)}, ${count} lịch hẹn` : "nghỉ"}`}
                           className={cn(
                             "flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-lg px-2 py-1 text-left transition-colors",
                             instant,
                             focusRing,
-                            onLeave
+                            // Chỉ hai trạng thái: có ca (trắng) hoặc nghỉ (đỏ)
+                            onLeave || !hours
                               ? "bg-destructive/12 text-destructive ring-1 ring-destructive/35 hover:bg-destructive/18"
-                              : hours
-                                ? "bg-card ring-1 ring-border hover:bg-accent hover:ring-primary/40"
-                                : "bg-surface-2/70 text-muted-foreground hover:bg-surface-2",
+                              : "bg-card ring-1 ring-border hover:bg-accent hover:ring-primary/40",
                           )}
                         >
                           {onLeave ? (
@@ -242,7 +237,10 @@ export function ShiftRoster({
                               </span>
                             </>
                           ) : (
-                            <span className="text-xs">Không có ca</span>
+                            <span className="inline-flex items-center gap-1 text-xs font-bold">
+                              <CalendarOff className="size-3.5" aria-hidden />
+                              Nghỉ
+                            </span>
                           )}
                         </button>
                       </td>

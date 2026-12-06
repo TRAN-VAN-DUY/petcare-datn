@@ -13,8 +13,6 @@ import {
   SunMedium,
   UserRoundCheck,
 } from "lucide-react";
-import heroPets from "@/FE/assets/hero-pets.jpg";
-import petVet from "@/FE/assets/pet-vet.jpg";
 import { CountUp } from "@/FE/components/doctor/count-up";
 import {
   shiftLabels,
@@ -26,7 +24,7 @@ import { Button } from "@/FE/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/FE/components/ui/card";
 import { formatDateTime } from "@/FE/lib/format";
 
-// Tab Trang chủ: ảnh, số liệu tổng, hướng dẫn, lịch sắp tới, nghỉ phép và thao tác nhanh.
+// Tab Trang chủ: số liệu tổng, hướng dẫn, lịch sắp tới, nghỉ phép và thao tác nhanh.
 export function DoctorHomeTab({
   overview: { queue, summary, workDayMap, leaveRequests, todayKey, todayCount },
   appointmentsLoading,
@@ -52,34 +50,6 @@ export function DoctorHomeTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2" data-reveal>
-        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
-          <img
-            src={heroPets}
-            alt="Chó Golden Retriever và mèo tabby ngồi cạnh nhau trên nền tối"
-            width={1600}
-            height={1104}
-            className="aspect-[16/10] w-full object-cover dr-zoom"
-          />
-          <figcaption className="p-4 text-sm text-slate-700">
-            Mỗi bé cưng đều được theo dõi và chăm sóc riêng tại PetCare Clinic.
-          </figcaption>
-        </figure>
-        <figure className="overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-[0_8px_24px_rgba(15,23,42,0.03)] sm:rounded-[28px]">
-          <img
-            src={petVet}
-            alt="Bác sĩ đang kiểm tra miệng một chú chó con Golden Retriever"
-            width={768}
-            height={512}
-            loading="lazy"
-            className="aspect-[16/10] w-full object-cover dr-zoom"
-          />
-          <figcaption className="p-4 text-sm text-slate-700">
-            Khám tổng quát, tiêm phòng và tái khám được sắp xếp theo lịch hẹn.
-          </figcaption>
-        </figure>
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-reveal>
         <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_8px_20px_rgba(15,23,42,0.03)] dr-lift">
           <CardHeader className="pb-2">
