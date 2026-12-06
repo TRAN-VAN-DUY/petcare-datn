@@ -381,5 +381,9 @@ export type LeaveRequest = {
   status: LeaveStatus;
   reject_reason?: string | null;
   hasAppointments?: boolean;
+  /** Tuần đó bác sĩ có quá 1 buổi nghỉ chưa bị từ chối (vượt quy định) */
+  overWeeklyLimit?: boolean;
+  /** Số buổi nghỉ chưa bị từ chối của bác sĩ trong cùng tuần */
+  week_count?: number;
   created_at?: string;
 };

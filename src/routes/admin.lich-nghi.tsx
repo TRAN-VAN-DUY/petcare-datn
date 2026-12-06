@@ -148,6 +148,7 @@ function LeavesPage() {
                 {paged.items.map((l, i) => {
                   const date = l.leave_date.slice(0, 10);
                   const clash = l.hasAppointments && l.status !== "REJECTED";
+                  const overLimit = l.overWeeklyLimit && l.status !== "REJECTED";
                   return (
                     <tr key={l.id} className={trClass}>
                       <SttCell n={paged.offset + i + 1} />
@@ -172,6 +173,13 @@ function LeavesPage() {
                         {l.reject_reason && (
                           <p className="mt-1 text-xs text-destructive">
                             Lý do từ chối: {l.reject_reason}
+                          </p>
+                        )}
+                        {overLimit && (
+                          <p className="mt-1 flex items-start gap-1.5 text-xs text-warning">
+                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                            Bác sĩ đã đăng ký {l.week_count ?? "hơn 1"} buổi nghỉ trong tuần này,
+                            vượt quy định 1 buổi mỗi tuần.
                           </p>
                         )}
                         {clash && (
@@ -209,7 +217,9 @@ function LeavesPage() {
                             <AdminButton
                               icon={Check}
                               loading={busyId === l.id}
-                              onClick={() => (clash ? setApproving(l) : void review(l, "APPROVED"))}
+                              onClick={() =>
+                                clash || overLimit ? setApproving(l) : void review(l, "APPROVED")
+                              }
                             >
                               Duyệt
                             </AdminButton>
@@ -230,7 +240,11 @@ function LeavesPage() {
         <AdminDialog
           open
           onOpenChange={(o) => !o && setApproving(null)}
-          title="Duyệt đơn nghỉ và hủy lịch hẹn"
+          title={
+            approving.hasAppointments
+              ? "Duyệt đơn nghỉ và hủy lịch hẹn"
+              : "Duyệt đơn nghỉ vượt quy định"
+          }
           description={`${approving.doctor_name} · ${formatApiDate(approving.leave_date)} · ${LEAVE_SESSION[approving.session] ?? ""}`}
           footer={
             <>
@@ -242,16 +256,25 @@ function LeavesPage() {
                 loading={busyId === approving.id}
                 onClick={() => void review(approving, "APPROVED")}
               >
-                Duyệt và hủy lịch
+                {approving.hasAppointments ? "Duyệt và hủy lịch" : "Vẫn duyệt"}
               </AdminButton>
             </>
           }
         >
-          <p className="text-sm leading-6">
-            Buổi này bác sĩ đã có lịch hẹn của khách. Khi duyệt, mọi lịch hẹn chưa khám trong buổi
-            sẽ tự hủy với lý do <b>Bác sĩ bận việc đột xuất</b>. Hệ thống gửi email và thông báo
-            chuông tới từng khách; lịch đã thanh toán sẽ được phòng khám liên hệ hoàn tiền.
-          </p>
+          {approving.overWeeklyLimit && (
+            <p className="mb-3 flex items-start gap-2 text-sm leading-6 text-warning">
+              <AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden />
+              Bác sĩ đã đăng ký {approving.week_count ?? "hơn 1"} buổi nghỉ trong tuần này, vượt quy
+              định 1 buổi mỗi tuần. Duyệt thì tất cả các buổi đã duyệt đều được tính là ngày nghỉ.
+            </p>
+          )}
+          {approving.hasAppointments && (
+            <p className="text-sm leading-6">
+              Buổi này bác sĩ đã có lịch hẹn của khách. Khi duyệt, mọi lịch hẹn chưa khám trong buổi
+              sẽ tự hủy với lý do <b>Bác sĩ bận việc đột xuất</b>. Hệ thống gửi email và thông báo
+              chuông tới từng khách; lịch đã thanh toán sẽ được phòng khám liên hệ hoàn tiền.
+            </p>
+          )}
         </AdminDialog>
       )}
 

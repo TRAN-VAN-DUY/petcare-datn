@@ -156,29 +156,40 @@ export function Timetable({
               onClick={() => setMonday((m) => addDaysIso(m, -7))}
             />
           </div>
-          {days.map((d) => (
-            <div
-              key={d.wd}
-              className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 border-r border-primary-foreground/15 px-2 py-2 text-sm font-semibold leading-tight text-primary-foreground",
-                d.date === today
-                  ? "bg-[color-mix(in_oklab,var(--color-primary)_72%,black)]"
-                  : "bg-primary",
-              )}
-            >
-              {WEEKDAY_LABEL[d.wd]}
-              <span
+          {days.map((d) => {
+            // Mọi buổi nghỉ đã duyệt trong ngày (kể cả khi Admin duyệt quá 1 buổi mỗi tuần)
+            const headLeaves = leaves.filter((l) => l.leave_date.slice(0, 10) === d.date);
+            return (
+              <div
+                key={d.wd}
                 className={cn(
-                  "rounded-full px-2 text-xs tabular-nums",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 border-r border-primary-foreground/15 px-2 py-2 text-sm font-semibold leading-tight text-primary-foreground",
                   d.date === today
-                    ? "bg-primary-foreground font-semibold text-primary"
-                    : "font-normal text-primary-foreground/75",
+                    ? "bg-[color-mix(in_oklab,var(--color-primary)_72%,black)]"
+                    : "bg-primary",
                 )}
               >
-                {d.date === today ? `Hôm nay · ${shortDate(d.date)}` : shortDate(d.date)}
-              </span>
-            </div>
-          ))}
+                {WEEKDAY_LABEL[d.wd]}
+                <span
+                  className={cn(
+                    "rounded-full px-2 text-xs tabular-nums",
+                    d.date === today
+                      ? "bg-primary-foreground font-semibold text-primary"
+                      : "font-normal text-primary-foreground/75",
+                  )}
+                >
+                  {d.date === today ? `Hôm nay · ${shortDate(d.date)}` : shortDate(d.date)}
+                </span>
+                {headLeaves.length > 0 && (
+                  <span className="rounded-full bg-destructive px-2 text-[11px] font-semibold text-destructive-foreground">
+                    {headLeaves.length >= 2
+                      ? "Nghỉ cả ngày"
+                      : `Nghỉ ${(LEAVE_SESSION[headLeaves[0]!.session] ?? headLeaves[0]!.session).toLowerCase()}`}
+                  </span>
+                )}
+              </div>
+            );
+          })}
           <div className="flex items-center justify-center bg-primary">
             <IconButton
               icon={ArrowRight}
@@ -227,7 +238,7 @@ export function Timetable({
                   return (
                     <div
                       key={l.session}
-                      className="absolute inset-x-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs font-semibold text-warning"
+                      className="absolute inset-x-1 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-xs font-semibold text-destructive"
                       style={{ top: px(from) + 2, height: px(to) - px(from) - 4 }}
                     >
                       Nghỉ {(LEAVE_SESSION[l.session] ?? l.session).toLowerCase()}
