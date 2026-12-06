@@ -17,6 +17,7 @@ import { AppointmentDetailView } from "@/FE/components/customer/appointment-hist
 import { DetailNav } from "@/FE/components/detail-nav";
 import {
   RebookAppointmentButton,
+  canBookForOtherPet,
   canRebookAppointment,
 } from "@/FE/components/customer/rebook-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
@@ -365,6 +366,15 @@ function AppointmentContent({ appt: a }: { appt: AppointmentDetail }) {
                 ngày, giờ và bác sĩ.
               </p>
               <RebookAppointmentButton appt={a} variant="default" className="shrink-0" />
+            </div>
+          )}
+          {canBookForOtherPet(a) && (
+            <div className="mt-6 flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-[65ch] text-sm text-muted-foreground">
+                Bé cưng khác cũng cần các dịch vụ này? Chúng tôi điền sẵn dịch vụ, bạn chọn bé, ngày
+                giờ và bác sĩ.
+              </p>
+              <RebookAppointmentButton appt={a} otherPet className="shrink-0" />
             </div>
           )}
         </section>

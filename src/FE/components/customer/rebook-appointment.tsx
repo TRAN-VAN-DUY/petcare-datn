@@ -13,6 +13,11 @@ export function canRebookAppointment(appt: Appointment): boolean {
   return appt.status === "COMPLETED" || appt.status === "CANCELLED";
 }
 
+/** Lịch sắp tới (chưa khám xong, chưa hủy): cho đặt cùng dịch vụ cho một bé cưng khác */
+export function canBookForOtherPet(appt: Appointment): boolean {
+  return appt.status === "BOOKED" || appt.status === "CHECKED_IN" || appt.status === "IN_PROGRESS";
+}
+
 /**
  * Nút "Đặt lại lịch hẹn": mở form Đặt lịch với các dịch vụ và bé cưng của lịch cũ.
  * Ngày, giờ, bác sĩ để trống cho khách chọn lại. Không thêm dịch vụ vào Dịch vụ đã chọn.
@@ -22,11 +27,14 @@ export function RebookAppointmentButton({
   appt,
   className,
   variant = "outline",
+  otherPet = false,
 }: {
   appt: Appointment | AppointmentDetail;
   className?: string;
   /** "default": nút chính màu xanh chủ đạo (trang chi tiết); "outline": nút phụ trong danh sách */
   variant?: "default" | "outline";
+  /** Đặt cùng dịch vụ cho bé cưng khác: không điền sẵn bé của lịch cũ */
+  otherPet?: boolean;
 }) {
   const navigate = useNavigate();
   const fetchAppointment = useFetchMyAppointment();
@@ -54,7 +62,10 @@ export function RebookAppointmentButton({
       void navigate({ to: "/dich-vu" });
       return;
     }
-    void navigate({ to: "/dat-lich", search: { services, petId: detail.pet_id } });
+    void navigate({
+      to: "/dat-lich",
+      search: otherPet ? { services } : { services, petId: detail.pet_id },
+    });
   };
 
   return (
@@ -76,7 +87,7 @@ export function RebookAppointmentButton({
       ) : (
         <CalendarSync className="size-4" aria-hidden />
       )}
-      Đặt lại lịch hẹn
+      {otherPet ? "Đặt cho bé khác" : "Đặt lại lịch hẹn"}
     </Button>
   );
 }

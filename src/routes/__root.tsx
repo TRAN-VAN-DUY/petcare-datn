@@ -14,7 +14,7 @@ import { startPublicCache } from "@/FE/lib/public-cache";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
-import { AuthProvider, staffPortalPath, useAuth } from "@/FE/hooks/useAuth";
+import { AuthProvider, staffPortalPath, useAuth, useRememberedPortal } from "@/FE/hooks/useAuth";
 import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
 import { SiteHeader } from "@/FE/components/layout/site-header";
 import { AnnouncementBar } from "@/FE/components/layout/announcement-bar";
@@ -162,13 +162,16 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * Bác sĩ, y tá chỉ dùng cổng của mình: mở bất kỳ trang nào của khách (trang chủ, dịch vụ, đặt lịch...)
- * thì chuyển ngay về /bac-si hoặc /y-ta, không hiện trang khách.
+ * Admin, bác sĩ, y tá chỉ dùng cổng của mình: mở bất kỳ trang nào của khách (trang chủ, dịch vụ, đặt lịch...)
+ * thì chuyển ngay về /admin, /bac-si hoặc /y-ta, không hiện trang khách.
+ * Trong lúc chờ API kiểm tra đăng nhập, dùng vai trò đã nhớ của lần trước để chuyển luôn (không thấy trang chủ chớp lên).
  */
 function CustomerSiteGate({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
-  const portal = staffPortalPath(user);
+  const rememberedPortal = useRememberedPortal();
+  // Đã có kết quả từ API thì theo kết quả đó (phiên hết hạn thì hiện lại trang khách)
+  const portal = loading ? (staffPortalPath(user) ?? rememberedPortal) : staffPortalPath(user);
   useEffect(() => {
     if (portal) void navigate({ to: portal, replace: true });
   }, [portal, navigate]);

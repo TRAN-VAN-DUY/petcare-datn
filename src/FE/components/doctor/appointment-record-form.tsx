@@ -32,8 +32,9 @@ export function AppointmentRecordForm({
   );
 
   const isDone = detail.status === "COMPLETED";
-  const editable =
-    detail.status === "BOOKED" || detail.status === "CHECKED_IN" || detail.status === "IN_PROGRESS";
+  // Chỉ ghi hồ sơ sau khi y tá đã check-in (khách đã tới quầy)
+  const notCheckedIn = detail.status === "BOOKED";
+  const editable = detail.status === "CHECKED_IN" || detail.status === "IN_PROGRESS";
   const allChecked = detail.services.length > 0 && doneIds.length === detail.services.length;
   const remainingStages = detail.services.length - doneIds.length;
 
@@ -82,7 +83,7 @@ export function AppointmentRecordForm({
         <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ khám bệnh</p>
       </div>
 
-      <AppointmentSummaryCards detail={detail} />
+      <AppointmentSummaryCards detail={detail} showTotal />
 
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -92,6 +93,15 @@ export function AppointmentRecordForm({
           </Badge>
         </CardHeader>
         <CardContent className="p-5 pt-0 sm:p-6 sm:pt-0">
+          {notCheckedIn && (
+            <p
+              role="status"
+              className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+            >
+              Khách chưa check-in tại quầy. Sau khi y tá check-in, bác sĩ mới đánh dấu dịch vụ và
+              ghi nhận xét để hoàn thành lịch hẹn.
+            </p>
+          )}
           {detail.services.length === 0 && (
             <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-700">
               Lịch hẹn này chưa có dịch vụ nào.
@@ -193,9 +203,11 @@ export function AppointmentRecordForm({
             <p className="text-sm text-slate-700">
               {isDone
                 ? "Lịch hẹn đã hoàn thành."
-                : allChecked
-                  ? "Đã hoàn thành tất cả dịch vụ."
-                  : `Còn ${remainingStages} dịch vụ chưa đánh dấu.`}
+                : notCheckedIn
+                  ? "Khách chưa check-in, chưa thể đánh dấu dịch vụ và ghi hồ sơ."
+                  : allChecked
+                    ? "Đã hoàn thành tất cả dịch vụ."
+                    : `Còn ${remainingStages} dịch vụ chưa đánh dấu.`}
             </p>
             {editable && (
               <div className="flex flex-col gap-2 sm:flex-row">

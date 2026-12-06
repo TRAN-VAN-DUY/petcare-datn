@@ -39,6 +39,9 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+/** Khoá lưu vai trò lần đăng nhập gần nhất (chỉ để chuyển trang sớm, quyền thật vẫn do backend kiểm tra) */
+export const LAST_ROLE_KEY = "petcare-last-role";
+
 function toProfile(u: AuthUser): Profile {
   return {
     id: u.id,
@@ -74,6 +77,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [refreshProfile]);
+
+  // Nhớ vai trò lần đăng nhập gần nhất: mở lại trang thì chuyển ngay về cổng nhân viên, không đợi API
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (user) localStorage.setItem(LAST_ROLE_KEY, user.role);
+      else localStorage.removeItem(LAST_ROLE_KEY);
+    } catch {
+      // trình duyệt chặn lưu trữ thì vẫn chuyển trang sau khi API trả về
+    }
+  }, [user, loading]);
 
   const role = user ? ROLE_MAP[user.role] : null;
   const roles: AppRole[] = role ? [role] : [];
@@ -117,13 +131,31 @@ export function canUseCustomerPages(user: Pick<AuthUser, "role"> | null | undefi
 }
 
 /**
- * Cổng riêng của bác sĩ, y tá. Hai vai trò này chỉ dùng cổng của mình, không xem trang của khách
- * (layout gốc tự chuyển về đây). Vai trò khác trả null.
+ * Cổng riêng của nhân viên: admin, bác sĩ, y tá chỉ dùng trang của mình, không xem trang của khách
+ * (layout gốc tự chuyển về đây). Khách hàng trả null.
  */
 export function staffPortalPath(user: Pick<AuthUser, "role"> | null | undefined) {
+  if (user?.role === "ADMIN") return "/admin" as const;
   if (user?.role === "DOCTOR") return "/bac-si" as const;
   if (user?.role === "NURSE") return "/y-ta" as const;
   return null;
+}
+
+/**
+ * Cổng nhân viên theo vai trò đã nhớ của lần đăng nhập trước (còn token). Dùng để chuyển trang ngay khi mở,
+ * trong lúc chờ API kiểm tra đăng nhập. null nếu không có hoặc là khách hàng.
+ */
+export function useRememberedPortal() {
+  const [portal, setPortal] = useState<ReturnType<typeof staffPortalPath>>(null);
+  useEffect(() => {
+    try {
+      const role = localStorage.getItem(LAST_ROLE_KEY);
+      if (role && tokenStore.get()) setPortal(staffPortalPath({ role: role as Role }));
+    } catch {
+      // không đọc được bộ nhớ trình duyệt thì đợi API như cũ
+    }
+  }, []);
+  return portal;
 }
 
 export function useAuth() {

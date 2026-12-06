@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
 import { CalendarCheck, CalendarPlus, ClipboardList, Search, SearchX, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
-import { Badge } from "@/FE/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -16,6 +15,7 @@ import {
 } from "@/FE/components/customer/cancel-appointment";
 import {
   RebookAppointmentButton,
+  canBookForOtherPet,
   canRebookAppointment,
 } from "@/FE/components/customer/rebook-appointment";
 import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
@@ -83,7 +83,27 @@ const vnWeekday = new Intl.DateTimeFormat("vi-VN", {
 
 // Lưới cột dùng chung cho dòng tên cột và từng dòng lịch hẹn (máy tính)
 const columns =
-  "md:grid md:grid-cols-[96px_minmax(150px,1.1fr)_minmax(110px,0.8fr)_minmax(140px,1fr)_minmax(150px,1fr)_140px] md:items-center md:gap-4";
+  "md:grid md:grid-cols-[76px_minmax(130px,1.1fr)_minmax(90px,0.8fr)_minmax(120px,1fr)_118px_minmax(140px,1fr)_108px_128px] md:items-center md:gap-4";
+
+/** Nhãn trạng thái nhỏ trong bảng: cùng cỡ chữ, khác màu theo trạng thái */
+const pill = (tone: "ok" | "warn" | "info" | "danger" | "muted") =>
+  cn(
+    "inline-flex w-fit items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1",
+    tone === "ok" && "bg-primary/10 text-primary ring-primary/25",
+    tone === "warn" && "bg-warning/12 text-warning ring-warning/30",
+    tone === "info" && "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
+    tone === "danger" && "bg-destructive/10 text-destructive ring-destructive/25",
+    tone === "muted" && "bg-secondary text-muted-foreground ring-border",
+  );
+
+/** Trạng thái khám cho khách: hoàn thành, đang khám, chờ khám, đã hủy */
+const EXAM_LABEL: Record<string, { label: string; tone: Parameters<typeof pill>[0] }> = {
+  BOOKED: { label: "Chờ khám", tone: "muted" },
+  CHECKED_IN: { label: "Chờ khám", tone: "muted" },
+  IN_PROGRESS: { label: "Đang khám", tone: "info" },
+  COMPLETED: { label: "Hoàn thành", tone: "ok" },
+  CANCELLED: { label: "Đã hủy", tone: "danger" },
+};
 
 function MyAppointmentsPage() {
   const { user, loading } = useAuth();
@@ -345,7 +365,9 @@ function MyAppointmentsPage() {
             <span>Ngày giờ</span>
             <span>Bé cưng</span>
             <span>Bác sĩ</span>
+            <span>Check-in</span>
             <span>Thanh toán</span>
+            <span>Khám</span>
             <span className="text-right">Thao tác</span>
           </div>
 
@@ -442,13 +464,8 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         highlighted && "appt-focus z-10 rounded-2xl",
       )}
     >
-      {/* Mã + trạng thái */}
-      <div className="flex flex-wrap items-center gap-1.5 md:flex-col md:items-start">
-        <span className="font-mono text-xs text-muted-foreground">TC{appt.id}</span>
-        <Badge variant={cancelled ? "outline" : "secondary"}>
-          {APPT_STATUS[appt.status] ?? appt.status}
-        </Badge>
-      </div>
+      {/* Mã lịch */}
+      <span className="font-mono text-xs text-muted-foreground">TC{appt.id}</span>
 
       {/* Ngày giờ */}
       <div>
@@ -470,13 +487,44 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         {appt.doctor_name}
       </p>
 
-      <div className="text-sm">
-        <p className="font-semibold tabular-nums">{formatVND(appt.total_amount)}</p>
+      {/* Check-in: khách đã tới quầy chưa */}
+      <p className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground md:hidden">Check-in:</span>
+        {cancelled ? (
+          <span className="text-muted-foreground">—</span>
+        ) : appt.status === "BOOKED" ? (
+          <span className={pill("muted")}>Chưa check-in</span>
+        ) : (
+          <span className={pill("ok")}>Đã check-in</span>
+        )}
+      </p>
+
+      {/* Thanh toán: trạng thái, số tiền, cách thanh toán */}
+      <div className="flex flex-col gap-1 text-sm">
+        {cancelled ? (
+          <span className={pill("muted")}>
+            {PAY_STATUS[appt.payment_status] ?? appt.payment_status}
+          </span>
+        ) : (
+          <span className={pill(appt.payment_status === "PAID" ? "ok" : "warn")}>
+            {PAY_STATUS[appt.payment_status] ?? appt.payment_status}
+          </span>
+        )}
         <p className="text-xs text-muted-foreground">
-          {PAY_METHOD[appt.payment_method] ?? appt.payment_method}
-          {!cancelled && <> · {PAY_STATUS[appt.payment_status] ?? appt.payment_status}</>}
+          <span className="font-semibold tabular-nums text-foreground">
+            {formatVND(appt.total_amount)}
+          </span>{" "}
+          · {PAY_METHOD[appt.payment_method] ?? appt.payment_method}
         </p>
       </div>
+
+      {/* Khám: chờ khám, đang khám, hoàn thành, đã hủy */}
+      <p className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground md:hidden">Khám:</span>
+        <span className={pill(EXAM_LABEL[appt.status]?.tone ?? "muted")}>
+          {EXAM_LABEL[appt.status]?.label ?? APPT_STATUS[appt.status] ?? appt.status}
+        </span>
+      </p>
 
       <div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
         <Button
@@ -496,6 +544,13 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         {canRebookAppointment(appt) && (
           <RebookAppointmentButton
             appt={appt}
+            className="flex-1 whitespace-normal leading-tight md:flex-none"
+          />
+        )}
+        {canBookForOtherPet(appt) && (
+          <RebookAppointmentButton
+            appt={appt}
+            otherPet
             className="flex-1 whitespace-normal leading-tight md:flex-none"
           />
         )}

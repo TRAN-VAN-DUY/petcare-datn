@@ -242,6 +242,8 @@ export const AppointmentService = {
     if (!a) throw notFound('Không tìm thấy lịch hẹn');
     if (a.doctor_id !== doctor.id) throw forbidden('Lịch hẹn không thuộc phân công của bạn');
     if (['CANCELLED', 'COMPLETED'].includes(a.status)) throw badRequest('Lịch hẹn đã kết thúc, không thể cập nhật');
+    // Khách phải được y tá check-in tại quầy rồi bác sĩ mới ghi hồ sơ, đánh dấu dịch vụ
+    if (a.status === 'BOOKED') throw badRequest('Khách chưa check-in, chưa thể ghi hồ sơ khám');
     if (!notes || !notes.trim()) throw badRequest('Vui lòng nhập ghi chú khám chữa bệnh');
     if (weightKg !== undefined && weightKg !== null && weightKg !== '' && !(Number(weightKg) > 0)) {
       throw badRequest('Cân nặng không hợp lệ');

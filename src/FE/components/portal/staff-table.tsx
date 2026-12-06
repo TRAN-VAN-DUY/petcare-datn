@@ -41,12 +41,12 @@ export function NurseSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(fieldClass, "cursor-pointer appearance-none truncate pr-10 font-medium")}
+        className={cn(fieldClass, "cursor-pointer appearance-none truncate pr-11 font-medium")}
       >
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
       />
     </div>
@@ -60,10 +60,10 @@ export function WeekSelect({ monday, setMonday, className }: WeekProps & { class
       <WeekPicker
         monday={monday}
         setMonday={setMonday}
-        className="w-full cursor-pointer appearance-none truncate pr-10 font-medium sm:w-full"
+        className="w-full cursor-pointer appearance-none truncate pr-11 font-medium sm:w-full"
       />
       <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
       />
     </div>

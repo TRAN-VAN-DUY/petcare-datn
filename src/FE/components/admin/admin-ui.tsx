@@ -393,7 +393,7 @@ export function FilterSelect<T extends string>({
         <select
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
-          className={cn(fieldClass, "cursor-pointer appearance-none pr-10 font-semibold")}
+          className={cn(fieldClass, "cursor-pointer appearance-none pr-11 font-semibold")}
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -403,7 +403,7 @@ export function FilterSelect<T extends string>({
           ))}
         </select>
         <ChevronDown
-          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
       </span>
@@ -700,7 +700,7 @@ export function Pagination({ page, pages, size, total, setPage, setSize }: Paged
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
               className={cn(
-                "h-11 w-[88px] cursor-pointer appearance-none rounded-xl border border-input bg-card pl-4 pr-9 text-sm font-semibold tabular-nums text-foreground shadow-xs transition-colors hover:border-primary/50",
+                "h-11 w-24 cursor-pointer appearance-none rounded-xl border border-input bg-card pl-4 pr-10 text-sm font-semibold tabular-nums text-foreground shadow-xs transition-colors hover:border-primary/50",
                 instant,
                 focusRing,
               )}
@@ -712,7 +712,7 @@ export function Pagination({ page, pages, size, total, setPage, setSize }: Paged
               ))}
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
           </span>

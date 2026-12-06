@@ -1,9 +1,9 @@
 import { PawPrint } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/FE/lib/utils";
+import { formatVND } from "@/FE/lib/format";
 import { Card, CardContent } from "@/FE/components/ui/card";
 import { type AppointmentStatus, type StaffAppointmentDetail } from "@/FE/types";
-import { formatVND } from "@/FE/lib/format";
 import { formatDateDMY, GENDER_LABEL, petNeuteredLabel, petWeightLabel } from "@/FE/lib/pet-format";
 import {
   CHECK_IN_LABEL,
@@ -30,32 +30,22 @@ const CHECK_IN_TONE = (status: AppointmentStatus) =>
 export function AppointmentSummaryCards({
   detail,
   showDoctorName = false,
+  showTotal = false,
 }: {
   detail: StaffAppointmentDetail;
   showDoctorName?: boolean;
+  /** Bác sĩ xem hồ sơ khám: hiện tổng số tiền như một mục thông tin */
+  showTotal?: boolean;
 }) {
   return (
     <>
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Chủ sở hữu
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
-            <p className="mt-1 text-sm text-slate-700">
-              {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
-            </p>
-          </div>
-          {/* Tổng số tiền của lịch hẹn: thông tin chung, tách khỏi ô trạng thái thanh toán */}
-          <div className="shrink-0 rounded-2xl bg-secondary px-5 py-3 sm:text-right">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Tổng số tiền
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-950">
-              {formatVND(detail.total_amount)}
-            </p>
-          </div>
+        <CardContent className="p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Chủ sở hữu</p>
+          <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
+          <p className="mt-1 text-sm text-slate-700">
+            {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
+          </p>
         </CardContent>
       </Card>
 
@@ -130,6 +120,16 @@ export function AppointmentSummaryCards({
                 {petNeuteredLabel(detail.pet_is_neutered)}
               </p>
             </div>
+            {showTotal && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Tổng số tiền
+                </p>
+                <p className="mt-1 text-base font-semibold tabular-nums text-slate-950">
+                  {formatVND(detail.total_amount)}
+                </p>
+              </div>
+            )}
             <div className="sm:col-span-2 lg:col-span-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Ghi chú

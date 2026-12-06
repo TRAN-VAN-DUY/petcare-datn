@@ -222,6 +222,21 @@
     border-color: var(--color-border);
   }
 
+  /* Ô chọn mặc định của trình duyệt: thay mũi tên sát mép bằng mũi tên riêng, cách lề phải 16px
+     (bằng lề trái của chữ) và chừa chỗ để chữ không chạm mũi tên. Ô nào đã có mũi tên riêng thì
+     gắn appearance-none và không bị đổi. */
+  select:not(.appearance-none):not([multiple]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c6f69' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.75rem !important;
+  }
+  .dark select:not(.appearance-none):not([multiple]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea49d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
   html {
     scroll-behavior: smooth;
   }

@@ -1,7 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowUpRight,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -237,12 +236,6 @@ export function PortalShell({
                   <Link to={home}>
                     <LayoutDashboard className="size-4" aria-hidden />
                     {name}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="min-h-11 cursor-pointer gap-2">
-                  <Link to="/">
-                    <ArrowUpRight className="size-4" aria-hidden />
-                    Xem trang khách
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

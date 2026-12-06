@@ -9,7 +9,13 @@ import {
   SESSION_START,
   todayVN,
 } from "@/FE/lib/format";
-import { WEEKDAY_LABEL, addDaysIso, mondayOf, shortDate } from "@/FE/lib/date";
+import { CLINIC_WORKDAYS, WEEKDAY_LABEL, addDaysIso, mondayOf, shortDate } from "@/FE/lib/date";
+
+/** Thứ phòng khám nghỉ (thứ 7, Chủ nhật): cột tô sọc xám */
+const isClosedWeekday = (wd: number) => !CLINIC_WORKDAYS.includes(wd);
+/** Nền sọc chéo cho ngày phòng khám nghỉ */
+const CLOSED_DAY_BG =
+  "bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--color-muted-foreground)_10%,transparent)_0_6px,transparent_6px_14px)] bg-secondary/60";
 import { cn } from "@/FE/lib/utils";
 import {
   IconButton,
@@ -39,6 +45,37 @@ export type TimetableAppt = Pick<
   Appointment,
   "id" | "doctor_id" | "start_at" | "end_at" | "status" | "pet_name" | "doctor_name"
 > & { customer_name?: string | null | undefined };
+
+/** Giờ hiện tại theo giờ Việt Nam, dạng "YYYY-MM-DD HH:mm" để so với start_at/end_at */
+const nowVN = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const v = (type: string) => parts.find((x) => x.type === type)?.value ?? "00";
+  return `${v("year")}-${v("month")}-${v("day")} ${v("hour")}:${v("minute")}`;
+};
+
+/** Đã qua giờ kết thúc mà chưa hoàn thành (vẫn đặt, đã check-in hoặc đang khám) */
+const isUnfinished = (a: TimetableAppt) =>
+  a.status !== "COMPLETED" &&
+  a.status !== "CANCELLED" &&
+  (a.end_at || a.start_at).slice(0, 16) < nowVN();
+
+/** Màu khối lịch: hủy hoặc chưa hoàn thành tô đỏ, đã hoàn thành xám, sắp tới xanh */
+const apptTone = (a: TimetableAppt) =>
+  a.status === "CANCELLED"
+    ? "border-destructive bg-destructive/12 text-destructive line-through"
+    : isUnfinished(a)
+      ? "border-destructive bg-destructive/12 text-destructive"
+      : a.status === "COMPLETED"
+        ? "border-muted-foreground bg-secondary"
+        : "border-primary bg-accent";
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toHHMM = (min: number) =>
@@ -169,7 +206,9 @@ export function Timetable({
                   "flex min-h-16 flex-col items-center justify-center gap-1 border-r border-primary-foreground/15 px-2 py-2 text-sm font-semibold leading-tight text-primary-foreground",
                   d.date === today
                     ? "bg-[color-mix(in_oklab,var(--color-primary)_72%,black)]"
-                    : "bg-primary",
+                    : isClosedWeekday(d.wd)
+                      ? "bg-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-muted-foreground))]"
+                      : "bg-primary",
                 )}
               >
                 {WEEKDAY_LABEL[d.wd]}
@@ -213,13 +252,23 @@ export function Timetable({
                 key={d.wd}
                 className={cn(
                   "relative border-r border-border",
-                  d.date === today ? "bg-primary/[0.04]" : "bg-card",
+                  // Hôm nay: tô xanh nhạt và viền hai bên; thứ 7, Chủ nhật: sọc xám (phòng khám nghỉ)
+                  d.date === today
+                    ? "bg-primary/[0.09] shadow-[inset_2px_0_0_var(--color-primary),inset_-2px_0_0_var(--color-primary)]"
+                    : isClosedWeekday(d.wd)
+                      ? CLOSED_DAY_BG
+                      : "bg-card",
                 )}
                 style={{ height }}
               >
                 {slots.map((m) => (
                   <div key={m} style={{ height: SLOT }} className="border-b border-border" />
                 ))}
+                {isClosedWeekday(d.wd) && (
+                  <span className="absolute inset-x-0 top-2 z-[1] mx-auto w-fit rounded-full bg-card/90 px-2 py-0.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
+                    Phòng khám nghỉ
+                  </span>
+                )}
 
                 {/* Ngoài giờ làm: tô xám */}
                 {schedule &&
@@ -228,7 +277,7 @@ export function Timetable({
                       <Shade top={0} bottom={px(toMin(work.start_time))} />
                       <Shade top={px(toMin(work.end_time))} bottom={height} />
                     </>
-                  ) : (
+                  ) : isClosedWeekday(d.wd) ? null : (
                     <Shade top={0} bottom={height} label="Nghỉ" />
                   ))}
 
@@ -349,17 +398,18 @@ function ApptBlock({
       <li className="truncate tabular-nums">
         • {toHHMM(s)} → {toHHMM(e)}
       </li>
-      {!showDoctor && <li>• {APPT_STATUS[a.status] ?? a.status}</li>}
+      {!showDoctor && (
+        <li>
+          • {APPT_STATUS[a.status] ?? a.status}
+          {isUnfinished(a) && " · Chưa hoàn thành"}
+        </li>
+      )}
     </ul>
   );
   const cls = cn(
     "absolute flex flex-col items-start justify-start overflow-hidden rounded-lg border-l-4 text-xs leading-snug",
     compact ? "px-1 py-2" : "p-2",
-    a.status === "CANCELLED"
-      ? "border-destructive bg-destructive/10 text-muted-foreground line-through"
-      : a.status === "COMPLETED"
-        ? "border-muted-foreground bg-secondary"
-        : "border-primary bg-accent",
+    apptTone(a),
   );
   return onOpen ? (
     <button
@@ -975,11 +1025,7 @@ export function MonthCalendar({
                           "flex min-h-11 w-full cursor-pointer items-center gap-1 truncate rounded-md border-l-[3px] px-2 text-left text-xs transition-[filter] hover:brightness-95",
                           instant,
                           focusRing,
-                          a.status === "CANCELLED"
-                            ? "border-destructive bg-destructive/10 text-muted-foreground line-through"
-                            : a.status === "COMPLETED"
-                              ? "border-muted-foreground bg-secondary"
-                              : "border-primary bg-accent",
+                          apptTone(a),
                         )}
                       >
                         <span className="font-semibold tabular-nums">
