@@ -251,7 +251,7 @@ export const PORTRAIT = (id) => `https://images.unsplash.com/${id}?w=400&h=400&f
 // Lịch làm việc: [thứ, giờ bắt đầu, giờ kết thúc] (phút trong ngày). Phòng khám mở thứ Hai – thứ Sáu, 08:00–17:00.
 const FULL = (days) => days.map((w) => [w, 480, 1020]);
 const MORNING = (days) => days.map((w) => [w, 480, 720]);
-const AFTERNOON = (days) => days.map((w) => [w, 720, 1020]);
+const AFTERNOON = (days) => days.map((w) => [w, 780, 1020]); // ca chiều 13:00–17:00, cùng mốc buổi chiều khi đăng ký nghỉ
 
 // [họ tên, email, sđt, năm KN, thành tựu, ảnh, các dịch vụ thường làm, lịch làm việc, chất lượng (0–1, ảnh hưởng điểm đánh giá)]
 export const DOCTORS = [

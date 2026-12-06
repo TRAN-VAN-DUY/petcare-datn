@@ -108,6 +108,7 @@ export function Timetable({
   showDoctor,
   onOpen,
   onPickDay,
+  weekdays = WEEKDAYS,
 }: WeekProps & {
   /** Giờ làm theo thứ; bỏ trống thì không tô vùng ngoài giờ */
   schedule?: WorkDay[];
@@ -119,9 +120,11 @@ export function Timetable({
   onOpen?: (id: number) => void;
   /** Có thì gộp nhóm nhiều lịch trùng giờ thành một ô, bấm để mở lịch ngày đó theo bác sĩ */
   onPickDay?: (date: string) => void;
+  /** Các thứ hiện thành cột (1 = thứ Hai … 7 = Chủ nhật); mặc định cả tuần */
+  weekdays?: readonly number[];
 }) {
   const today = todayVN();
-  const days = WEEKDAYS.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
+  const days = weekdays.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
 
   // Khung giờ hiển thị: bao trọn giờ làm và lịch hẹn, mặc định 08:00 – 17:00
   const starts = [DEFAULT_START, ...(schedule ?? []).map((s) => toMin(s.start_time))];
@@ -146,7 +149,7 @@ export function Timetable({
       <div className="overflow-x-auto rounded-[15px] [scrollbar-width:thin]">
         <div
           className="grid min-w-[1120px]"
-          style={{ gridTemplateColumns: "72px repeat(7, minmax(0, 1fr)) 72px" }}
+          style={{ gridTemplateColumns: `72px repeat(${days.length}, minmax(0, 1fr)) 72px` }}
         >
           <div className="sticky left-0 z-20 flex items-center justify-center border-r border-primary-foreground/15 bg-primary">
             <IconButton
@@ -611,6 +614,12 @@ const apptMinutes = (a: TimetableAppt) =>
  * Tổng quan lịch cả tuần: mỗi hàng một bác sĩ, mỗi cột một ngày. Ô ghi giờ làm, buổi nghỉ đã duyệt,
  * số lịch hẹn và thanh mức kín lịch (phút đã đặt / phút làm). Bấm ô để mở thời khoá biểu của bác sĩ đó.
  */
+// Hai buổi làm việc trong ngày, cùng mốc với đăng ký nghỉ (backend SESSION_RANGES: sáng tới 13:00, chiều từ 13:00)
+const DAY_SESSIONS = [
+  { key: "MORNING", label: "Sáng", from: SESSION_START["MORNING"]!, to: SESSION_END["MORNING"]! },
+  { key: "AFTERNOON", label: "Chiều", from: SESSION_START["AFTERNOON"]!, to: 17 * 60 },
+] as const;
+
 export function DoctorRoster({
   monday,
   setMonday,
@@ -618,14 +627,17 @@ export function DoctorRoster({
   appointments,
   loading,
   onPick,
+  weekdays = WEEKDAYS,
 }: WeekProps & {
   doctors: DoctorWeekSchedule[];
   appointments: TimetableAppt[];
   loading?: boolean;
   onPick: (doctorId: number) => void;
+  /** Các thứ hiện thành cột (1 = thứ Hai … 7 = Chủ nhật); mặc định cả tuần */
+  weekdays?: readonly number[];
 }) {
   const today = todayVN();
-  const days = WEEKDAYS.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
+  const days = weekdays.map((wd) => ({ wd, date: addDaysIso(monday, wd - 1) }));
   const active = appointments.filter((a) => a.status !== "CANCELLED");
   const at = (doctorId: number, date: string) =>
     active.filter((a) => a.doctor_id === doctorId && a.start_at.slice(0, 10) === date);
@@ -650,7 +662,7 @@ export function DoctorRoster({
       <div className="max-h-[min(640px,calc(100dvh-300px))] overflow-auto overscroll-contain rounded-b-[15px] [scrollbar-width:thin]">
         <div
           className="grid min-w-[1120px]"
-          style={{ gridTemplateColumns: "232px repeat(7, minmax(0, 1fr))" }}
+          style={{ gridTemplateColumns: `232px repeat(${days.length}, minmax(0, 1fr))` }}
         >
           <div className="sticky left-0 top-0 z-30 flex items-center justify-between gap-1 border-r border-primary-foreground/15 bg-primary px-2">
             <IconButton
@@ -745,34 +757,58 @@ export function DoctorRoster({
                             : "bg-card",
                       )}
                     >
-                      {!work ? (
-                        <span className="font-semibold text-muted-foreground">Không làm</span>
-                      ) : fullLeave ? (
-                        <span className="font-semibold text-muted-foreground line-through">
-                          {work.start_time.slice(0, 5)} – {work.end_time.slice(0, 5)}
-                        </span>
-                      ) : (
-                        // Nghỉ một buổi: chỉ ghi giờ còn làm (sáng 08:00 – 13:00, chiều từ 13:00)
-                        <span className="font-semibold tabular-nums">
-                          {leaves[0] === "MORNING"
-                            ? toHHMM(Math.max(SESSION_END["MORNING"]!, toMin(work.start_time)))
-                            : work.start_time.slice(0, 5)}{" "}
-                          –{" "}
-                          {leaves[0] === "AFTERNOON"
-                            ? toHHMM(Math.min(SESSION_START["AFTERNOON"]!, toMin(work.end_time)))
-                            : work.end_time.slice(0, 5)}
-                        </span>
-                      )}
-                      {work && leaves.length > 0 && (
-                        <span className="rounded-full bg-warning/12 px-2 py-0.5 font-semibold text-warning">
-                          {fullLeave
-                            ? "Nghỉ cả ngày"
-                            : `Nghỉ ${LEAVE_SESSION_HOURS[leaves[0]!]?.toLowerCase()}`}
-                        </span>
-                      )}
+                      {/* Hai buổi: sáng 08:00 – 13:00, chiều 13:00 – 17:00 (cùng mốc với đăng ký nghỉ theo buổi) */}
+                      {DAY_SESSIONS.map(({ key, label, from, to }) => {
+                        const ws = work ? Math.max(toMin(work.start_time), from) : 0;
+                        const we = work ? Math.min(toMin(work.end_time), to) : 0;
+                        const works = work && we > ws;
+                        const onLeave = leaves.includes(key);
+                        const count = list.filter((a) => {
+                          const m = toMin(a.start_at.slice(11, 16));
+                          return m >= from && m < to;
+                        }).length;
+                        return (
+                          <span
+                            key={key}
+                            className={cn(
+                              "flex w-full flex-col rounded-lg border px-2 py-1.5",
+                              onLeave
+                                ? "border-destructive/50 bg-destructive/10 text-destructive"
+                                : works
+                                  ? "border-border bg-card"
+                                  : "border-transparent bg-secondary/70 text-muted-foreground",
+                            )}
+                          >
+                            <span className="admin-label opacity-80">{label}</span>
+                            {onLeave ? (
+                              <span className="font-semibold">
+                                Nghỉ
+                                {works && (
+                                  <span className="ml-1 font-normal tabular-nums line-through">
+                                    {toHHMM(ws)} – {toHHMM(we)}
+                                  </span>
+                                )}
+                              </span>
+                            ) : works ? (
+                              <span className="font-semibold tabular-nums">
+                                {toHHMM(ws)} – {toHHMM(we)}
+                                {count > 0 && (
+                                  <span className="ml-1 font-normal text-primary">
+                                    · {count} lịch
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="font-semibold">Không làm</span>
+                            )}
+                          </span>
+                        );
+                      })}
                       {list.length > 0 && (
                         <>
-                          <span className="font-semibold text-primary">{list.length} lịch hẹn</span>
+                          <span className="font-semibold text-primary">
+                            Cả ngày: {list.length} lịch hẹn
+                          </span>
                           {workMin > 0 && (
                             <span
                               className="mt-auto h-1.5 w-full overflow-hidden rounded-full bg-secondary"

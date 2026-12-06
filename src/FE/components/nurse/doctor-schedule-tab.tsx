@@ -9,6 +9,7 @@ import {
 } from "@/FE/components/admin/admin-ui";
 import { DoctorRoster, Timetable, WeekPicker } from "@/FE/components/admin/timetable";
 import { cn } from "@/FE/lib/utils";
+import { CLINIC_WORKDAYS } from "@/FE/lib/date";
 import type { AppointmentRow, StaffWeekSchedule } from "@/FE/types";
 import { NurseTabHeading } from "./tab-heading";
 
@@ -92,6 +93,7 @@ export function NurseDoctorScheduleTab({
             (item) => item.doctor_id === rosterPick.doctorId && item.status !== "CANCELLED",
           )}
           note={`BS. ${rosterPick.doctorName}`}
+          weekdays={CLINIC_WORKDAYS}
         />
       ) : (
         <DoctorRoster
@@ -100,6 +102,7 @@ export function NurseDoctorScheduleTab({
           doctors={week.doctors}
           appointments={weekAppointments}
           onPick={(doctorId) => onRosterDoctorChange(String(doctorId))}
+          weekdays={CLINIC_WORKDAYS}
         />
       )}
     </div>
