@@ -1,0 +1,216 @@
+' Sơ đồ quan hệ thực thể, vẽ theo backend/database/schema.sql
+' Xuất PNG: plantuml -tpng docs/phan-tich-thiet-ke/erd/ERD.puml
+@startuml ERD-PetCare
+!pragma layout smetana
+hide circle
+skinparam dpi 180
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam linetype ortho
+skinparam ArrowColor #3C4855
+skinparam ClassBorderColor #0C8E6C
+skinparam ClassBackgroundColor #F2FAF7
+skinparam ClassHeaderBackgroundColor #DFF2EB
+skinparam ClassFontStyle bold
+left to right direction
+
+entity users {
+  * id : INT <<PK>>
+  --
+  email : VARCHAR(255) <<UQ>>
+  google_id : VARCHAR(64) <<UQ>>
+  full_name : VARCHAR(150)
+  avatar_url, phone, address
+  role : ENUM
+  status : ENUM
+  experience_years : INT
+  achievements : TEXT
+}
+
+entity session_tokens {
+  * id : BIGINT <<PK>>
+  --
+  user_id : INT <<FK>>
+  token_hash : CHAR(64) <<UQ>>
+  expires_at : DATETIME
+  is_deleted : TINYINT
+}
+
+entity pets {
+  * id : INT <<PK>>
+  --
+  owner_id : INT <<FK>>
+  name, species, gender, breed
+  birth_date : DATE
+  weight_kg : DECIMAL(5,2)
+  is_neutered : TINYINT
+}
+
+entity service_categories {
+  * id : INT <<PK>>
+  --
+  name : VARCHAR(100) <<UQ>>
+}
+
+entity services {
+  * id : INT <<PK>>
+  --
+  category_id : INT <<FK>>
+  name : VARCHAR(200)
+  price : INT
+  duration_minutes : INT
+  target_species : VARCHAR(20)
+  status : ENUM
+}
+
+entity service_images {
+  * id : INT <<PK>>
+  --
+  service_id : INT <<FK>>
+  image_url, sort_order
+}
+
+entity favorites {
+  * user_id : INT <<PK, FK>>
+  * service_id : INT <<PK, FK>>
+}
+
+entity doctor_schedules {
+  * doctor_id : INT <<PK, FK>>
+  * weekday : TINYINT <<PK>>
+  --
+  start_time, end_time : TIME
+}
+
+entity doctor_leaves {
+  * id : INT <<PK>>
+  --
+  doctor_id : INT <<FK>>
+  leave_date : DATE
+  session : ENUM
+  status : ENUM
+  reviewed_by : INT
+}
+
+entity appointments {
+  * id : INT <<PK>>
+  --
+  user_id : INT <<FK>>
+  pet_id : INT <<FK>>
+  doctor_id : INT <<FK>>
+  start_at, end_at : DATETIME
+  total_duration, total_amount : INT
+  status : ENUM
+  payment_method : ENUM
+  payment_status : ENUM
+  source : ENUM
+}
+
+entity appointment_services {
+  * id : INT <<PK>>
+  --
+  appointment_id : INT <<FK>>
+  service_id : INT <<FK>>
+  service_name, price, duration_minutes
+  is_done : TINYINT
+}
+
+entity medical_records {
+  * id : INT <<PK>>
+  --
+  appointment_id : INT <<FK, UQ>>
+  pet_id : INT <<FK>>
+  doctor_id : INT <<FK>>
+  notes : TEXT
+  health_status, weight_kg
+}
+
+entity payments {
+  * id : INT <<PK>>
+  --
+  appointment_id : INT <<FK>>
+  order_code : BIGINT <<UQ>>
+  amount : INT
+  method : ENUM
+  status : ENUM
+  confirmed_by : INT
+}
+
+entity service_reviews {
+  * id : INT <<PK>>
+  --
+  appointment_id : INT <<FK>>
+  service_id : INT <<FK>>
+  user_id : INT <<FK>>
+  rating : TINYINT
+  comment, reply
+  status : ENUM
+}
+
+entity conversations {
+  * id : INT <<PK>>
+  --
+  user_id : INT
+  guest_key : CHAR(36)
+  status : ENUM
+  assigned_staff_id : INT
+  booking_draft : JSON
+}
+
+entity messages {
+  * id : BIGINT <<PK>>
+  --
+  conversation_id : INT <<FK>>
+  sender_type : ENUM
+  content : TEXT
+  meta : JSON
+}
+
+entity notifications {
+  * id : BIGINT <<PK>>
+  --
+  user_id : INT <<FK>>
+  appointment_id : INT <<FK>>
+  type, title, body
+  is_read : TINYINT
+}
+
+entity posts {
+  * id : INT <<PK>>
+  --
+  title, summary, content
+  status : ENUM
+  publish_at, expire_at
+  created_by : INT <<FK>>
+}
+
+entity site_contents {
+  * content_key : VARCHAR(50) <<PK>>
+  --
+  title, body
+}
+
+users ||--o{ session_tokens
+users ||--o{ pets
+users ||--o{ favorites
+services ||--o{ favorites
+service_categories ||--o{ services
+services ||--o{ service_images
+users ||--o{ doctor_schedules
+users ||--o{ doctor_leaves
+users ||--o{ appointments
+pets ||--o{ appointments
+appointments ||--|{ appointment_services
+services ||--o{ appointment_services
+appointments ||--o| medical_records
+pets ||--o{ medical_records
+appointments ||--o{ payments
+appointments ||--o{ service_reviews
+services ||--o{ service_reviews
+users ||--o{ service_reviews
+conversations ||--o{ messages
+users |o--o{ conversations
+users ||--o{ notifications
+appointments |o--o{ notifications
+users |o--o{ posts
+@enduml

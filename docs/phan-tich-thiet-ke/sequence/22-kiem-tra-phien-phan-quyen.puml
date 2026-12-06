@@ -1,0 +1,59 @@
+' 22. Kiểm tra phiên đăng nhập và phân quyền ở mỗi yêu cầu
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-22-KiemTraPhienPhanQuyen
+title Biểu đồ tuần tự: Kiểm tra phiên đăng nhập và phân quyền
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện" as GD
+control "Kiểm tra phiên\n(requireAuth)" as KT
+control "Phân quyền\n(requireRole)" as PQ
+participant "Bộ nhớ đệm\nphiên" as CACHE
+entity "Phiên đăng nhập" as PH
+entity "Tài khoản" as TK
+control "Controller,\nService" as CS
+
+ND -> GD : Mở một chức năng
+GD -> KT : Gửi yêu cầu kèm token (Bearer / cookie)
+activate KT
+alt Không có token hoặc JWT sai chữ ký, hết hạn
+  KT --> GD : 401
+  GD --> ND : Chuyển tới trang đăng nhập
+else JWT hợp lệ
+  KT -> CACHE : Tìm theo mã băm token
+  alt Có trong bộ nhớ đệm
+    CACHE --> KT : Người dùng
+  else Chưa có
+    KT -> PH : Tìm phiên theo mã băm
+    PH --> KT : Phiên (hạn, đã hủy?)
+    KT -> TK : Lấy tài khoản
+    TK --> KT : Tài khoản (vai trò, trạng thái)
+    alt Phiên hết hạn, đã hủy hoặc tài khoản bị khóa
+      KT --> GD : 401
+      GD --> ND : Chuyển tới trang đăng nhập
+    else Hợp lệ
+      KT -> CACHE : Lưu người dùng
+    end
+  end
+  KT -> PQ : Yêu cầu kèm người dùng
+  deactivate KT
+  activate PQ
+  alt Vai trò không được phép
+    PQ --> GD : 403
+    GD --> ND : Thông báo không có quyền
+  else Được phép
+    PQ -> CS : Xử lý yêu cầu
+    deactivate PQ
+    activate CS
+    CS -> CS : Kiểm tra quyền sở hữu dữ liệu
+    CS --> GD : Kết quả
+    deactivate CS
+    GD --> ND : Hiển thị dữ liệu
+  end
+end
+@enduml

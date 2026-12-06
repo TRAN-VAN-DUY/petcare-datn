@@ -1,0 +1,42 @@
+' 23. Đặt lịch qua chatbot
+' Theo backend/src/services/chatBookingService.js: Gemini rút thông tin từ câu chữ, server dẫn từng bước,
+' bước cuối gọi AppointmentService.book giống form web.
+
+@startuml AD-23-DatLichQuaChatbot
+title Biểu đồ hoạt động: Đặt lịch qua chatbot
+!include _style.iuml
+
+|Khách hàng|
+start
+:Nhắn yêu cầu đặt lịch bằng câu tự nhiên\n(ví dụ "đặt lịch 15h thứ 6 cho bé Mướp");
+|Google Gemini|
+:Nhận ra ý định đặt lịch, gọi công cụ startBooking\nkèm thông tin rút từ câu chữ\n(tên bé, ngày, giờ, bác sĩ, dịch vụ);
+|Hệ thống|
+:Lọc lại từng giá trị cho đúng định dạng;
+:Ghép vào bản nháp đặt lịch của cuộc trò chuyện;
+repeat
+  :Tìm bước còn thiếu đầu tiên:\ndịch vụ → bé → ngày → giờ → bác sĩ\n→ thanh toán → liên hệ;
+  :Kiểm tra giá trị đã có\n(bé thuộc khách, ngày làm việc,\ngiờ còn bác sĩ rảnh suốt thời lượng);
+  :Lưu bản nháp, hiện thẻ của bước đó\n(chỉ liệt kê lựa chọn còn hợp lệ);
+  |Khách hàng|
+  :Bấm chọn trên thẻ hoặc nhắn tiếp\n(ví dụ "đổi sang 3h chiều");
+  |Hệ thống|
+repeat while (Còn bước chưa hoàn tất?) is (còn) not (đủ)
+:Hiện thẻ tóm tắt lịch hẹn;
+|Khách hàng|
+:Bấm Xác nhận;
+|Hệ thống|
+:Gọi hàm đặt lịch của form web (nguồn CHAT):\nkhóa dòng bác sĩ, kiểm tra lại giờ trống\nvà lịch của bé trong một giao dịch;
+if (Còn trống?) then (không)
+  :Báo giờ vừa bị đặt mất,\nxóa giờ và bác sĩ trong bản nháp;
+  :Quay lại bước chọn giờ;
+  stop
+endif
+:Tạo lịch hẹn;
+if (Phương thức thanh toán?) then (Tại quầy)
+  :Hiện thẻ đặt lịch thành công,\ngửi email, báo bác sĩ;
+else (Online)
+  :Tạo mã QR, hiện thẻ thanh toán\n(tiếp tục như thanh toán online);
+endif
+stop
+@enduml

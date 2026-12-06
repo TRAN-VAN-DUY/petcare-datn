@@ -11,6 +11,8 @@ import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
 import { AuthService } from './authService.js';
 import { NotificationService } from './notificationService.js';
+// Phụ thuộc vòng với paymentService: chỉ dùng bên trong hàm (discardUnpaid) nên ES Modules vẫn nạp được
+import { PaymentService } from './paymentService.js';
 import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 

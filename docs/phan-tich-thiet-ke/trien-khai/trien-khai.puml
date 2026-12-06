@@ -1,0 +1,54 @@
+' Sơ đồ triển khai hệ thống PetCare Clinic (theo DEPLOY_RENDER.md)
+' Xuất PNG: plantuml -tpng docs/phan-tich-thiet-ke/trien-khai/trien-khai.puml
+
+@startuml TrienKhai-PetCare
+!pragma layout smetana
+skinparam dpi 160
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ArrowColor #3C4855
+skinparam NodeBorderColor #0C8E6C
+skinparam NodeBackgroundColor #F2FAF7
+skinparam DatabaseBorderColor #0C8E6C
+skinparam DatabaseBackgroundColor #F2FAF7
+skinparam CloudBorderColor #7A5A12
+skinparam CloudBackgroundColor #FFF8E6
+skinparam ArtifactBackgroundColor #FFFFFF
+skinparam ComponentBackgroundColor #FFFFFF
+left to right direction
+
+node "Thiết bị người dùng" as client {
+  artifact "Trình duyệt\n(khách, bác sĩ, y tá, Admin)" as browser
+}
+
+node "Render – Web Service (Singapore)\nNode.js, gói Free 512 MB" as render {
+  component "Express 5\nREST API + Socket.IO" as api
+  component "Giao diện React\nđã build (cùng tên miền)" as fe
+  artifact "Secret file\nca.pem" as ca
+}
+
+database "Aiven MySQL\nthu_cung_db (SSL)" as db
+
+cloud "Dịch vụ bên ngoài" as ext {
+  component "Google Identity\n(đăng nhập)" as gg
+  component "Google Gemini\n(trợ lý ảo)" as gem
+  component "SePay + MB Bank\n(QR, webhook)" as sepay
+  component "Cloudinary\n(lưu ảnh)" as cld
+  component "Brevo\n(gửi email)" as brevo
+  component "UptimeRobot\n(giữ server thức)" as up
+}
+
+node "GitHub\nnhánh main" as gh
+
+browser --> fe : HTTPS
+browser --> api : HTTPS (REST, cookie phiên)
+browser --> gg : Lấy Google ID token
+api --> db : mysql2 qua SSL\n(dùng ca.pem)
+api --> gem : Function calling
+api --> cld : Tải ảnh lên
+api --> brevo : API gửi email
+sepay --> api : Webhook /api/payments/sepay-webhook
+api --> sepay : Tra cứu giao dịch (dự phòng)
+up --> api : GET /health/db mỗi 5 phút
+gh --> render : Tự build và deploy\nkhi có commit mới
+@enduml

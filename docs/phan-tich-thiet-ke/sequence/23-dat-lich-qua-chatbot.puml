@@ -1,0 +1,61 @@
+' 23. Đặt lịch qua chatbot
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-23-DatLichQuaChatbot
+title Biểu đồ tuần tự: Đặt lịch qua chatbot
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Khung chat" as GD
+control "Điều khiển\nchat" as DC
+participant "Google Gemini" as AI
+control "Điều khiển\nđặt lịch qua chat" as DLC
+entity "Cuộc trò chuyện\n(bản nháp)" as CT
+control "Điều khiển\nđặt lịch" as DL
+entity "Lịch hẹn" as LH
+
+KH -> GD : Nhắn "đặt lịch 15h thứ 6 cho bé Mướp"
+GD -> DC : Gửi tin nhắn
+activate DC
+DC -> AI : Câu hỏi, lịch sử chat,\ncông cụ theo vai trò Khách hàng
+AI --> DC : Gọi startBooking(tên bé, ngày, giờ, …)
+DC -> DLC : Xử lý ý định đặt lịch
+deactivate DC
+activate DLC
+DLC -> DLC : Lọc giá trị đúng định dạng
+DLC -> CT : Ghép vào bản nháp
+loop Còn bước chưa hoàn tất (dịch vụ, bé, ngày, giờ, bác sĩ, thanh toán, liên hệ)
+  DLC -> DLC : Kiểm tra giá trị, tìm giờ trống / bác sĩ rảnh
+  DLC -> CT : Lưu bản nháp, bước hiện tại
+  DLC --> GD : Thẻ lựa chọn của bước
+  GD --> KH : Hiển thị thẻ
+  KH -> GD : Bấm chọn
+  GD -> DLC : Hành động trên thẻ
+end
+DLC --> GD : Thẻ tóm tắt
+KH -> GD : Bấm Xác nhận
+GD -> DLC : Xác nhận
+DLC -> DL : Đặt lịch (giống form web, nguồn CHAT)
+activate DL
+DL -> LH : Khóa lịch bác sĩ, kiểm tra trùng giờ\ntrong một giao dịch
+alt Giờ vừa bị đặt mất
+  DL --> DLC : Lỗi trùng lịch
+  DLC -> CT : Xóa giờ, bác sĩ trong bản nháp
+  DLC --> GD : Báo lý do, thẻ chọn lại giờ
+else Còn trống
+  DL -> LH : Tạo lịch hẹn
+  DL --> DLC : Lịch hẹn
+  deactivate DL
+  alt Thanh toán tại quầy
+    DLC --> GD : Thẻ đặt lịch thành công
+  else Thanh toán online
+    DLC --> GD : Thẻ mã QR thanh toán
+  end
+end
+deactivate DLC
+GD --> KH : Hiển thị kết quả
+@enduml
