@@ -19,6 +19,9 @@ const EXAM_TONE: Record<AppointmentStatus, string> = {
   CANCELLED: "border-slate-300 bg-muted text-slate-700",
 };
 
+// Cỡ chữ chung cho ba badge Thanh toán, Check-in, Trạng thái khám (cùng cỡ với badge thanh toán)
+const STATUS_BADGE_SIZE = "px-3 py-1 text-sm";
+
 const CHECK_IN_TONE = (status: AppointmentStatus) =>
   CHECK_IN_LABEL(status) === "Đã check-in"
     ? "border-sky-200 bg-sky-50 text-sky-900"
@@ -137,7 +140,7 @@ export function AppointmentSummaryCards({
             <div className="mt-3 flex items-center justify-between gap-3">
               <Badge
                 variant="outline"
-                className={`px-3 py-1 text-sm ${
+                className={`${STATUS_BADGE_SIZE} ${
                   detail.payment_status === "PAID"
                     ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                     : "border-amber-200 bg-amber-50 text-amber-900"
@@ -164,7 +167,10 @@ export function AppointmentSummaryCards({
           <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Check-in</p>
             <div className="mt-3">
-              <Badge variant="outline" className={CHECK_IN_TONE(detail.status)}>
+              <Badge
+                variant="outline"
+                className={`${STATUS_BADGE_SIZE} ${CHECK_IN_TONE(detail.status)}`}
+              >
                 {CHECK_IN_LABEL(detail.status)}
               </Badge>
             </div>
@@ -174,7 +180,10 @@ export function AppointmentSummaryCards({
               Trạng thái khám
             </p>
             <div className="mt-3">
-              <Badge variant="outline" className={EXAM_TONE[detail.status]}>
+              <Badge
+                variant="outline"
+                className={`${STATUS_BADGE_SIZE} ${EXAM_TONE[detail.status]}`}
+              >
                 {EXAM_STATUS_LABEL[detail.status]}
               </Badge>
             </div>

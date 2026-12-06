@@ -809,7 +809,8 @@ const schemas = {
     properties: {
       id: { type: 'integer' }, type: { type: 'string', example: 'REVIEW_REQUEST' }, title: { type: 'string' }, body: { type: 'string' },
       link: { type: 'string', example: '/lich-hen/97#danh-gia', description: 'Đường dẫn của frontend hiện tại; frontend khác dùng appointment_id' },
-      appointment_id: { type: 'integer', nullable: true }, is_read: { type: 'integer', enum: [0, 1] }, created_at: datetime,
+      appointment_id: { type: 'integer', nullable: true }, appointment_status: { type: 'string', nullable: true, description: 'Trạng thái hiện tại của lịch hẹn (CANCELLED: không mở được)' },
+      is_read: { type: 'integer', enum: [0, 1] }, created_at: datetime,
     },
   },
   Conversation: {

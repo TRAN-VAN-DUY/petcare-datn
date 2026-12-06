@@ -71,7 +71,8 @@ export const AppointmentService = {
   listForCustomer: (userId, { petId, status, from, to }) =>
     AppointmentModel.list({ userId, petId, status, from, to, hideHolds: true }),
 
-  listForDoctor: (doctorId, { status, from, to }) => AppointmentModel.list({ doctorId, status, from, to }),
+  // Bỏ lịch giữ chỗ online chưa trả tiền đã đóng mã QR: bác sĩ chưa từng nhận các lịch này.
+  listForDoctor: (doctorId, { status, from, to }) => AppointmentModel.list({ doctorId, status, from, to, hideHolds: true }),
 
   // Y tá: date lọc đúng một ngày, nếu không thì dùng khoảng from–to.
   listForStaff: ({ date, from, to, doctorId, status, keyword }) =>
@@ -105,6 +106,8 @@ export const AppointmentService = {
   async doctorDetail(doctor, id) {
     const a = await getAppointmentDetail(id);
     if (a.doctor_id !== doctor.id) throw forbidden('Lịch hẹn không thuộc phân công của bạn');
+    // Lịch đã hủy: bác sĩ không mở được hồ sơ nữa (kể cả từ chuông thông báo hay đường dẫn trực tiếp)
+    if (a.status === 'CANCELLED') throw forbidden('Lịch hẹn đã hủy nên không mở được hồ sơ khám');
     const history = (await MedicalRecordModel.listByPet(a.pet_id)).filter((r) => r.appointment_id !== a.id);
     return { ...a, history };
   },

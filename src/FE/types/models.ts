@@ -230,6 +230,8 @@ export type Notification = {
   body: string;
   link: string | null;
   appointment_id: number | null;
+  /** Trạng thái hiện tại của lịch hẹn, để khóa việc mở lịch đã hủy */
+  appointment_status?: AppointmentStatus | null;
   is_read: 0 | 1;
   created_at: string;
 };

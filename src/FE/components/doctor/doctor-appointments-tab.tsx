@@ -12,6 +12,7 @@ import {
   type AppointmentView,
   type UpcomingAppointment,
 } from "@/FE/components/doctor/doctor-portal-model";
+import { Badge } from "@/FE/components/ui/badge";
 import { Button } from "@/FE/components/ui/button";
 import { Card, CardContent } from "@/FE/components/ui/card";
 import { formatDateTime } from "@/FE/lib/format";
@@ -171,9 +172,16 @@ export function DoctorAppointmentsTab({
             >
               <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
-                  <p className="text-lg font-semibold text-slate-950">
-                    {item.pets?.name ?? "Chưa có tên"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-lg font-semibold text-slate-950">
+                      {item.pets?.name ?? "Chưa có tên"}
+                    </p>
+                    {item.status === "CANCELLED" && (
+                      <Badge variant="outline" className="border-slate-300 bg-muted text-slate-700">
+                        Đã hủy
+                      </Badge>
+                    )}
+                  </div>
                   <p className="mt-1 text-sm text-slate-700">
                     {item.profiles?.full_name ?? "Chưa cập nhật"} · {item.pets?.species ?? ""}
                   </p>
@@ -186,7 +194,10 @@ export function DoctorAppointmentsTab({
                   variant="secondary"
                   size="sm"
                   className="min-h-11 shrink-0 rounded-xl border-teal-200 bg-accent text-teal-900 hover:bg-primary/15"
+                  disabled={item.status === "CANCELLED"}
                   onClick={() => {
+                    // Lịch đã hủy không mở được hồ sơ
+                    if (item.status === "CANCELLED") return;
                     void navigate({
                       to: "/bac-si/$appointmentId",
                       params: { appointmentId: item.id },
@@ -194,7 +205,7 @@ export function DoctorAppointmentsTab({
                     });
                   }}
                 >
-                  Mở hồ sơ
+                  {item.status === "CANCELLED" ? "Lịch đã hủy" : "Mở hồ sơ"}
                 </Button>
               </CardContent>
             </Card>

@@ -1,4 +1,10 @@
-import type { Appointment, AppointmentRow, LeaveRequest, Notification } from "@/FE/types";
+import type {
+  Appointment,
+  AppointmentRow,
+  AppointmentStatus,
+  LeaveRequest,
+  Notification,
+} from "@/FE/types";
 import {
   LEAVE_SESSION,
   formatApiDate,
@@ -23,6 +29,8 @@ export type BellItem = {
   appointment_id: number | null;
   /** Đường dẫn mở khi bấm (thông báo backend không gắn lịch hẹn, ví dụ kết quả duyệt nghỉ) */
   link?: string | null;
+  /** Trạng thái hiện tại của lịch hẹn (backend gửi kèm), để khóa việc mở lịch đã hủy */
+  appointment_status?: AppointmentStatus | null;
   is_read: boolean;
   created_at: string;
 };
@@ -121,6 +129,7 @@ export function fromServer(n: Notification): BellItem {
     body: n.body,
     appointment_id: n.appointment_id,
     link: n.link,
+    appointment_status: n.appointment_status ?? null,
     is_read: Boolean(n.is_read),
     created_at: n.created_at,
   };

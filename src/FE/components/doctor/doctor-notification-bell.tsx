@@ -51,6 +51,14 @@ export function DoctorNotificationBell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, data, appts, readVersion]);
 
+  // Lịch đã hủy: bác sĩ không mở được, kể cả từ thông báo cũ của lịch đó
+  const cancelledIds = new Set(
+    (appts ?? []).filter((a) => a.status === "CANCELLED").map((a) => a.id),
+  );
+  const isLocked = (item: BellItem) =>
+    item.appointment_status === "CANCELLED" ||
+    (item.appointment_id !== null && cancelledIds.has(item.appointment_id));
+
   const unread = items.filter((i) => !i.is_read).length;
   const storeKey = user ? doctorBellKey(user.id) : "";
 
@@ -64,7 +72,7 @@ export function DoctorNotificationBell() {
       if (item.serverId !== null) markRead.mutate(item.serverId);
       else markLocal([item.key]);
     }
-    if (item.appointment_id) {
+    if (item.appointment_id && !isLocked(item)) {
       void navigate({
         to: "/bac-si/$appointmentId",
         params: { appointmentId: String(item.appointment_id) },
@@ -116,8 +124,9 @@ export function DoctorNotificationBell() {
         {items.map((item) => (
           <DropdownMenuItem
             key={item.key}
+            disabled={isLocked(item)}
             onSelect={() => openItem(item)}
-            className="flex cursor-pointer flex-col items-start gap-1 whitespace-normal"
+            className={`flex ${isLocked(item) ? "cursor-not-allowed opacity-60" : "cursor-pointer"} flex-col items-start gap-1 whitespace-normal`}
           >
             <span
               className={`text-sm ${item.is_read ? "font-medium text-slate-800" : "font-semibold text-slate-950"}`}
@@ -125,6 +134,11 @@ export function DoctorNotificationBell() {
               {item.title}
             </span>
             {item.body && <span className="text-xs text-slate-700">{item.body}</span>}
+            {isLocked(item) && (
+              <span className="text-[11px] font-medium text-slate-600">
+                Lịch đã hủy, không mở được hồ sơ
+              </span>
+            )}
             <span className="text-[11px] text-slate-500">{formatDateTimeVi(item.created_at)}</span>
           </DropdownMenuItem>
         ))}
