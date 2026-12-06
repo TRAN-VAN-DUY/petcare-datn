@@ -21,9 +21,12 @@ export function canRebookAppointment(appt: Appointment): boolean {
 export function RebookAppointmentButton({
   appt,
   className,
+  variant = "outline",
 }: {
   appt: Appointment | AppointmentDetail;
   className?: string;
+  /** "default": nút chính màu xanh chủ đạo (trang chi tiết); "outline": nút phụ trong danh sách */
+  variant?: "default" | "outline";
 }) {
   const navigate = useNavigate();
   const fetchAppointment = useFetchMyAppointment();
@@ -57,12 +60,16 @@ export function RebookAppointmentButton({
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant={variant}
+      size={variant === "default" ? "default" : "sm"}
       onClick={() => void rebook()}
       disabled={loading}
       aria-busy={loading || undefined}
-      className={cn("min-h-11 gap-1.5 rounded-xl", className)}
+      className={cn(
+        "min-h-11 gap-1.5 rounded-xl",
+        variant === "default" && "px-5 text-sm font-semibold",
+        className,
+      )}
     >
       {loading ? (
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />

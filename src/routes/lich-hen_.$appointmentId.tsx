@@ -239,15 +239,6 @@ function AppointmentContent({ appt: a }: { appt: AppointmentDetail }) {
             · {a.total_duration} phút
           </span>
         </p>
-        {canRebookAppointment(a) && (
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <RebookAppointmentButton appt={a} />
-            <p className="max-w-[65ch] text-sm text-muted-foreground">
-              Chúng tôi điền sẵn dịch vụ và bé cưng của lịch này, bạn chỉ cần chọn ngày, giờ và bác
-              sĩ.
-            </p>
-          </div>
-        )}
         <div className="mt-8">
           <StatusSteps appt={a} />
         </div>
@@ -366,6 +357,16 @@ function AppointmentContent({ appt: a }: { appt: AppointmentDetail }) {
           <div className="mt-5">
             <AppointmentDetailView id={a.id} />
           </div>
+          {/* Lịch đã khám hoặc đã hủy: đặt lại với cùng dịch vụ, bé cưng; ngay dưới danh sách dịch vụ để dễ thấy */}
+          {canRebookAppointment(a) && (
+            <div className="mt-6 flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-[65ch] text-sm text-muted-foreground">
+                Muốn đặt lại cho bé cưng? Chúng tôi điền sẵn các dịch vụ trên, bạn chỉ cần chọn
+                ngày, giờ và bác sĩ.
+              </p>
+              <RebookAppointmentButton appt={a} variant="default" className="shrink-0" />
+            </div>
+          )}
         </section>
       </div>
     </>
