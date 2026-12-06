@@ -54,6 +54,8 @@ function NursePortalPage() {
   // Bảng phân ca: "all" = cả phòng khám, còn lại là id bác sĩ đang xem thời khoá biểu
   const [rosterDoctor, setRosterDoctor] = useState("all");
   const [paymentTarget, setPaymentTarget] = useState<AppointmentRow | null>(null);
+  // Lịch hẹn đang mở hồ sơ ở tab Lịch hẹn khám bệnh (chuông thông báo mở thẳng vào đây)
+  const [appointmentOpenId, setAppointmentOpenId] = useState<number | null>(null);
 
   const isStaff = authUser?.role === "NURSE" || authUser?.role === "ADMIN";
 
@@ -151,11 +153,22 @@ function NursePortalPage() {
       <NurseHeader
         user={authUser}
         onOpenProfile={() => setActiveTab("profile")}
+        onOpenAppointment={(id) => {
+          setActiveTab("appointments");
+          setAppointmentOpenId(id);
+        }}
         onSignOut={() => void handleSignOut()}
       />
 
       <div className="flex w-full flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-6 lg:flex-row lg:gap-5 lg:px-8">
-        <NurseNav active={activeTab} onChange={setActiveTab} />
+        <NurseNav
+          active={activeTab}
+          onChange={(tab) => {
+            // Bấm lại mục trên thanh bên: về danh sách
+            setAppointmentOpenId(null);
+            setActiveTab(tab);
+          }}
+        />
 
         <main className="min-w-0 flex-1 space-y-6">
           {activeTab === "home" && (
@@ -166,11 +179,17 @@ function NursePortalPage() {
               doctorCount={week?.doctors.length ?? 0}
               actions={appointmentActions}
               onNavigate={setActiveTab}
+              onOpenAppointment={(id) => {
+                setActiveTab("appointments");
+                setAppointmentOpenId(id);
+              }}
             />
           )}
 
           {activeTab === "appointments" && (
             <NurseAppointmentsTab
+              openedId={appointmentOpenId}
+              onOpenedIdChange={setAppointmentOpenId}
               appointments={appointments}
               loading={appointmentsLoading}
               error={appointmentsError}

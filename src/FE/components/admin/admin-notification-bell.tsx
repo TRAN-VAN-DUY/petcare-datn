@@ -45,7 +45,11 @@ export function AdminNotificationBell() {
 
   const openItem = (item: BellItem) => {
     if (!item.is_read) markRead([item.key]);
-    void navigate({ to: item.type === "LEAVE_REQUESTED" ? "/admin/lich-nghi" : "/admin/lich-hen" });
+    // Đơn xin nghỉ: trang duyệt nghỉ; lịch hẹn: mở thẳng chi tiết của lịch đó
+    if (item.type === "LEAVE_REQUESTED") void navigate({ to: "/admin/lich-nghi" });
+    else if (item.appointment_id)
+      void navigate({ to: "/admin/lich-hen", search: { id: item.appointment_id } });
+    else void navigate({ to: "/admin/lich-hen" });
   };
 
   return (

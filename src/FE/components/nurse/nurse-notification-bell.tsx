@@ -30,7 +30,12 @@ import { formatDateTimeVi } from "@/FE/lib/staff-format";
  * Thông báo hủy lịch do backend gửi (khách tự hủy, khách không đến) cộng với thông báo dựng từ
  * danh sách lịch hẹn (tự làm mới mỗi 30 giây). Trạng thái đã đọc của thông báo dựng lưu trên trình duyệt.
  */
-export function NurseNotificationBell() {
+export function NurseNotificationBell({
+  onOpenAppointment,
+}: {
+  /** Bấm thông báo có lịch hẹn: mở tab Lịch hẹn khám bệnh và chi tiết lịch đó */
+  onOpenAppointment?: ((appointmentId: number) => void) | undefined;
+}) {
   const { user } = useAuth();
   const { data } = useNurseBellAppointments(!!user);
   const { data: inbox } = useStaffNotifications(!!user);
@@ -100,7 +105,10 @@ export function NurseNotificationBell() {
         {items.map((item) => (
           <DropdownMenuItem
             key={item.key}
-            onSelect={() => markItemRead(item)}
+            onSelect={() => {
+              markItemRead(item);
+              if (item.appointment_id) onOpenAppointment?.(item.appointment_id);
+            }}
             className="flex cursor-pointer flex-col items-start gap-1 whitespace-normal"
           >
             <span

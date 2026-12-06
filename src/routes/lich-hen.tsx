@@ -83,7 +83,7 @@ const vnWeekday = new Intl.DateTimeFormat("vi-VN", {
 
 // Lưới cột dùng chung cho dòng tên cột và từng dòng lịch hẹn (máy tính)
 const columns =
-  "md:grid md:grid-cols-[76px_minmax(130px,1.1fr)_minmax(90px,0.8fr)_minmax(120px,1fr)_118px_minmax(140px,1fr)_108px_128px] md:items-center md:gap-4";
+  "md:grid md:grid-cols-[40px_112px_116px_minmax(100px,0.9fr)_minmax(130px,1.1fr)_116px_136px_104px_104px_148px] md:items-center md:gap-4";
 
 /** Nhãn trạng thái nhỏ trong bảng: cùng cỡ chữ, khác màu theo trạng thái */
 const pill = (tone: "ok" | "warn" | "info" | "danger" | "muted") =>
@@ -101,7 +101,7 @@ const EXAM_LABEL: Record<string, { label: string; tone: Parameters<typeof pill>[
   BOOKED: { label: "Chờ khám", tone: "muted" },
   CHECKED_IN: { label: "Chờ khám", tone: "muted" },
   IN_PROGRESS: { label: "Đang khám", tone: "info" },
-  COMPLETED: { label: "Hoàn thành", tone: "ok" },
+  COMPLETED: { label: "Hoàn tất", tone: "ok" },
   CANCELLED: { label: "Đã hủy", tone: "danger" },
 };
 
@@ -355,82 +355,98 @@ function MyAppointmentsPage() {
           data-reveal
           className="mt-3 overflow-hidden rounded-[28px] bg-card shadow-[0_28px_64px_-44px_rgb(0_0_0/0.55)] ring-1 ring-border"
         >
-          <div
-            className={cn(
-              "hidden border-b border-border bg-surface-2/70 px-5 py-3.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
-              columns,
-            )}
-          >
-            <span>Mã lịch</span>
-            <span>Ngày giờ</span>
-            <span>Bé cưng</span>
-            <span>Bác sĩ</span>
-            <span>Check-in</span>
-            <span>Thanh toán</span>
-            <span>Khám</span>
-            <span className="text-right">Thao tác</span>
-          </div>
+          {/* Nhiều cột: màn hẹp thì cuộn ngang, hàng tên cột cuộn cùng danh sách để không lệch cột */}
+          <div className="md:overflow-x-auto md:[scrollbar-width:thin]">
+            <div className="md:min-w-[1180px]">
+              <div
+                className={cn(
+                  "hidden border-b border-border bg-surface-2/70 px-5 py-3.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
+                  columns,
+                )}
+              >
+                <span className="text-center">STT</span>
+                <span>Ngày</span>
+                <span>Giờ</span>
+                <span>Bé cưng</span>
+                <span>Bác sĩ</span>
+                <span>Check-in</span>
+                <span>Thanh toán</span>
+                <span className="text-right">Tổng tiền</span>
+                <span>Trạng thái</span>
+                <span className="text-right">Thao tác</span>
+              </div>
 
-          <div
-            role="region"
-            aria-label="Danh sách lịch hẹn"
-            tabIndex={0}
-            className="max-h-[max(360px,calc(100dvh-420px))] overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            {isLoading || loading ? (
-              <div className="space-y-3 p-4" aria-busy="true">
-                {[0, 1, 2].map((k) => (
-                  <div
-                    key={k}
-                    className="h-20 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none"
-                  />
-                ))}
-              </div>
-            ) : isError ? (
-              <div role="alert" className="flex flex-col items-center px-6 py-12 text-center">
-                <p className="font-semibold">Chưa tải được lịch hẹn của bạn</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Bạn kiểm tra mạng rồi thử lại nhé.
-                </p>
-                <Button
-                  variant="outline"
-                  className="mt-4 h-11 rounded-xl"
-                  onClick={() => void refetch()}
-                >
-                  Thử lại
-                </Button>
-              </div>
-            ) : list.length === 0 ? (
-              <div className="flex flex-col items-center px-6 py-12 text-center">
-                <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  {filtered ? (
-                    <SearchX className="size-7" aria-hidden />
-                  ) : (
-                    <CalendarCheck className="size-7" aria-hidden />
-                  )}
-                </span>
-                <p className="mt-4 font-semibold">
-                  {filtered ? "Không có lịch hẹn nào khớp bộ lọc" : current.empty}
-                </p>
-                {filtered ? (
-                  <Button variant="outline" className="mt-4 h-11 rounded-xl" onClick={clearFilters}>
-                    Xóa lọc
-                  </Button>
-                ) : (
-                  status === "upcoming" && (
-                    <Button asChild className="mt-4 h-11 rounded-xl">
-                      <Link to="/dich-vu">Chọn dịch vụ để đặt lịch</Link>
+              <div
+                role="region"
+                aria-label="Danh sách lịch hẹn"
+                tabIndex={0}
+                className="max-h-[max(360px,calc(100dvh-420px))] overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {isLoading || loading ? (
+                  <div className="space-y-3 p-4" aria-busy="true">
+                    {[0, 1, 2].map((k) => (
+                      <div
+                        key={k}
+                        className="h-20 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none"
+                      />
+                    ))}
+                  </div>
+                ) : isError ? (
+                  <div role="alert" className="flex flex-col items-center px-6 py-12 text-center">
+                    <p className="font-semibold">Chưa tải được lịch hẹn của bạn</p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Bạn kiểm tra mạng rồi thử lại nhé.
+                    </p>
+                    <Button
+                      variant="outline"
+                      className="mt-4 h-11 rounded-xl"
+                      onClick={() => void refetch()}
+                    >
+                      Thử lại
                     </Button>
-                  )
+                  </div>
+                ) : list.length === 0 ? (
+                  <div className="flex flex-col items-center px-6 py-12 text-center">
+                    <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                      {filtered ? (
+                        <SearchX className="size-7" aria-hidden />
+                      ) : (
+                        <CalendarCheck className="size-7" aria-hidden />
+                      )}
+                    </span>
+                    <p className="mt-4 font-semibold">
+                      {filtered ? "Không có lịch hẹn nào khớp bộ lọc" : current.empty}
+                    </p>
+                    {filtered ? (
+                      <Button
+                        variant="outline"
+                        className="mt-4 h-11 rounded-xl"
+                        onClick={clearFilters}
+                      >
+                        Xóa lọc
+                      </Button>
+                    ) : (
+                      status === "upcoming" && (
+                        <Button asChild className="mt-4 h-11 rounded-xl">
+                          <Link to="/dich-vu">Chọn dịch vụ để đặt lịch</Link>
+                        </Button>
+                      )
+                    )}
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border/60">
+                    {list.map((a, i) => (
+                      <AppointmentRow
+                        key={a.id}
+                        appt={a}
+                        index={i}
+                        highlighted={a.id === highlightId}
+                      />
+                    ))}
+                  </ul>
                 )}
               </div>
-            ) : (
-              <ul className="divide-y divide-border/60">
-                {list.map((a) => (
-                  <AppointmentRow key={a.id} appt={a} highlighted={a.id === highlightId} />
-                ))}
-              </ul>
-            )}
+            </div>
           </div>
         </div>
       </div>
@@ -439,7 +455,16 @@ function MyAppointmentsPage() {
 }
 
 /** Một dòng lịch hẹn. Bấm chỗ trống trong dòng thì mở chi tiết; nút Hủy lịch, Đặt lại lịch hẹn làm việc riêng */
-function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted: boolean }) {
+function AppointmentRow({
+  appt,
+  index,
+  highlighted,
+}: {
+  appt: Appointment;
+  /** Vị trí trong danh sách, hiện ở cột STT */
+  index: number;
+  highlighted: boolean;
+}) {
   const navigate = useNavigate();
   const start = parseApiDate(appt.start_at);
   const cancelled = appt.status === "CANCELLED";
@@ -464,18 +489,27 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         highlighted && "appt-focus z-10 rounded-2xl",
       )}
     >
-      {/* Mã lịch */}
-      <span className="font-mono text-xs text-muted-foreground">TC{appt.id}</span>
+      {/* STT */}
+      <span className="hidden text-center text-sm tabular-nums text-muted-foreground md:block">
+        {index + 1}
+      </span>
 
-      {/* Ngày giờ */}
-      <div>
-        <p className="font-display text-base font-bold tabular-nums text-foreground">
+      {/* Ngày */}
+      <p className="text-sm">
+        <span className="text-muted-foreground md:hidden">Ngày: </span>
+        <span className="font-semibold tabular-nums text-foreground">{vnDate.format(start)}</span>
+        <span className="block text-xs capitalize text-muted-foreground">
+          {vnWeekday.format(start)}
+        </span>
+      </p>
+
+      {/* Giờ */}
+      <p className="text-sm">
+        <span className="text-muted-foreground md:hidden">Giờ: </span>
+        <span className="font-display font-bold tabular-nums text-foreground">
           {formatApiTime(appt.start_at)} – {formatApiTime(appt.end_at)}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          <span className="capitalize">{vnWeekday.format(start)}</span>, {vnDate.format(start)}
-        </p>
-      </div>
+        </span>
+      </p>
 
       <p className="text-sm">
         <span className="text-muted-foreground md:hidden">Bé cưng: </span>
@@ -499,28 +533,28 @@ function AppointmentRow({ appt, highlighted }: { appt: Appointment; highlighted:
         )}
       </p>
 
-      {/* Thanh toán: trạng thái, số tiền, cách thanh toán */}
+      {/* Thanh toán: trạng thái và cách thanh toán */}
       <div className="flex flex-col gap-1 text-sm">
-        {cancelled ? (
-          <span className={pill("muted")}>
-            {PAY_STATUS[appt.payment_status] ?? appt.payment_status}
-          </span>
-        ) : (
-          <span className={pill(appt.payment_status === "PAID" ? "ok" : "warn")}>
-            {PAY_STATUS[appt.payment_status] ?? appt.payment_status}
-          </span>
-        )}
-        <p className="text-xs text-muted-foreground">
-          <span className="font-semibold tabular-nums text-foreground">
-            {formatVND(appt.total_amount)}
-          </span>{" "}
-          · {PAY_METHOD[appt.payment_method] ?? appt.payment_method}
-        </p>
+        <span className="text-muted-foreground md:hidden">Thanh toán:</span>
+        <span
+          className={pill(cancelled ? "muted" : appt.payment_status === "PAID" ? "ok" : "warn")}
+        >
+          {PAY_STATUS[appt.payment_status] ?? appt.payment_status}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {PAY_METHOD[appt.payment_method] ?? appt.payment_method}
+        </span>
       </div>
 
-      {/* Khám: chờ khám, đang khám, hoàn thành, đã hủy */}
+      {/* Tổng tiền */}
+      <p className="text-sm md:text-right">
+        <span className="text-muted-foreground md:hidden">Tổng tiền: </span>
+        <span className="font-semibold tabular-nums">{formatVND(appt.total_amount)}</span>
+      </p>
+
+      {/* Trạng thái: chờ khám, đang khám, hoàn tất, đã hủy */}
       <p className="flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground md:hidden">Khám:</span>
+        <span className="text-muted-foreground md:hidden">Trạng thái:</span>
         <span className={pill(EXAM_LABEL[appt.status]?.tone ?? "muted")}>
           {EXAM_LABEL[appt.status]?.label ?? APPT_STATUS[appt.status] ?? appt.status}
         </span>

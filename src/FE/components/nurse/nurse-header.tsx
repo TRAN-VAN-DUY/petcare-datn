@@ -15,10 +15,12 @@ export function NurseHeader({
   user,
   onOpenProfile,
   onSignOut,
+  onOpenAppointment,
 }: {
   user: AuthUser;
   onOpenProfile: () => void;
   onSignOut: () => void;
+  onOpenAppointment?: ((appointmentId: number) => void) | undefined;
 }) {
   const nurseName = user.fullName?.trim() ?? "";
   const nurseDisplayName = nurseName ? `Y tá ${nurseName}` : "Y tá";
@@ -48,7 +50,7 @@ export function NurseHeader({
         </div>
 
         <div className="flex items-center gap-2">
-          <NurseNotificationBell />
+          <NurseNotificationBell onOpenAppointment={onOpenAppointment} />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

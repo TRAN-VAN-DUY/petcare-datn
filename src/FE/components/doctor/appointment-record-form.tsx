@@ -80,7 +80,6 @@ export function AppointmentRecordForm({
             Quay lại danh sách
           </Link>
         </Button>
-        <p className="text-[10px] uppercase tracking-[0.22em] text-slate-600">Hồ sơ khám bệnh</p>
       </div>
 
       <AppointmentSummaryCards detail={detail} showTotal />

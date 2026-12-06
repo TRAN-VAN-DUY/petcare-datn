@@ -68,6 +68,7 @@ export function DoctorNotificationBell() {
       void navigate({
         to: "/bac-si/$appointmentId",
         params: { appointmentId: String(item.appointment_id) },
+        search: { tab: "appointments" },
       });
     } else if (item.type === "LEAVE_REVIEWED") {
       // Kết quả duyệt nghỉ: mở tab Lịch làm việc

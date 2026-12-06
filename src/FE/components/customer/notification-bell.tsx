@@ -76,16 +76,11 @@ export function NotificationBell() {
       }
     }
     if (!item.appointment_id) return;
-    // Lịch bị hủy: mở thẳng chi tiết lịch hẹn để khách đọc lý do hủy (giống email báo hủy)
-    if (item.type === "APPOINTMENT_CANCELLED") {
-      void navigate({
-        to: "/lich-hen/$appointmentId",
-        params: { appointmentId: String(item.appointment_id) },
-      });
-      return;
-    }
-    // Loại khác: mở danh sách lịch hẹn, cuộn tới đúng lịch của thông báo và làm nổi bật (xem /lich-hen ?focus)
-    void navigate({ to: "/lich-hen", search: { focus: item.appointment_id } });
+    // Mở thẳng chi tiết lịch hẹn của thông báo (hủy, đổi giờ, thanh toán, khám xong…)
+    void navigate({
+      to: "/lich-hen/$appointmentId",
+      params: { appointmentId: String(item.appointment_id) },
+    });
   };
 
   return (

@@ -231,12 +231,13 @@ export function RowActions({
   actions,
   onOpen,
   showCheckIn = true,
-  showPayment = true,
+  showPayment = false,
 }: {
   item: AppointmentRow;
   actions: AppointmentActions;
   onOpen: () => void;
   showCheckIn?: boolean;
+  /** Thu tiền ngay trên dòng: mặc định tắt, y tá thu tiền trong trang hồ sơ */
   showPayment?: boolean;
 }) {
   const canCheckIn = showCheckIn && item.status === "BOOKED";
@@ -260,7 +261,7 @@ export function RowActions({
           Thu tiền
         </AdminButton>
       )}
-      <AdminButton variant="ghost" icon={FileText} onClick={onOpen}>
+      <AdminButton variant="secondary" icon={FileText} onClick={onOpen}>
         Hồ sơ
       </AdminButton>
     </div>

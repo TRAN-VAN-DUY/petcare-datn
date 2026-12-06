@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 import { CalendarX2, SearchX } from "lucide-react";
 import {
   ClearFiltersButton,
@@ -55,6 +55,8 @@ export function NurseAppointmentsTab({
   filters,
   onFiltersChange,
   actions,
+  openedId,
+  onOpenedIdChange: setOpenedId,
 }: {
   appointments: AppointmentRow[];
   loading: boolean;
@@ -62,9 +64,10 @@ export function NurseAppointmentsTab({
   filters: AppointmentFilters;
   onFiltersChange: Dispatch<SetStateAction<AppointmentFilters>>;
   actions: AppointmentActions;
+  /** Lịch đang mở hồ sơ (trang giữ, để chuông thông báo mở thẳng được); có thì thay danh sách bằng hồ sơ */
+  openedId: number | null;
+  onOpenedIdChange: (id: number | null) => void;
 }) {
-  // Lịch đang mở hồ sơ; khi có thì thay cả danh sách bằng hồ sơ lịch hẹn đó
-  const [openedId, setOpenedId] = useState<number | null>(null);
   const set = (patch: Partial<AppointmentFilters>) =>
     onFiltersChange((prev) => ({ ...prev, ...patch }));
 

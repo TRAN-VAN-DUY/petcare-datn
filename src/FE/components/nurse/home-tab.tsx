@@ -3,6 +3,7 @@ import {
   BriefcaseMedical,
   CalendarCheck,
   CalendarDays,
+  FileText,
   Clock3,
   PawPrint,
   Stethoscope,
@@ -63,6 +64,7 @@ export function NurseHomeTab({
   doctorCount,
   actions,
   onNavigate,
+  onOpenAppointment,
 }: {
   appointments: AppointmentRow[];
   loading: boolean;
@@ -70,6 +72,8 @@ export function NurseHomeTab({
   doctorCount: number;
   actions: AppointmentActions;
   onNavigate: (tab: NurseTab) => void;
+  /** Mở hồ sơ một lịch hẹn (thu tiền, check-in ở trong hồ sơ) */
+  onOpenAppointment: (id: number) => void;
 }) {
   const todayKey = toDateKey(new Date());
   const sorted = sortByStart(appointments);
@@ -199,7 +203,7 @@ export function NurseHomeTab({
                       {list.map((item) => (
                         <tr
                           key={item.id}
-                          {...rowProps(() => onNavigate("appointments"))}
+                          {...rowProps(() => onOpenAppointment(item.id))}
                           className={trClass}
                         >
                           <td className={tdClass}>
@@ -224,7 +228,7 @@ export function NurseHomeTab({
                             <RowActions
                               item={item}
                               actions={actions}
-                              onOpen={() => onNavigate("appointments")}
+                              onOpen={() => onOpenAppointment(item.id)}
                             />
                           </td>
                         </tr>
@@ -284,15 +288,15 @@ export function NurseHomeTab({
                     </span>
                     <button
                       type="button"
-                      onClick={() => actions.onPayment(item)}
-                      aria-label={`Thu tiền lịch của bé ${item.pet_name}`}
+                      onClick={() => onOpenAppointment(item.id)}
+                      aria-label={`Mở hồ sơ lịch của bé ${item.pet_name} để thu tiền`}
                       className={cn(
                         "grid size-11 place-items-center rounded-xl border border-border hover:bg-secondary",
                         quick,
                         focusRing,
                       )}
                     >
-                      <Wallet className="size-4" aria-hidden />
+                      <FileText className="size-4" aria-hidden />
                     </button>
                   </li>
                 ))}

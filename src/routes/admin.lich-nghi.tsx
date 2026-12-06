@@ -51,13 +51,32 @@ function LeavesPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const reviewLeave = useReviewLeaveMutation();
   const { data, isLoading, isError, refetch, isPlaceholderData } = useLeaves(status);
-  const list = data ?? [];
-  const filtered = status !== "";
+  const [doctorId, setDoctorId] = useState("");
+  const all = data ?? [];
+  // Bác sĩ có đơn trong trạng thái đang xem, kèm số đơn, xếp theo tên
+  const doctorOptions = (() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const l of all) {
+      const key = String(l.doctor_id);
+      const cur = counts.get(key);
+      if (cur) cur.count += 1;
+      else counts.set(key, { name: l.doctor_name, count: 1 });
+    }
+    return [
+      { value: "", label: "Tất cả bác sĩ", count: all.length },
+      ...[...counts.entries()]
+        .sort((a, b) => a[1].name.localeCompare(b[1].name, "vi"))
+        .map(([value, o]) => ({ value, label: `BS. ${o.name}`, count: o.count })),
+    ];
+  })();
+  const list = doctorId ? all.filter((l) => String(l.doctor_id) === doctorId) : all;
+  const filtered = status !== "" || doctorId !== "";
   /** Xoá hết bộ lọc một lần để xem tất cả */
   const clearFilters = () => {
     setStatus("");
+    setDoctorId("");
   };
-  const paged = usePaged(list, 20, status);
+  const paged = usePaged(list, 20, `${status}|${doctorId}`);
 
   const review = async (
     leave: LeaveRequest,
@@ -104,6 +123,13 @@ function LeavesPage() {
             { value: "REJECTED", label: "Từ chối" },
             { value: "", label: "Tất cả đơn" },
           ]}
+        />
+        <FilterSelect
+          label="Bác sĩ"
+          className="min-w-[280px]"
+          value={doctorId}
+          onChange={setDoctorId}
+          options={doctorOptions}
         />
         <ClearFiltersButton active={filtered} onClear={clearFilters} />
       </Panel>

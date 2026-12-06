@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { CalendarClock, CalendarRange, CalendarSearch, List, X } from "lucide-react";
 import type { AppointmentStatus } from "@/FE/types";
 import { APPT_STATUS, todayVN } from "@/FE/lib/format";
@@ -34,6 +34,11 @@ import { AppointmentDialog } from "@/FE/components/admin/appointment-dialog";
 import { AppointmentListTable } from "@/FE/components/admin/lich-hen/appointment-list-table";
 
 export const Route = createFileRoute("/admin/lich-hen")({
+  // ?id=<mã lịch hẹn>: mở thẳng hộp chi tiết lịch đó (bấm từ chuông thông báo)
+  validateSearch: (search: Record<string, unknown>): { id?: number } => {
+    const id = Number(search["id"]);
+    return Number.isInteger(id) && id > 0 ? { id } : {};
+  },
   component: AppointmentsPage,
 });
 
@@ -47,7 +52,15 @@ function AppointmentsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [doctorId, setDoctorId] = useState<number | "">("");
+  const { id: openFromLink } = Route.useSearch();
+  const navigate = useNavigate();
   const [openId, setOpenId] = useState<number | null>(null);
+  // Mở từ chuông thông báo: hiện hộp chi tiết rồi bỏ ?id khỏi địa chỉ
+  useEffect(() => {
+    if (openFromLink === undefined) return;
+    setOpenId(openFromLink);
+    void navigate({ to: "/admin/lich-hen", search: {}, replace: true });
+  }, [openFromLink, navigate]);
   const [view, setView] = useState<View>("week");
   const [monday, setMonday] = useState(() => mondayOf());
   const [span, setSpan] = useState<Span>("week");
