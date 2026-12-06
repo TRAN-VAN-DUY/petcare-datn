@@ -100,10 +100,17 @@ export function AppointmentPopup({
               </div>
             </div>
 
+            <p className="flex items-baseline gap-2">
+              <span className={fieldClass}>Tổng số tiền:</span>
+              <span className="text-base font-semibold text-slate-950">
+                {formatVND(appointment.total_amount)}
+              </span>
+            </p>
+
             <div className="grid gap-3 rounded-2xl border border-slate-200 bg-secondary p-4 sm:grid-cols-2">
               <div>
                 <p className={fieldClass}>Thanh toán</p>
-                <div className="mt-1 flex items-center justify-between gap-3">
+                <div className="mt-1">
                   <Badge
                     variant="outline"
                     className={
@@ -114,9 +121,6 @@ export function AppointmentPopup({
                   >
                     {PAYMENT_STATUS_LABEL[appointment.payment_status]}
                   </Badge>
-                  <span className="text-base font-semibold text-slate-950">
-                    {formatVND(appointment.total_amount)}
-                  </span>
                 </div>
               </div>
               <div>

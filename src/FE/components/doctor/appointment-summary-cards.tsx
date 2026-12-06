@@ -19,8 +19,8 @@ const EXAM_TONE: Record<AppointmentStatus, string> = {
   CANCELLED: "border-slate-300 bg-muted text-slate-700",
 };
 
-// Cỡ chữ chung cho ba badge Thanh toán, Check-in, Trạng thái khám (cùng cỡ với badge thanh toán)
-const STATUS_BADGE_SIZE = "px-3 py-1 text-sm";
+// Ba badge Thanh toán, Check-in, Trạng thái khám dùng chung một kiểu: cùng cỡ chữ, không xuống dòng
+const STATUS_BADGE_SIZE = "whitespace-nowrap px-3 py-1 text-sm";
 
 const CHECK_IN_TONE = (status: AppointmentStatus) =>
   CHECK_IN_LABEL(status) === "Đã check-in"
@@ -39,12 +39,24 @@ export function AppointmentSummaryCards({
   return (
     <>
       <Card className="rounded-[24px] border-slate-200 bg-card shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:rounded-[28px]">
-        <CardContent className="p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Chủ sở hữu</p>
-          <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
-          <p className="mt-1 text-sm text-slate-700">
-            {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
-          </p>
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Chủ sở hữu
+            </p>
+            <p className="mt-1 text-2xl font-bold text-slate-950">{detail.customer_name}</p>
+            <p className="mt-1 text-sm text-slate-700">
+              {detail.customer_phone || "Chưa có số điện thoại"} · {detail.customer_email}
+            </p>
+          </div>
+          <div className="sm:text-right">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Tổng số tiền
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
+              {formatVND(detail.total_amount)}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -137,7 +149,7 @@ export function AppointmentSummaryCards({
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Thanh toán
             </p>
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-3">
               <Badge
                 variant="outline"
                 className={`${STATUS_BADGE_SIZE} ${
@@ -148,9 +160,6 @@ export function AppointmentSummaryCards({
               >
                 {PAYMENT_STATUS_LABEL[detail.payment_status]}
               </Badge>
-              <span className="text-2xl font-bold tracking-tight text-slate-950">
-                {formatVND(detail.total_amount)}
-              </span>
             </div>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-secondary p-4">
