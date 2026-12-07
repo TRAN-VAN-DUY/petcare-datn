@@ -1,0 +1,58 @@
+' 2.5 Cập nhật thông tin cá nhân
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.5-CapNhatThongTinCaNhan
+title Biểu đồ tuần tự: Cập nhật thông tin cá nhân
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\ntài khoản" as GD
+control "Điều khiển\ntải ảnh" as DKA
+participant "Kho lưu trữ ảnh\n(Cloudinary)" as KLA
+control "Điều khiển\ntài khoản" as DK
+entity "users" as users
+participant "Bộ nhớ đệm phiên\n(sessionCache)" as CACHE
+
+KH -> GD : Mở trang tài khoản
+GD --> KH : Hiển thị họ tên, email, số điện thoại,\nđịa chỉ, ảnh đại diện hiện tại
+
+opt Đổi ảnh đại diện
+  KH -> GD : Chọn ảnh mới
+  GD -> GD : Kiểm tra dung lượng tối đa 2 MB
+  GD -> DKA : Tải ảnh lên (thư mục avatars)
+  activate DKA
+  DKA -> DKA : Kiểm tra dung lượng, chữ ký file\nlà JPG, PNG hoặc WebP
+  alt Ảnh không hợp lệ
+    DKA --> GD : Lỗi 400
+    GD --> KH : Thông báo ảnh không hợp lệ
+  else Hợp lệ
+    DKA -> KLA : Lưu ảnh
+    KLA --> DKA : Đường dẫn ảnh
+    DKA --> GD : Đường dẫn ảnh
+    GD --> KH : Hiển thị ảnh xem trước, nhắc bấm Lưu thay đổi
+  end
+  deactivate DKA
+end
+
+KH -> GD : Sửa họ tên, số điện thoại, địa chỉ và nhấn Lưu
+GD -> GD : Kiểm tra họ tên không trống
+GD -> DK : Cập nhật thông tin cá nhân\n(họ tên, số điện thoại, địa chỉ, đường dẫn ảnh)
+activate DK
+DK -> DK : Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng
+alt Không hợp lệ
+  DK --> GD : Lỗi 400
+  GD --> KH : Thông báo lỗi
+else Hợp lệ
+  DK -> users : Cập nhật full_name, phone, address, avatar_url
+  DK -> CACHE : Xóa phiên của tài khoản khỏi bộ nhớ đệm
+  DK -> users : Đọc lại tài khoản
+  users --> DK : Tài khoản đã cập nhật
+  DK --> GD : Thông tin tài khoản mới
+  GD --> KH : Thông báo đã cập nhật, đổi tên và ảnh trên đầu trang
+end
+deactivate DK
+@enduml

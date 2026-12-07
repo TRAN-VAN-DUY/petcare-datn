@@ -1,0 +1,67 @@
+' 2.20 Cập nhật thông tin hồ sơ bệnh án
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo AppointmentService.updateRecord (backend/src/services/appointmentService.js)
+
+@startuml SD-2.20-CapNhatHoSoBenhAn
+title Biểu đồ tuần tự: Cập nhật hồ sơ bệnh án
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Bác sĩ" as BS
+boundary "Giao diện\nhồ sơ lịch hẹn" as GD
+control "Điều khiển\nhồ sơ khám" as DK
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+entity "notifications" as notifications
+participant "Mail" as MAIL
+participant "Socket.IO" as SOCK
+
+BS -> GD : Tick dịch vụ đã làm xong, nhập tình trạng sức khỏe,\ncân nặng, ghi chú khám, nhấn Lưu nháp hoặc Hoàn thành
+GD -> GD : Chỉ bật nút khi có ghi chú;\nHoàn thành chỉ bật khi đã tick mọi dịch vụ
+GD -> DK : Cập nhật hồ sơ (id, notes, healthStatus, weightKg,\ndoneServiceIds, complete)
+activate DK
+DK -> appointments : Lấy lịch hẹn theo id
+appointments --> DK : Lịch hẹn (doctor_id, pet_id, status)
+break Không tìm thấy hoặc doctor_id khác bác sĩ đang đăng nhập
+  DK --> GD : Lỗi 404 / 403
+  GD --> BS : Thông báo lỗi
+end
+break status là COMPLETED hoặc CANCELLED
+  DK --> GD : Lỗi 400 lịch hẹn đã kết thúc
+  GD --> BS : Thông báo không thể cập nhật
+end
+break Ghi chú trống hoặc cân nặng (nếu nhập) không > 0
+  DK --> GD : Lỗi 400 kèm lý do
+  GD --> BS : Thông báo lỗi
+end
+DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+appointment_services --> DK : Dịch vụ
+alt Hoàn thành khi còn dịch vụ chưa tick
+  DK --> GD : Lỗi 400 cần hoàn thành tất cả dịch vụ
+  GD --> BS : Thông báo lỗi
+else Hợp lệ
+  DK -> medical_records : Thêm mới hoặc ghi đè theo appointment_id\n(pet_id, doctor_id, notes, health_status, weight_kg)
+  DK -> appointment_services : Cập nhật is_done, done_at theo dịch vụ đã tick\n(bỏ tick thì is_done = 0, done_at = NULL)
+  alt complete = true
+    DK -> appointments : Cập nhật status = 'COMPLETED'
+    DK -> MAIL : Gửi email hoàn tất dịch vụ cho khách\n(kèm link xem hồ sơ khám, đánh giá)
+    DK -> notifications : INSERT thông báo cho khách,\ntype = 'REVIEW_REQUEST' (mời đánh giá dịch vụ)
+    DK -> SOCK : Đẩy notification:new tới khách
+    DK --> GD : Lịch hẹn đã hoàn thành
+    GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
+    GD --> BS : Thông báo đã hoàn thành hồ sơ khám,\nform chuyển sang chỉ đọc
+  else Lưu nháp
+    opt status là BOOKED hoặc CHECKED_IN
+      DK -> appointments : Cập nhật status = 'IN_PROGRESS'
+    end
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD -> GD : Làm mới chi tiết và danh sách lịch hẹn
+    GD --> BS : Thông báo đã lưu hồ sơ bệnh án
+  end
+end
+deactivate DK
+@enduml

@@ -16,8 +16,8 @@ import { AppointmentModel } from '../models/appointmentModel.js';
 import { MedicalRecordModel } from '../models/medicalRecordModel.js';
 import { LeaveModel } from '../models/leaveModel.js';
 import { getAppointmentDetail } from './appointmentService.js';
-import { weekSchedule } from '../controllers/doctorController.js';
-import { addDays, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
+import { weekSchedule } from './scheduleService.js';
+import { CLINIC_CLOSED_MESSAGE, addDays, isClinicWorkday, isValidDateStr, mondayOf, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 import { ReviewModel } from '../models/reviewModel.js';
 import { FavoriteModel } from '../models/favoriteModel.js';
 import { NotificationModel } from '../models/notificationModel.js';
@@ -33,8 +33,8 @@ const STATUS_GROUPS = {
   cancelled: ['CANCELLED'],
 };
 
-// Công cụ đặc biệt: không chạy truy vấn, chatService xử lý (hiện thẻ đặt lịch, chuyển nhân viên).
-export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', REQUEST_STAFF: 'requestStaff', CANCEL_APPOINTMENT: 'cancelAppointment' };
+// Công cụ đặc biệt: không chạy truy vấn, chatService xử lý (hiện thẻ đặt lịch, thẻ hủy lịch).
+export const SPECIAL_TOOLS = { START_BOOKING: 'startBooking', CANCEL_APPOINTMENT: 'cancelAppointment' };
 
 export class ToolError extends Error {}
 const deny = (msg = 'Không tìm thấy hoặc bạn không có quyền xem') => {
@@ -147,7 +147,7 @@ function compactTimes(times = []) {
   return parts.join(', ');
 }
 
-const SESSION = { MORNING: 'buổi sáng (08:00–12:00)', AFTERNOON: 'buổi chiều (12:00–16:00)' };
+const SESSION = { MORNING: 'buổi sáng (08:00–12:00)', AFTERNOON: 'buổi chiều (12:00–17:00)' };
 const LEAVE_STATUS = { PENDING: 'chờ duyệt', APPROVED: 'đã duyệt', REJECTED: 'bị từ chối' };
 
 const scheduleText = (s) => s.map((x) => `${WEEKDAY[x.weekday]} ${x.start_time}–${x.end_time}`).join(', ');
@@ -174,7 +174,7 @@ const TOOLS = {
     parameters: obj(),
     run: async () => ({
       today: todayStr(),
-      workingHours: 'Thứ Hai đến thứ Bảy, 08:00–16:00. Chủ nhật nghỉ.',
+      workingHours: 'Thứ Hai đến thứ Sáu, 08:00–17:00. Thứ Bảy và Chủ nhật nghỉ.',
       hotline: env.clinicHotline,
       notices: (await PostModel.listVisible({ limit: 8 })).map((p) => ({
         title: p.title, publishedAt: p.publish_at?.slice(0, 16), expireAt: p.expire_at?.slice(0, 16) || null, content: p.content?.slice(0, 500),
@@ -230,7 +230,7 @@ const TOOLS = {
   checkDoctorAvailability: {
     roles: ALL,
     description:
-      'Giờ còn TRỐNG để đặt lịch của từng bác sĩ (đã trừ ca đã đặt, buổi nghỉ, giờ đã qua, Chủ nhật), tính từ DB. ' +
+      'Giờ còn TRỐNG để đặt lịch của từng bác sĩ (đã trừ ca đã đặt, buổi nghỉ, giờ đã qua, thứ Bảy và Chủ nhật), tính từ DB. ' +
       'Dùng cho câu hỏi "bác sĩ X còn trống khi nào", "ngày mai còn giờ nào", "tuần sau ai rảnh". Tối đa 14 ngày mỗi lần.',
     parameters: obj({
       doctorName: str('Tên bác sĩ (bỏ trống: tất cả bác sĩ)'),
@@ -247,7 +247,7 @@ const TOOLS = {
       if (args.serviceIds?.length) duration = (await ServiceModel.findActiveByIds(args.serviceIds)).reduce((n, x) => n + x.duration_minutes, 0) || 30;
       const days = [];
       for (let d = from; d <= to; d = addDays(d, 1)) {
-        if (weekdayOf(d) === 7) { days.push({ date: d, weekday: WEEKDAY[7], closed: 'Chủ nhật phòng khám nghỉ' }); continue; }
+        if (!isClinicWorkday(d)) { days.push({ date: d, weekday: WEEKDAY[weekdayOf(d)], closed: CLINIC_CLOSED_MESSAGE }); continue; }
         const { doctors, freeTimes } = await AvailabilityService.freeTimesByDoctor(d, duration, doctorId ? [doctorId] : null);
         days.push({
           date: d, weekday: WEEKDAY[weekdayOf(d)],
@@ -271,7 +271,7 @@ const TOOLS = {
       const [profile, pets, appointments, reviews, favorites, notifications] = await Promise.all([
         UserModel.findById(user.id),
         PetModel.listByOwner(user.id),
-        AppointmentModel.list({ userId: user.id, limit: 500 }),
+        AppointmentModel.list({ userId: user.id }),
         ReviewModel.listByUser(user.id),
         FavoriteModel.listByUser(user.id),
         NotificationModel.listByUser(user.id, 30),
@@ -490,13 +490,13 @@ const TOOLS = {
     }),
   },
 
-  // Hủy lịch hẹn đã đặt: server tìm lịch còn hủy được của chính khách và hiện thẻ để khách bấm xác nhận (không hủy ngay).
+  // Hủy lịch hẹn đã đặt: server tìm lịch còn hủy được của chính khách; khớp đúng một lịch thì hủy ngay, nhiều lịch thì liệt kê để khách chọn.
   [SPECIAL_TOOLS.CANCEL_APPOINTMENT]: {
     roles: ['CUSTOMER'],
     special: true,
     description:
-      'Khách muốn HỦY một lịch hẹn ĐÃ ĐẶT (chưa check-in). Hệ thống tự tìm lịch của khách và hiện thẻ để khách bấm xác nhận hủy, ' +
-      'không hủy ngay. Truyền thông tin khách đã nói để lọc (mã lịch, tên bé, ngày); khách không nói rõ lịch nào thì để trống, ' +
+      'Khách muốn HỦY một lịch hẹn ĐÃ ĐẶT (chưa check-in). Hệ thống tự tìm lịch của khách: khớp đúng một lịch thì hủy ngay, ' +
+      'khớp nhiều lịch thì liệt kê để khách chọn. Truyền thông tin khách đã nói để lọc (mã lịch, tên bé, ngày); khách không nói rõ lịch nào thì để trống, ' +
       'hệ thống liệt kê các lịch còn hủy được cho khách chọn. Không dùng để dừng lịch đang đặt dở (dùng startBooking với stop).',
     parameters: obj({
       appointmentId: int('Mã lịch hẹn nếu khách nói (ví dụ "hủy lịch #12") hoặc đã biết từ getMyAccountData'),
@@ -504,15 +504,6 @@ const TOOLS = {
       date: str('Ngày khám của lịch cần hủy YYYY-MM-DD, quy đổi "mai", "thứ 6"... theo ngày hôm nay'),
       reason: str('Lý do hủy nếu khách có nói'),
     }),
-  },
-
-  [SPECIAL_TOOLS.REQUEST_STAFF]: {
-    roles: ['GUEST', 'CUSTOMER'],
-    special: true,
-    description:
-      'Chuyển khách sang nhân viên tư vấn. Dùng khi khách hỏi về triệu chứng, bệnh, chẩn đoán, thuốc, liều dùng, khiếu nại, hoàn tiền, ' +
-      'đổi lịch hẹn đã đặt, hoặc khách muốn gặp người thật. (Hủy lịch hẹn: dùng cancelAppointment.)',
-    parameters: obj({ reason: str('Lý do chuyển, ngắn gọn') }, ['reason']),
   },
 };
 

@@ -1,0 +1,83 @@
+' 2.25 Quản lý tài khoản người dùng (khách hàng)
+
+@startuml AD-2.25a-XemTaiKhoanNguoiDung
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách và chi tiết tài khoản người dùng
+
+|Quản trị viên|
+start
+:Mở trang Khách hàng, nhập từ khóa\n(tên, email, số điện thoại), chọn trạng thái;
+|Hệ thống|
+:Tìm **users** có role = 'CUSTOMER' theo bộ lọc;
+:Tính số liệu từ **pets**, **appointments**,\n**service_reviews** cho mỗi tài khoản;
+if (Có kết quả?) then (không)
+  :Thông báo không tìm thấy khách hàng;
+  stop
+endif
+:Hiển thị bảng phân trang;
+|Quản trị viên|
+:Chọn một tài khoản;
+|Hệ thống|
+:Lấy **users** theo id;
+if (Tồn tại và là khách hàng?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Lấy **pets** theo owner_id;
+:Lấy 20 **appointments** gần nhất của khách;
+:Hiển thị thông tin, bé cưng, lịch hẹn\n(trạng thái rỗng nếu chưa có);
+stop
+@enduml
+
+
+@startuml AD-2.25b-CapNhatTaiKhoanNguoiDung
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật thông tin tài khoản người dùng
+
+|Quản trị viên|
+start
+repeat
+  :Sửa họ tên, số điện thoại, địa chỉ,\nảnh đại diện và nhấn Lưu;
+  |Hệ thống|
+  :Lấy **users** theo id;
+  if (Tồn tại và là khách hàng?) then (không)
+    :Thông báo lỗi không tìm thấy;
+    stop
+  endif
+  :Kiểm tra họ tên không trống,\nsố điện thoại đúng định dạng;
+  backward :Thông báo lỗi tại trường tương ứng;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Cập nhật **users** (full_name, phone,\naddress, avatar_url);
+:Xóa tài khoản khỏi bộ nhớ đệm phiên;
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml
+
+
+@startuml AD-2.25c-KhoaMoKhoaTaiKhoan
+!include _style.iuml
+title Biểu đồ hoạt động: Khóa / mở khóa tài khoản người dùng
+
+|Quản trị viên|
+start
+:Mở chi tiết khách, nhấn Khóa hoặc Mở khóa;
+|Hệ thống|
+:Hiển thị khung xác nhận kèm hệ quả;
+|Quản trị viên|
+if (Xác nhận?) then (không)
+  stop
+endif
+|Hệ thống|
+:Lấy **users** theo id;
+if (Tồn tại và là khách hàng?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Cập nhật **users**.status = 'ACTIVE' / 'LOCKED';
+if (Là thao tác khóa?) then (có)
+  :Xóa các phiên của tài khoản khỏi bộ nhớ đệm;
+  :Cập nhật **session_tokens**.is_deleted = 1\ncho mọi phiên của tài khoản;
+endif
+:Thông báo thành công, làm mới chi tiết và danh sách;
+stop
+@enduml

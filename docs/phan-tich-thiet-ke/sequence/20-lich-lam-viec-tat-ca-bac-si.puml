@@ -1,0 +1,58 @@
+' 2.22 Xem lịch làm việc và lịch nghỉ của tất cả các bác sĩ
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo ScheduleService.staffWeek, AppointmentService.listForStaff (backend/src/services)
+
+@startuml SD-2.22-XemLichLamViecTatCaBacSi
+title Biểu đồ tuần tự: Y tá xem lịch làm việc và lịch nghỉ của các bác sĩ
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+boundary "Giao diện\nlịch bác sĩ" as GD
+control "Điều khiển\nlịch làm việc" as DK
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+
+YT -> GD : Mở tab Lịch làm việc bác sĩ, chọn tuần\n(mặc định tuần này)
+note over GD, DK : Lịch tuần và lịch hẹn của tuần được tải song song\nkhi vào cổng y tá; đổi tuần thì tải lại cả hai.
+GD -> DK : Lấy lịch tuần của các bác sĩ (weekStart)
+activate DK
+DK -> users : Lấy bác sĩ role = 'DOCTOR', status = 'ACTIVE'
+users --> DK : Danh sách bác sĩ (id, full_name)
+DK -> doctor_schedules : Lấy giờ làm theo thứ của các bác sĩ
+doctor_schedules --> DK : Giờ làm (chưa có thì dùng lịch mặc định)
+DK -> doctor_leaves : Lấy buổi nghỉ status = 'APPROVED' trong tuần
+doctor_leaves --> DK : Buổi nghỉ đã duyệt
+DK -> DK : Ghép giờ làm, buổi nghỉ và tên từng bác sĩ
+DK --> GD : Lịch tuần của các bác sĩ
+deactivate DK
+GD -> DK : Lấy lịch hẹn trong tuần (from = thứ Hai, to = Chủ nhật)
+activate DK
+DK -> appointments : Tìm lịch hẹn có start_at trong tuần
+appointments --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+
+alt Không tải được lịch tuần
+  GD --> YT : Thông báo lỗi tải dữ liệu
+else Chưa có bác sĩ nào
+  GD --> YT : Hiển thị trạng thái rỗng
+else Ô chọn bác sĩ là Tất cả bác sĩ
+  GD -> GD : Bỏ lịch CANCELLED, đếm lịch hẹn theo bác sĩ, ngày, buổi
+  GD --> YT : Hiển thị bảng phân ca, chỉ các cột thứ Hai - thứ Sáu:\nmỗi bác sĩ hai hàng Sáng / Chiều (kèm số lịch hẹn cả tuần);\nmỗi ô ghi giờ làm trong buổi và số lịch hẹn (hoặc "Còn trống"),\nbuổi nghỉ đã duyệt tô đỏ "Nghỉ phép", buổi không làm tô đỏ "Nghỉ"
+else Chọn một bác sĩ (từ ô chọn hoặc nhấn ô trong bảng)
+  YT -> GD : Chọn bác sĩ
+  GD -> GD : Lọc lịch hẹn của bác sĩ đó, bỏ lịch CANCELLED
+  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ, chỉ thứ Hai - thứ Sáu:\ngiờ làm, các khối lịch hẹn; mọi buổi nghỉ đã duyệt tô đỏ,\nđầu cột ngày có nhãn đỏ "Nghỉ buổi sáng / chiều / cả ngày"
+end
+opt Chuyển tuần
+  YT -> GD : Nhấn mũi tên đổi tuần, chọn tuần hoặc Tuần này
+  GD -> DK : Lấy lịch tuần và lịch hẹn của tuần mới
+  note right: Lặp lại từ bước 2
+end
+@enduml

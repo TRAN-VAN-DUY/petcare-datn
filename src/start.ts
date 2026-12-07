@@ -1,1 +1,1 @@
-export { startInstance } from "./BE/start";
+export { startInstance } from "./ssr/start";

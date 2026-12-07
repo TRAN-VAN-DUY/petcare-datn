@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <!-- Cảnh khu spa và lưu trú: bồn tắm điều nhiệt có bọt, máy sấy, kệ khăn, dãy lồng lưu trú có camera -->
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2510"/><stop offset="1" stop-color="#5A3A18"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#F5B964" stop-opacity="0.45"/><stop offset="1" stop-color="#F5B964" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6E8"/><stop offset="1" stop-color="#E2CCAA"/></linearGradient>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .bubble { transform-box: fill-box; animation: rise 3.2s ease-in infinite; }
+      .b2 { animation-delay: -0.8s; } .b3 { animation-delay: -1.6s; } .b4 { animation-delay: -2.4s; } .b5 { animation-delay: -1.2s; }
+      .rec { animation: rec 1.2s steps(1) infinite; }
+      .drops { animation: drip 1s linear infinite; }
+      .ear { transform-box: fill-box; transform-origin: 50% 0%; animation: ear 2.6s ease-in-out infinite; }
+      @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-220px); opacity: 0; } }
+      @keyframes rec { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0.2; } }
+      @keyframes drip { from { transform: translateY(0); opacity: 1; } to { transform: translateY(60px); opacity: 0; } }
+      @keyframes ear { 0%, 80%, 100% { transform: rotate(0deg); } 88% { transform: rotate(12deg); } }
+    }
+  </style>
+
+  <rect width="1200" height="900" fill="url(#wall)"/>
+  <circle cx="330" cy="330" r="320" fill="url(#glow)"/>
+  <!-- Gạch ốp khu tắm -->
+  <g stroke="#6B4720" stroke-width="3" opacity="0.7">
+    <path d="M40 200 H620 M40 280 H620 M40 360 H620 M40 440 H620 M40 520 H620"/>
+    <path d="M120 160 V600 M220 160 V600 M320 160 V600 M420 160 V600 M520 160 V600"/>
+  </g>
+  <rect y="650" width="1200" height="250" fill="#2A1A0A"/>
+
+  <!-- Vòi sen và nước -->
+  <path d="M440 170 V230 Q440 250 420 250 H380" fill="none" stroke="#E2CCAA" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="370" cy="258" rx="40" ry="14" fill="#E2CCAA"/>
+  <g class="drops" fill="#BFE6F5">
+    <rect x="350" y="280" width="4" height="22" rx="2"/><rect x="368" y="290" width="4" height="22" rx="2"/><rect x="386" y="282" width="4" height="22" rx="2"/>
+  </g>
+
+  <!-- Chú chó trong bồn -->
+  <circle cx="330" cy="420" r="58" fill="#FFF6E8"/>
+  <circle cx="300" cy="404" r="26" fill="#FFF6E8"/>
+  <ellipse class="ear" cx="282" cy="400" rx="20" ry="40" fill="#E9C9A0"/>
+  <ellipse class="ear" cx="378" cy="400" rx="20" ry="40" fill="#E9C9A0"/>
+  <circle cx="312" cy="414" r="6" fill="#3A2A20"/><circle cx="350" cy="414" r="6" fill="#3A2A20"/>
+  <ellipse cx="331" cy="440" rx="14" ry="10" fill="#3A2A20"/>
+  <circle cx="320" cy="368" r="16" fill="#FFFFFF" opacity="0.9"/><circle cx="342" cy="362" r="12" fill="#FFFFFF" opacity="0.9"/>
+
+  <!-- Bồn tắm điều nhiệt -->
+  <path d="M150 470 H520 Q520 600 420 610 H250 Q150 600 150 470 Z" fill="url(#tub)"/>
+  <rect x="140" y="456" width="390" height="28" rx="14" fill="#FFF6E8"/>
+  <path d="M170 470 Q200 440 240 466 Q270 438 310 464 Q350 436 390 464 Q430 438 470 464 Q500 446 512 470 Z" fill="#FFFFFF"/>
+  <rect x="200" y="610" width="20" height="40" rx="6" fill="#C9A77A"/><rect x="450" y="610" width="20" height="40" rx="6" fill="#C9A77A"/>
+  <rect x="470" y="520" width="34" height="18" rx="5" fill="#45E3B4"/>
+  <g fill="#FFFFFF" opacity="0.85">
+    <circle class="bubble" cx="230" cy="450" r="12"/>
+    <circle class="bubble b2" cx="290" cy="446" r="8"/>
+    <circle class="bubble b3" cx="400" cy="450" r="14"/>
+    <circle class="bubble b4" cx="460" cy="444" r="9"/>
+    <circle class="bubble b5" cx="350" cy="452" r="6"/>
+  </g>
+
+  <!-- Kệ khăn -->
+  <rect x="560" y="420" width="120" height="14" rx="6" fill="#C9A77A"/>
+  <rect x="566" y="380" width="108" height="40" rx="12" fill="#45E3B4"/>
+  <rect x="572" y="344" width="96" height="36" rx="12" fill="#F5B964"/>
+  <rect x="560" y="520" width="120" height="14" rx="6" fill="#C9A77A"/>
+  <rect x="566" y="480" width="108" height="40" rx="12" fill="#FFF6E8"/>
+
+  <!-- Máy sấy -->
+  <rect x="580" y="560" width="80" height="90" rx="16" fill="#E2CCAA"/>
+  <path d="M620 560 Q620 520 660 510" fill="none" stroke="#C9A77A" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="620" cy="604" r="22" fill="#5A3A18"/>
+
+  <!-- Camera giám sát lồng lưu trú -->
+  <rect x="1030" y="120" width="90" height="46" rx="12" fill="#E2CCAA"/>
+  <circle cx="1046" cy="143" r="14" fill="#2A1A0A"/>
+  <circle class="rec" cx="1104" cy="132" r="7" fill="#FF6B81"/>
+  <path d="M1110 166 V200" stroke="#C9A77A" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Dãy lồng lưu trú -->
+  <g>
+    <rect x="740" y="230" width="420" height="420" rx="20" fill="#6B4720"/>
+    <rect x="760" y="250" width="180" height="180" rx="12" fill="#2A1A0A"/>
+    <rect x="960" y="250" width="180" height="180" rx="12" fill="#2A1A0A"/>
+    <rect x="760" y="450" width="180" height="180" rx="12" fill="#2A1A0A"/>
+    <rect x="960" y="450" width="180" height="180" rx="12" fill="#2A1A0A"/>
+    <!-- Mèo đang ngủ -->
+    <ellipse cx="850" cy="400" rx="64" ry="24" fill="#A3A8B0"/>
+    <circle cx="800" cy="388" r="24" fill="#A3A8B0"/>
+    <path d="M784 372 L788 352 L800 366 Z M808 366 L818 350 L820 372 Z" fill="#8A8F98"/>
+    <path d="M790 390 Q796 394 802 390 M806 390 Q812 394 818 390" fill="none" stroke="#2A1A0A" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="850" cy="420" rx="80" ry="10" fill="#45E3B4" opacity="0.6"/>
+    <!-- Chó con đang nằm -->
+    <ellipse cx="1060" cy="600" rx="60" ry="22" fill="#E9A85A"/>
+    <circle cx="1010" cy="584" r="24" fill="#E9A85A"/>
+    <ellipse cx="996" cy="584" rx="9" ry="16" fill="#C98F3E"/>
+    <circle cx="1018" cy="580" r="4" fill="#2A1A0A"/>
+    <ellipse cx="1060" cy="620" rx="80" ry="10" fill="#F5B964" opacity="0.6"/>
+    <!-- Song cửa lồng -->
+    <g stroke="#C9A77A" stroke-width="4" opacity="0.8">
+      <path d="M790 250 V430 M820 250 V430 M850 250 V300 M880 250 V430 M910 250 V430"/>
+      <path d="M990 250 V430 M1020 250 V430 M1050 250 V430 M1080 250 V430 M1110 250 V430"/>
+      <path d="M790 450 V630 M820 450 V630 M850 450 V630 M880 450 V630 M910 450 V630"/>
+      <path d="M990 450 V550 M1020 450 V550 M1050 450 V550 M1080 450 V550 M1110 450 V550"/>
+    </g>
+    <circle cx="930" cy="340" r="6" fill="#F5B964"/><circle cx="1130" cy="340" r="6" fill="#F5B964"/>
+    <circle cx="930" cy="540" r="6" fill="#F5B964"/><circle cx="1130" cy="540" r="6" fill="#F5B964"/>
+  </g>
+</svg>

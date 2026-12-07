@@ -3,6 +3,8 @@ import { env } from '../config/env.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { PaymentModel } from '../models/paymentModel.js';
 import { MailService } from './mailService.js';
+import { NotificationService } from './notificationService.js';
+import { getAppointmentDetail, getOwnAppointment } from './appointmentService.js';
 import { badRequest, notFound, unauthorized } from '../utils/httpError.js';
 
 // Hai nhà cung cấp: payOS (tự tạo link + QR, ký HMAC) và SePay (QR VietQR thường + webhook báo biến động số dư).
@@ -23,11 +25,23 @@ const newOrderCode = () => Number(`${Date.now()}`.slice(-9) + String(Math.floor(
 const transferCode = (appointmentId) => `${env.sepay.codePrefix}${appointmentId}`;
 const CODE_REGEX = () => new RegExp(`${env.sepay.codePrefix}(\\d+)`, 'i');
 
+// Lịch giữ chỗ thanh toán online tự hủy nếu quá thời gian này mà chưa nhận được tiền.
+export const ONLINE_HOLD_MINUTES = 15;
+
 async function onPaid(appointmentId) {
   const changed = await AppointmentModel.markPaid(appointmentId);
-  if (!changed) return;
+  if (!changed) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (a?.status === 'CANCELLED') {
+      console.warn(`[payment] Nhận tiền cho lịch hẹn #${appointmentId} đã hủy. Cần liên hệ khách để hoàn tiền.`);
+    }
+    return;
+  }
   const a = await AppointmentModel.findById(appointmentId);
   MailService.paymentSucceeded(a, await AppointmentModel.services(appointmentId));
+  NotificationService.paymentSucceeded(a);
+  // Lịch online chỉ thành lịch thật khi trả tiền xong, lúc này mới báo bác sĩ (lịch tại quầy đã báo khi đặt)
+  if (a.payment_method === 'ONLINE') NotificationService.appointmentBookedForDoctor(a);
 }
 
 // Đánh dấu đã thanh toán khi có giao dịch tiền vào khớp mã và số tiền (dùng cho webhook và tra cứu SePay).
@@ -36,7 +50,13 @@ async function settleSepayTransaction({ content, amount, reference }) {
   if (!match) return { handled: false, reason: 'no payment code' };
   const appointmentId = Number(match[1]);
   const pending = await PaymentModel.latestPendingByAppointment(appointmentId);
-  if (!pending) return { handled: false, reason: 'no pending payment' };
+  if (!pending) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (a?.status === 'CANCELLED' && a.payment_status === 'UNPAID') {
+      console.warn(`[sepay] Nhận ${amount}đ (mã ${reference}) cho lịch hẹn #${appointmentId} đã hủy. Cần liên hệ khách để hoàn tiền.`);
+    }
+    return { handled: false, reason: 'no pending payment' };
+  }
   if (Number(amount) !== pending.amount) return { handled: false, reason: 'amount mismatch' };
   if (await PaymentModel.markPaid(pending.id, { reference })) await onPaid(appointmentId);
   return { handled: true, appointmentId };
@@ -50,8 +70,8 @@ const providers = {
         orderCode,
         amount: appointment.total_amount,
         description: transferCode(appointment.id).slice(0, 25),
-        returnUrl: `${env.frontendUrl}/lich-hen/${appointment.id}?payment=success`,
-        cancelUrl: `${env.frontendUrl}/lich-hen/${appointment.id}?payment=cancel`,
+        returnUrl: `${env.frontendUrl}/lich-hen?payment=success`,
+        cancelUrl: `${env.frontendUrl}/lich-hen?payment=cancel`,
       });
       await PaymentModel.create({
         appointmentId: appointment.id, orderCode, amount: appointment.total_amount, method,
@@ -159,6 +179,20 @@ export const PaymentService = {
     }
   },
 
+  // Hủy các lịch giữ chỗ thanh toán online quá ONLINE_HOLD_MINUTES phút chưa trả tiền (khách đóng tab mà không bấm dấu X),
+  // để trả lại giờ trống cho bác sĩ. Hỏi nhà cung cấp lần cuối trước khi hủy phòng khi webhook về trễ.
+  async expireOnlineHolds() {
+    const ids = await AppointmentModel.expiredOnlineHolds(ONLINE_HOLD_MINUTES);
+    for (const id of ids) {
+      await PaymentService.syncWithProvider(id);
+      const a = await AppointmentModel.findById(id);
+      if (!a || a.payment_status === 'PAID' || a.status !== 'BOOKED') continue;
+      await AppointmentModel.setStatus(id, 'CANCELLED', `Quá ${ONLINE_HOLD_MINUTES} phút chưa thanh toán online`);
+      await PaymentModel.cancelPendingByAppointment(id);
+    }
+    return ids.length;
+  },
+
   // Y tá xác nhận đã nhận tiền (khi khách chuyển sai nội dung, sai số tiền hoặc chưa nhận được thông báo).
   async confirmManually(appointmentId, staffId) {
     const a = await AppointmentModel.findById(appointmentId);
@@ -168,5 +202,43 @@ export const PaymentService = {
     if (pending) await PaymentModel.markPaid(pending.id, { confirmedBy: staffId });
     else await PaymentModel.recordManual({ appointmentId, orderCode: newOrderCode(), amount: a.total_amount, confirmedBy: staffId });
     await onPaid(appointmentId);
+  },
+
+  // ---- Các bước thanh toán gọi từ API ----
+  // Khách lấy mã QR cho lịch hẹn của mình (chỉ lịch chọn thanh toán online).
+  async createQrForCustomer(user, appointmentId) {
+    const a = await getOwnAppointment(user, appointmentId);
+    if (a.payment_method !== 'ONLINE') throw badRequest('Lịch hẹn này chọn thanh toán tại quầy');
+    return PaymentService.createQr(a, 'ONLINE');
+  },
+
+  // Khách hỏi trạng thái thanh toán; chưa trả thì tra cứu nhà cung cấp trước khi trả lời.
+  async customerPaymentStatus(user, appointmentId) {
+    let a = await getOwnAppointment(user, appointmentId);
+    if (a.payment_status === 'UNPAID') {
+      await PaymentService.syncWithProvider(a.id);
+      a = await getOwnAppointment(user, appointmentId);
+    }
+    return { paymentStatus: a.payment_status };
+  },
+
+  // Chi tiết lịch hẹn cho y tá: khách vừa quét QR tại quầy thì cập nhật ngay.
+  async appointmentDetailForCounter(appointmentId) {
+    const a = await getAppointmentDetail(appointmentId);
+    if (a.payment_status !== 'UNPAID') return a;
+    await PaymentService.syncWithProvider(a.id);
+    return getAppointmentDetail(appointmentId);
+  },
+
+  // Thanh toán tại quầy: sinh QR, sau đó y tá xác nhận đã nhận tiền.
+  async createCounterQr(appointmentId) {
+    const a = await AppointmentModel.findById(appointmentId);
+    if (!a) throw notFound('Không tìm thấy lịch hẹn');
+    return PaymentService.createQr(a, 'COUNTER');
+  },
+
+  async confirmAtCounter(appointmentId, staffId) {
+    await PaymentService.confirmManually(Number(appointmentId), staffId);
+    return getAppointmentDetail(appointmentId);
   },
 };

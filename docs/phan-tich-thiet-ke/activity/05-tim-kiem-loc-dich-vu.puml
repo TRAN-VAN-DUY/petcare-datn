@@ -1,0 +1,37 @@
+' 2.13 Tìm kiếm, lọc dịch vụ
+
+@startuml AD-2.13-TimKiemLocDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Tìm kiếm, lọc dịch vụ
+
+|Người dùng|
+start
+:Mở trang dịch vụ;
+|Hệ thống|
+:Lấy loại dịch vụ từ **service_categories**\nvà dịch vụ đang cung cấp từ **services**;
+:Hiển thị bộ lọc kèm số dịch vụ mỗi loại;
+|Người dùng|
+repeat
+  :Nhập từ khóa, chọn loại dịch vụ, khoảng giá,\nkhoảng thời lượng, cách sắp xếp;
+  |Hệ thống|
+  :Tìm dịch vụ ACTIVE trong **services** theo tên,\nloại, khoảng giá; tính điểm từ **service_reviews**;
+  :Lọc theo thời lượng, sắp xếp, chia trang;
+  backward :Hiển thị trạng thái rỗng,\ngợi ý xóa bộ lọc;
+repeat while (Có dịch vụ phù hợp?) is (không) not (có)
+:Hiển thị danh sách dịch vụ;
+|Người dùng|
+if (Xem chi tiết một dịch vụ?) then (có)
+  :Chọn dịch vụ;
+  |Hệ thống|
+  :Tìm dịch vụ trong **services**;
+  if (Tồn tại và status = ACTIVE?) then (không)
+    :Thông báo không tìm thấy dịch vụ;
+    stop
+  endif
+  :Lấy ảnh phụ từ **service_images**;
+  :Lấy thống kê sao và nhận xét đang hiện\ntừ **service_reviews**;
+  :Lấy dịch vụ hay đặt kèm từ **appointment_services**\n(bỏ lịch đã hủy trong **appointments**);
+  :Hiển thị chi tiết, nút Yêu thích và Đặt lịch;
+endif
+stop
+@enduml

@@ -1,0 +1,38 @@
+' 2.20 Cập nhật thông tin hồ sơ bệnh án
+
+@startuml AD-2.20-CapNhatHoSoBenhAn
+!include _style.iuml
+title Biểu đồ hoạt động: Cập nhật hồ sơ bệnh án
+
+|Bác sĩ|
+start
+repeat
+  :Tick dịch vụ đã làm xong, nhập tình trạng sức khỏe,\ncân nặng, ghi chú khám,\nnhấn Lưu nháp hoặc Hoàn thành;
+  |Hệ thống|
+  :Lấy lịch hẹn từ **appointments**;
+  if (Tìm thấy và thuộc phân công của bác sĩ?) then (không)
+    :Thông báo lỗi không có quyền;
+    stop
+  elseif (Lịch hẹn đã COMPLETED hoặc CANCELLED?) then (có)
+    :Thông báo không thể cập nhật;
+    stop
+  endif
+  :Kiểm tra ghi chú không trống,\ncân nặng (nếu nhập) > 0;
+  :Lấy dịch vụ từ **appointment_services**,\nnếu Hoàn thành thì mọi dịch vụ phải được tick;
+  backward :Thông báo lỗi kèm lý do;
+repeat while (Hợp lệ?) is (không) not (có)
+:Thêm mới hoặc ghi đè hồ sơ trong **medical_records**;
+:Cập nhật is_done, done_at trong **appointment_services**;
+if (Nhấn Hoàn thành?) then (có)
+  :Cập nhật **appointments** status = COMPLETED;
+  :Gửi email hoàn tất dịch vụ cho khách;
+  :Lưu thông báo REVIEW_REQUEST vào **notifications**,\nđẩy tới khách qua Socket.IO;
+  :Thông báo đã hoàn thành hồ sơ khám;
+else (Lưu nháp)
+  if (Lịch hẹn đang BOOKED hoặc CHECKED_IN?) then (có)
+    :Cập nhật **appointments** status = IN_PROGRESS;
+  endif
+  :Thông báo đã lưu hồ sơ bệnh án;
+endif
+stop
+@enduml

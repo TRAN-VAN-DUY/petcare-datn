@@ -14,21 +14,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import slideExam from "@/FE/assets/slide-exam.jpg";
-import slideGroom from "@/FE/assets/slide-groom.jpg";
-import slideVaccine from "@/FE/assets/slide-vaccine.jpg";
-import slideDental from "@/FE/assets/slide-dental.jpg";
-import petVet from "@/FE/assets/pet-vet.jpg";
-import petSpa from "@/FE/assets/pet-spa.jpg";
+import { useServices } from "@/FE/hooks/queries/use-public";
+import type { Service } from "@/FE/types";
+import { formatVND } from "@/FE/lib/format";
 
-const slides = [
-  { src: slideExam, label: "Khám tổng quát", icon: Stethoscope },
-  { src: slideGroom, label: "Spa & Grooming", icon: Scissors },
-  { src: slideVaccine, label: "Tiêm phòng", icon: Syringe },
-  { src: slideDental, label: "Nha khoa thú cưng", icon: HeartPulse },
-  { src: petVet, label: "Phẫu thuật", icon: Clapperboard },
-  { src: petSpa, label: "Tắm & chăm sóc", icon: Sparkles },
-];
+// Icon theo loại dịch vụ (tên loại lấy từ API)
+function iconFor(service: Service): LucideIcon {
+  const c = service.category_name.toLowerCase();
+  if (c.includes("tiêm")) return Syringe;
+  if (c.includes("spa") || c.includes("làm đẹp")) return Scissors;
+  if (c.includes("phẫu")) return HeartPulse;
+  if (c.includes("xét nghiệm") || c.includes("hình ảnh")) return Clapperboard;
+  if (c.includes("khám")) return Stethoscope;
+  return Sparkles;
+}
 
 const phrases = [
   "Đặt lịch khám cho bé Corgi của tôi...",
@@ -46,6 +45,9 @@ export function DirectorSlider() {
   const trackRef = useRef<HTMLDivElement>(null);
   const posRef = useRef(0);
   const pausedRef = useRef(false);
+  const { data: services, isLoading, isError } = useServices();
+  // Toàn bộ dịch vụ đang cung cấp (GET /services) — chỉ lấy dịch vụ có ảnh để thẻ không trống
+  const slides = (services ?? []).filter((s) => s.image_url);
   const n = slides.length;
 
   useEffect(() => {
@@ -71,11 +73,12 @@ export function DirectorSlider() {
       last = t;
       if (!pausedRef.current && !reduced) posRef.current += speed * dt;
       const pos = posRef.current;
+      const spacing = window.innerWidth >= 1280 ? 360 : window.innerWidth >= 1024 ? 320 : SPACING;
       cards.forEach((el, i) => {
         // wrapped offset of this card from the focal point, in [-n/2, n/2)
-        let off = ((i - pos) % n + n) % n;
+        let off = (((i - pos) % n) + n) % n;
         if (off > n / 2) off -= n;
-        const x = off * SPACING;
+        const x = off * spacing;
         const y = Math.pow(Math.abs(off), 1.7) * 26; // arc dip
         const rot = off * 5;
         const scale = Math.max(0.72, 1 - Math.abs(off) * 0.09);
@@ -99,7 +102,10 @@ export function DirectorSlider() {
   };
 
   return (
-    <section className="director-section relative overflow-hidden py-20" aria-label="Trải nghiệm PetCare">
+    <section
+      className="director-section relative overflow-hidden py-20"
+      aria-label="Trải nghiệm PetCare"
+    >
       {/* heading with arc */}
       <div className="relative mx-auto max-w-4xl px-4 text-center">
         <h2 className="director-heading font-display text-4xl font-extrabold sm:text-5xl">
@@ -118,7 +124,14 @@ export function DirectorSlider() {
             strokeLinecap="round"
           />
           <defs>
-            <linearGradient id="director-arc" x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="director-arc"
+              x1="0"
+              y1="0"
+              x2="800"
+              y2="0"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop offset="0" stopColor="hsl(var(--primary))" stopOpacity="0" />
               <stop offset="0.5" stopColor="hsl(var(--primary))" />
               <stop offset="1" stopColor="hsl(var(--accent))" stopOpacity="0" />
@@ -136,19 +149,27 @@ export function DirectorSlider() {
         onTouchStart={() => pause(true)}
         onTouchEnd={() => setTimeout(() => pause(false), 4000)}
       >
-        {slides.map((s, i) => {
-          const Icon = s.icon as LucideIcon;
+        {slides.map((s) => {
+          const Icon = iconFor(s);
           return (
             <Link
-              key={i}
-              to="/dat-lich"
+              key={s.id}
+              to="/dich-vu/$serviceId"
+              params={{ serviceId: String(s.id) }}
               className="director-card"
-              aria-label={s.label}
+              aria-label={`${s.name}, ${formatVND(s.price)}`}
             >
               <div className="director-card-media-wrap">
                 <div className="director-card-image">
                   <div className="director-card-zoom">
-                    <img className="director-card-media" src={s.src} alt={s.label} loading="lazy" />
+                    <img
+                      className="director-card-media"
+                      src={s.image_url ?? ""}
+                      alt={`Ảnh minh hoạ dịch vụ ${s.name}`}
+                      width={600}
+                      height={400}
+                      loading="lazy"
+                    />
                   </div>
                   <div className="director-shade" />
                 </div>
@@ -161,26 +182,51 @@ export function DirectorSlider() {
                 <span className="director-card-icon" aria-hidden="true">
                   <Icon className="h-4 w-4" />
                 </span>
-                <span>{s.label}</span>
+                <span>{s.name}</span>
               </span>
             </Link>
           );
         })}
 
+        {n === 0 && (
+          <p
+            className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-sm text-muted-foreground"
+            role="status"
+          >
+            {isLoading
+              ? "Đang tải dịch vụ nổi bật…"
+              : isError
+                ? "Chưa tải được dịch vụ nổi bật. Bạn tải lại trang nhé."
+                : "Phòng khám đang cập nhật dịch vụ nổi bật."}
+          </p>
+        )}
+
         {/* arrows nudge the flow */}
-        <button className="director-arrow left-3 sm:left-8" onClick={() => nudge(-1)} aria-label="Trước">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <button className="director-arrow right-3 sm:right-8" onClick={() => nudge(1)} aria-label="Sau">
-          <ChevronRight className="h-5 w-5" />
-        </button>
+        {n > 1 && (
+          <>
+            <button
+              className="director-arrow left-3 sm:left-8"
+              onClick={() => nudge(-1)}
+              aria-label="Dịch vụ trước"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              className="director-arrow right-3 sm:right-8"
+              onClick={() => nudge(1)}
+              aria-label="Dịch vụ sau"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
+        )}
       </div>
 
       {/* prompt-style bar */}
-      <div className="relative z-10 mx-auto mt-10 flex max-w-xl items-center gap-3 px-4">
+      <div className="relative z-10 mx-auto mt-10 flex max-w-3xl items-center gap-3 px-4">
         <Link
-          to="/dat-lich"
-          className="glass-card shine-hover flex flex-1 items-center gap-3 rounded-full px-5 py-3.5 text-sm text-muted-foreground transition hover:border-primary/50"
+          to="/dich-vu"
+          className="glass-card shine-hover flex min-h-14 flex-1 items-center gap-3 rounded-full px-6 py-4 text-sm text-muted-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-base"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
           <span key={phrase} className="director-phrase truncate">
@@ -188,9 +234,9 @@ export function DirectorSlider() {
           </span>
         </Link>
         <Link
-          to="/dat-lich"
+          to="/dich-vu"
           aria-label="Đặt lịch"
-          className="btn-primary-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-foreground"
+          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-[transform,background-color] duration-200 ease-[cubic-bezier(.2,0,.2,1)] hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >
           <ArrowUp className="h-5 w-5" />
         </Link>

@@ -1,0 +1,99 @@
+' 1. Đăng ký và đăng nhập bằng Google
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo AuthService.loginWithGoogle, AuthService.logout (backend/src/services/authService.js),
+' POST /api/auth/google, POST /api/auth/logout; trang đích theo src/routes/dang-nhap.tsx
+
+@startuml SD-01a-DangKyDangNhapGoogle
+title Biểu đồ tuần tự: Đăng ký và đăng nhập bằng Google
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện\nđăng nhập" as GD
+participant "Google" as GG
+control "Điều khiển\nxác thực" as DK
+entity "users" as users
+entity "session_tokens" as session_tokens
+participant "Bộ nhớ đệm phiên\n(sessionCache)" as CACHE
+
+ND -> GD : Nhấn Đăng nhập bằng Google
+GD -> GG : Mở cửa sổ đăng nhập Google
+ND -> GG : Chọn tài khoản Google, đồng ý chia sẻ thông tin
+GG --> GD : Mã xác thực (ID token)
+GD -> DK : Đăng nhập (mã xác thực)
+activate DK
+DK -> GG : Kiểm tra chữ ký, hạn, Client ID của mã
+GG --> DK : email, họ tên, ảnh đại diện, google_id, email_verified
+
+alt Thiếu mã, mã không hợp lệ, hết hạn hoặc email chưa xác minh
+  DK --> GD : Lỗi 400/401
+  GD --> ND : Thông báo đăng nhập thất bại
+else Mã hợp lệ
+  DK -> users : Tìm theo google_id, không có thì theo email
+  users --> DK : Tài khoản (hoặc không có)
+
+  alt Chưa có tài khoản (đăng ký)
+    DK -> users : Thêm tài khoản: email, google_id, full_name, avatar_url,\nrole = 'CUSTOMER', status = 'ACTIVE'
+    users --> DK : Tài khoản mới
+  else status = 'LOCKED'
+    DK --> GD : Lỗi 403 tài khoản không được phép đăng nhập
+    GD --> ND : Thông báo tài khoản đang bị khóa,\nliên hệ phòng khám
+  else status = 'ACTIVE'
+    opt google_id còn trống
+      DK -> users : Cập nhật google_id
+    end
+    opt Thiếu avatar_url hoặc full_name trống / tên mặc định
+      DK -> users : Bổ sung avatar_url, full_name từ Google\n(không ghi đè thông tin người dùng đã sửa)
+    end
+    DK -> users : Đọc lại tài khoản theo id
+    users --> DK : Tài khoản
+  end
+
+  opt Tài khoản hợp lệ
+    DK -> session_tokens : Lấy các phiên đang hoạt động (is_deleted = 0)
+    DK -> CACHE : Xóa các phiên cũ khỏi bộ nhớ đệm
+    DK -> session_tokens : Cập nhật is_deleted = 1 cho mọi phiên cũ
+    DK -> DK : Tạo JWT mới (HS256, hạn N ngày)
+    DK -> session_tokens : Thêm phiên: token, token_hash, user_id,\nip_address, user_agent, expires_at
+    DK --> GD : Cookie sessionToken, token, thông tin tài khoản, vai trò
+    GD -> GD : Lưu token vào trình duyệt (localStorage)
+    GD --> ND : Chuyển trang theo vai trò:\nQuản trị viên: /admin; Bác sĩ: /bac-si; Y tá: /y-ta;\nKhách hàng: trang đang xem (returnTo) hoặc trang chủ
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-01b-DangXuat
+title Biểu đồ tuần tự: Đăng xuất
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện\ntrang web" as GD
+control "Điều khiển\nxác thực" as DK
+entity "session_tokens" as session_tokens
+participant "Bộ nhớ đệm phiên\n(sessionCache)" as CACHE
+
+ND -> GD : Nhấn Đăng xuất
+GD -> DK : Đăng xuất (token hiện tại)
+activate DK
+opt Có token
+  DK -> session_tokens : Cập nhật is_deleted = 1 theo token_hash
+  DK -> CACHE : Xóa phiên khỏi bộ nhớ đệm
+end
+DK --> GD : Xóa cookie sessionToken, đã đăng xuất
+deactivate DK
+GD -> GD : Xóa token trong trình duyệt\n(kể cả khi phiên đã hết hạn)
+alt Đăng xuất từ cổng bác sĩ hoặc y tá
+  GD --> ND : Ở lại /bac-si hoặc /y-ta, hiện màn đăng nhập
+else Khách hàng, Quản trị viên
+  GD --> ND : Chuyển về trang chủ
+end
+@enduml

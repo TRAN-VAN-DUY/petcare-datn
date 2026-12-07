@@ -24,6 +24,7 @@ r.get('/home', h(PublicController.home));
 r.get('/services', h(PublicController.services));
 r.get('/services/:id', h(PublicController.serviceDetail));
 r.get('/services/:id/reviews', h(PublicController.serviceReviews));
+r.get('/services/:id/often-with', h(PublicController.oftenWith));
 r.get('/posts', h(PublicController.posts));
 r.get('/posts/:id', h(PublicController.postDetail));
 r.get('/categories', h(PublicController.categories));
@@ -34,18 +35,20 @@ r.post('/payments/webhook', h(PaymentController.payosWebhook));
 r.post('/payments/sepay-webhook', h(PaymentController.sepayWebhook));
 
 // ---- Chat (khách vãng lai hoặc đã đăng nhập) ----
+r.get('/chat/conversations', optionalAuth, h(ChatController.history));
 r.post('/chat/conversations', optionalAuth, h(ChatController.open));
+r.get('/chat/conversations/:id/messages', optionalAuth, h(ChatController.conversationMessages));
 r.post('/chat/conversations/:id/messages', optionalAuth, h(ChatController.send));
 r.post('/chat/conversations/:id/actions', optionalAuth, h(ChatController.bookingAction));
-r.post('/chat/conversations/:id/request-staff', optionalAuth, h(ChatController.requestStaff));
 r.post('/chat/conversations/:id/close', optionalAuth, h(ChatController.close));
 
 // ---- Tải ảnh (mọi tài khoản đã đăng nhập; quyền lưu URL vào đâu do API tương ứng kiểm tra) ----
 r.post('/uploads/image', requireAuth, UploadController.parse, h(UploadController.image));
 
 // ---- Khách (chủ thú cưng) ----
+// Admin vừa là quản trị vừa là khách: dùng được mọi chức năng của khách với chính tài khoản của mình.
 const customer = Router();
-customer.use(requireAuth, requireRole('CUSTOMER'));
+customer.use(requireAuth, requireRole('CUSTOMER', 'ADMIN'));
 customer.put('/profile', h(CustomerController.updateProfile));
 customer.get('/pets', h(CustomerController.listPets));
 customer.post('/pets', h(CustomerController.createPet));
@@ -79,6 +82,9 @@ doctor.post('/leaves', h(DoctorController.registerLeave));
 doctor.get('/appointments', h(DoctorController.appointments));
 doctor.get('/appointments/:id', h(DoctorController.appointmentDetail));
 doctor.put('/appointments/:id/record', h(DoctorController.updateRecord));
+doctor.get('/notifications', h(DoctorController.notifications));
+doctor.put('/notifications/read-all', h(DoctorController.readAllNotifications));
+doctor.put('/notifications/:id/read', h(DoctorController.readNotification));
 r.use('/doctor', doctor);
 
 // ---- Y tá (Admin cũng dùng được) ----
@@ -93,14 +99,9 @@ staff.post('/appointments/:id/payment-qr', h(StaffController.createCounterQr));
 staff.post('/appointments/:id/confirm-payment', h(StaffController.confirmPayment));
 staff.get('/doctor-schedules', h(StaffController.doctorSchedules));
 staff.get('/records', h(StaffController.records));
-staff.get('/chats', h(StaffController.chats));
-staff.get('/chats/history', h(StaffController.chatHistory));
-staff.get('/chats/:id', h(StaffController.chatDetail));
-staff.get('/chats/:id/messages', h(StaffController.chatMessages));
-staff.post('/chats/:id/claim', h(StaffController.claimChat));
-staff.post('/chats/:id/messages', h(StaffController.sendChat));
-staff.post('/chats/:id/close', h(StaffController.closeChat));
-staff.post('/chats/:id/return-bot', h(StaffController.returnChatToBot));
+staff.get('/notifications', h(StaffController.notifications));
+staff.put('/notifications/read-all', h(StaffController.readAllNotifications));
+staff.put('/notifications/:id/read', h(StaffController.readNotification));
 r.use('/staff', staff);
 
 // ---- Admin ----
@@ -134,6 +135,7 @@ admin.delete('/pets/:id', h(AdminController.deletePet));
 admin.put('/contents/:key', h(AdminController.updateContent));
 admin.get('/reviews', h(AdminController.reviews));
 admin.put('/reviews/:id/status', h(AdminController.setReviewStatus));
+admin.put('/reviews/:id/reply', h(AdminController.replyReview));
 admin.get('/posts', h(AdminController.posts));
 admin.post('/posts', h(AdminController.createPost));
 admin.put('/posts/:id', h(AdminController.updatePost));

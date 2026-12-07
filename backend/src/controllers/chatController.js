@@ -1,9 +1,7 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
-import { ChatModel } from '../models/chatModel.js';
 import { ChatService } from '../services/chatService.js';
-import { GUEST_COOKIE, canAccessConversation } from '../sockets/index.js';
-import { forbidden } from '../utils/httpError.js';
+import { GUEST_COOKIE } from '../sockets/index.js';
 import { ok } from '../utils/response.js';
 
 export const GUEST_HEADER = 'x-guest-key';
@@ -30,11 +28,9 @@ function guestKeyOf(req, res) {
   return key;
 }
 
-async function loadOwnConversation(req) {
-  const conv = await ChatModel.findConversation(Number(req.params.id));
-  if (!canAccessConversation(conv, { user: req.user, guestKey: guestKeyFromRequest(req) })) throw forbidden();
-  return conv;
-}
+// Hội thoại trong đường dẫn phải thuộc về người gọi (kiểm tra ở ChatService).
+const loadOwnConversation = (req) =>
+  ChatService.loadOwnConversation(Number(req.params.id), { user: req.user, guestKey: guestKeyFromRequest(req) });
 
 export const ChatController = {
   // POST /api/chat/conversations: lấy hội thoại đang mở hoặc tạo mới
@@ -43,6 +39,16 @@ export const ChatController = {
     const conv = await ChatService.getOrCreate({ user: req.user, guestKey });
     // guestKey: frontend khác tên miền lưu lại và gửi kèm header X-Guest-Key ở các lần gọi sau.
     ok(res, { conversation: conv, messages: await ChatService.messages(conv.id), guestKey });
+  },
+
+  // GET /api/chat/conversations: lịch sử chat của chính người gọi (tài khoản hoặc mã khách vãng lai)
+  history: async (req, res) =>
+    ok(res, await ChatService.ownerHistory({ user: req.user, guestKey: req.user ? null : guestKeyFromRequest(req) })),
+
+  // GET /api/chat/conversations/:id/messages: xem lại tin nhắn của một cuộc trò chuyện (phải thuộc về người gọi)
+  async conversationMessages(req, res) {
+    const conv = await loadOwnConversation(req);
+    ok(res, { conversation: conv, messages: await ChatService.messages(conv.id) });
   },
 
   async send(req, res) {
@@ -54,11 +60,6 @@ export const ChatController = {
   async bookingAction(req, res) {
     const conv = await loadOwnConversation(req);
     ok(res, await ChatService.bookingAction(conv, req.user, req.body || {}));
-  },
-
-  async requestStaff(req, res) {
-    const conv = await loadOwnConversation(req);
-    ok(res, await ChatService.requestStaff(conv, req.user, req.body), 'Đang kết nối nhân viên');
   },
 
   async close(req, res) {

@@ -1,147 +1,383 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { CalendarCheck, ListChecks, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
 import { Checkbox } from "@/FE/components/ui/checkbox";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/FE/hooks/useAuth";
+import { useFavorites } from "@/FE/hooks/use-favorites";
+import { EmptyFavorites, EmptyFavoritesBackdrop } from "@/FE/components/customer/empty-favorites";
+import { CartRow, cartColumns } from "@/FE/components/customer/favorites/cart-row";
 import { formatVND } from "@/FE/lib/format";
+import { cn } from "@/FE/lib/utils";
+import type { Service } from "@/FE/types";
+
+// ?selected=12,15: các dịch vụ đang tick. Giữ trên URL để từ trang Đặt lịch bấm Quay lại / Đổi dịch vụ
+// thì các dịch vụ đã chọn vẫn được tick sẵn.
+const parseIds = (value: string | undefined) =>
+  (value ?? "")
+    .split(",")
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
 
 export const Route = createFileRoute("/yeu-thich")({
+  validateSearch: (search: Record<string, unknown>): { selected?: string } => {
+    const value = search["selected"];
+    if (typeof value === "number") return { selected: String(value) };
+    return typeof value === "string" && value ? { selected: value } : {};
+  },
   head: () => ({
     meta: [
-      { title: "Dịch vụ yêu thích — PetCare Clinic" },
+      { title: "Dịch vụ đã chọn — PetCare Clinic" },
       {
         name: "description",
-        content: "Danh sách dịch vụ bạn đã lưu, chọn nhanh và chuyển sang đặt lịch hẹn.",
+        content:
+          "Danh sách dịch vụ bạn đã chọn, tính tổng tiền, tổng thời gian và chuyển sang đặt lịch.",
       },
-      { property: "og:title", content: "Dịch vụ yêu thích" },
+      { property: "og:title", content: "Dịch vụ đã chọn" },
       { property: "og:description", content: "Chọn dịch vụ đã lưu và đặt lịch chỉ với một chạm." },
     ],
   }),
   component: FavoritesPage,
 });
 
-type FavRow = {
-  service_id: string;
-  services: {
-    id: string;
-    name: string;
-    category: string;
-    price: number;
-    duration_minutes: number;
-    description: string;
-  } | null;
+// Token "quick": 200ms cubic-bezier(.2,0,.2,1)
+const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
+
+// 90 -> "1 giờ 30 phút", 45 -> "45 phút"
+const formatDuration = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest} phút`;
+  return rest ? `${hours} giờ ${rest} phút` : `${hours} giờ`;
 };
 
 function FavoritesPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const [selected, setSelected] = useState<string[]>([]);
+  const favorites = useFavorites();
+  const { selected: selectedParam } = Route.useSearch();
+  const [selected, setSelected] = useState<number[]>(() => parseIds(selectedParam));
 
-  const { data } = useQuery({
-    queryKey: ["favorites-full", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("favorites")
-        .select("service_id, services(id,name,category,price,duration_minutes,description)");
-      if (error) throw error;
-      return data as unknown as FavRow[];
-    },
-  });
+  // Ghi lựa chọn lên URL (thay thế, không thêm lịch sử) để quay lại trang này vẫn còn tick
+  useEffect(() => {
+    const next = selected.length ? selected.join(",") : undefined;
+    if (next === selectedParam) return;
+    void navigate({ to: "/yeu-thich", search: next ? { selected: next } : {}, replace: true });
+  }, [selected, selectedParam, navigate]);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      void navigate({ to: "/dang-nhap", search: { returnTo: "/yeu-thich" } });
+    }
+  }, [loading, navigate, user]);
+
+  // GET /me/favorites trả về đủ thông tin dịch vụ (tên, loại, giá, thời lượng)
+  const items = favorites.services;
+
+  // Bỏ các id không còn trong danh sách (đã xóa, hoặc dịch vụ đặt thẳng từ trang chi tiết chưa lưu vào đây)
+  useEffect(() => {
+    if (!favorites.isReady) return;
+    setSelected((current) => {
+      const kept = current.filter((id) => items.some((item) => item.id === id));
+      return kept.length === current.length ? current : kept;
+    });
+  }, [items, favorites.isReady]);
+
+  // Gom theo loại dịch vụ, giống giỏ hàng gom theo cửa hàng
+  const groups = useMemo(() => {
+    const map = new Map<string, Service[]>();
+    for (const item of items)
+      map.set(item.category_name, [...(map.get(item.category_name) ?? []), item]);
+    return Array.from(map, ([category, services]) => ({ category, services }));
+  }, [items]);
+
+  // Bỏ khỏi ô đã tích những dịch vụ vừa bị bỏ khỏi danh sách
+  useEffect(() => {
+    // Giữ nguyên mảng cũ khi không có gì thay đổi để không render lại vô ích
+    setSelected((current) => {
+      const next = current.filter((id) => favorites.ids.includes(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [favorites.ids]);
 
   if (!loading && !user) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold">Đăng nhập để xem dịch vụ yêu thích</h1>
+        <h1 className="text-2xl font-bold">Đăng nhập để xem dịch vụ đã chọn</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Danh sách yêu thích được lưu theo tài khoản của bạn.
+          Bạn cần đăng nhập để xem và quản lý danh sách dịch vụ đã chọn.
         </p>
         <Button asChild className="mt-6">
-          <Link to="/dang-nhap">Đăng nhập</Link>
+          <Link to="/dang-nhap" search={{ returnTo: "/yeu-thich" }}>
+            Đăng nhập
+          </Link>
         </Button>
       </div>
     );
   }
 
-  const rows = (data ?? []).filter((r) => r.services);
-  const total = rows
-    .filter((r) => selected.includes(r.service_id))
-    .reduce((sum, r) => sum + (r.services?.price ?? 0), 0);
+  // Tài khoản nhân viên không có danh sách dịch vụ đã chọn (API chỉ dành cho Khách)
+  if (!loading && user && !favorites.isCustomer) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Chỉ dành cho tài khoản khách</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Danh sách dịch vụ đã chọn dùng để khách đặt lịch cho bé cưng.
+        </p>
+        <Button asChild className="mt-6 h-11">
+          <Link to="/dich-vu">Xem dịch vụ</Link>
+        </Button>
+      </div>
+    );
+  }
 
-  const remove = async (serviceId: string) => {
-    await supabase.from("favorites").delete().eq("service_id", serviceId);
-    setSelected((s) => s.filter((id) => id !== serviceId));
-    void qc.invalidateQueries({ queryKey: ["favorites-full"] });
-    void qc.invalidateQueries({ queryKey: ["favorites"] });
-  };
+  const busy = loading || favorites.isLoading;
+  const chosen = items.filter((item) => selected.includes(item.id));
+  const total = chosen.reduce((sum, item) => sum + item.price, 0);
+  const totalMinutes = chosen.reduce((sum, item) => sum + item.duration_minutes, 0);
+  const allSelected = items.length > 0 && selected.length === items.length;
+  const hasItems = !busy && items.length > 0;
+  const isEmpty = !busy && !favorites.isError && items.length === 0;
+
+  const setMany = (ids: number[], on: boolean) =>
+    setSelected((current) =>
+      on ? Array.from(new Set([...current, ...ids])) : current.filter((id) => !ids.includes(id)),
+    );
+  const book = () => navigate({ to: "/dat-lich", search: { services: selected.join(",") } });
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-      <h1 className="text-4xl font-bold">Dịch vụ yêu thích</h1>
-      <p className="mt-3 text-muted-foreground">
-        Tích chọn các dịch vụ muốn sử dụng rồi chuyển sang trang đặt lịch.
-      </p>
-
-      <div className="mt-8 space-y-3 stagger-children">
-        {rows.map((r) => (
-          <div key={r.service_id} className="flex items-center gap-4 rounded-2xl p-5 glass-card lift-hover shine-hover">
-            <Checkbox
-              checked={selected.includes(r.service_id)}
-              onCheckedChange={(checked) =>
-                setSelected((s) =>
-                  checked ? [...s, r.service_id] : s.filter((id) => id !== r.service_id),
-                )
-              }
-              aria-label={`Chọn ${r.services?.name}`}
-            />
-            <div className="flex-1">
-              <p className="text-xs uppercase tracking-wide text-primary">{r.services?.category}</p>
-              <h2 className="text-base font-semibold">{r.services?.name}</h2>
-              <p className="text-sm text-muted-foreground">
-                {r.services?.duration_minutes} phút · {formatVND(r.services?.price ?? 0)}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Xóa"
-              onClick={() => void remove(r.service_id)}
+    <div
+      className={cn(
+        "relative isolate",
+        hasItems ? "pb-44 md:pb-36" : isEmpty ? "overflow-hidden pb-64 sm:pb-80" : "pb-16",
+      )}
+    >
+      {/* Danh sách trống: cảnh đồi, bé chó và bé mèo trải ở nền phía dưới trang */}
+      {isEmpty && <EmptyFavoritesBackdrop />}
+      {/* Đầu trang: chữ "đã chọn" tô màu chuyển sắc, gạch chân tự vẽ.
+          Quầng màu nhạt (xanh bên trái, hồng bên phải) mờ dần về dưới, không có mép cắt cứng */}
+      <section className="relative bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%),radial-gradient(45%_80%_at_100%_0%,color-mix(in_oklab,var(--color-destructive)_10%,transparent),transparent_70%)]">
+        <div className="relative mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-6 px-4 pb-4 pt-12 sm:px-6 md:pt-16">
+          <div>
+            <p
+              data-reveal
+              className="inline-flex items-center gap-2 rounded-full bg-card/80 px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary ring-1 ring-primary/20 backdrop-blur"
             >
-              <Trash2 className="size-4" />
+              <ListChecks className="fav-heart-beat size-3.5 text-primary" aria-hidden="true" />
+              Danh sách của bạn
+            </p>
+            <h1
+              data-reveal
+              style={delay(80)}
+              className="mt-4 text-balance font-display text-4xl font-extrabold tracking-[-0.02em] sm:text-5xl"
+            >
+              Dịch vụ{" "}
+              <span className="relative inline-block">
+                <span className="bg-linear-to-r from-destructive via-[color-mix(in_oklab,var(--color-destructive)_50%,var(--color-primary))] to-primary bg-clip-text text-transparent">
+                  đã chọn
+                </span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 200 12"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-2 left-0 h-3 w-full text-destructive/70"
+                >
+                  <path
+                    className="draw-line"
+                    d="M2 8 Q 60 2 110 6 T 198 4"
+                    pathLength={1}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+              {items.length > 0 && (
+                <span className="ml-3 inline-flex translate-y-[-0.35em] items-center rounded-full bg-primary/12 px-3 py-1 align-middle font-sans text-sm font-semibold tracking-normal text-primary">
+                  {items.length} dịch vụ
+                </span>
+              )}
+            </h1>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        {busy ? (
+          <div className="space-y-3" aria-busy="true">
+            {[0, 1, 2].map((key) => (
+              <div key={key} className="h-24 animate-pulse rounded-2xl bg-surface-2" />
+            ))}
+          </div>
+        ) : favorites.isError ? (
+          <div
+            role="alert"
+            className="mx-auto flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"
+          >
+            <p className="font-display text-xl font-bold">Chưa tải được danh sách</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Bạn kiểm tra kết nối mạng rồi thử lại nhé.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-6 h-11"
+              onClick={() => void favorites.refetch()}
+            >
+              Thử lại
             </Button>
           </div>
-        ))}
-        {rows.length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover shine-hover">
-            Bạn chưa lưu dịch vụ nào.{" "}
-            <Link to="/dich-vu" className="text-primary underline">
-              Khám phá dịch vụ
-            </Link>
-          </p>
+        ) : items.length === 0 ? (
+          <EmptyFavorites />
+        ) : (
+          <>
+            {/* Bảng gộp trong một thẻ: dòng tiêu đề cột, tiêu đề nhóm và các dòng dịch vụ */}
+            <div
+              data-reveal
+              className="overflow-hidden rounded-[28px] bg-card shadow-[0_28px_64px_-44px_rgb(0_0_0/0.55)] ring-1 ring-border"
+            >
+              {/* Dòng tiêu đề cột (chỉ trên máy tính) */}
+              <div
+                className={cn(
+                  "hidden border-b border-border bg-surface-2/70 px-5 py-3.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
+                  cartColumns,
+                )}
+              >
+                <span className="flex justify-center">
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={(checked) =>
+                      setSelected(checked ? items.map((item) => item.id) : [])
+                    }
+                    aria-label="Chọn tất cả dịch vụ"
+                  />
+                </span>
+                <span>Dịch vụ</span>
+                <span>Đơn giá</span>
+                <span>Thời gian</span>
+                <span className="text-right">Thao tác</span>
+              </div>
+
+              {/* Vùng danh sách cuộn riêng bên trong bảng; dòng tên cột ở trên luôn đứng yên.
+                  Chiều cao theo màn hình (trừ thanh đầu trang, tiêu đề và thanh tổng ở đáy), tối thiểu 320px.
+                  tabIndex để cuộn được bằng bàn phím. */}
+              <div
+                role="region"
+                aria-label="Danh sách dịch vụ đã chọn"
+                tabIndex={0}
+                className="max-h-[max(320px,calc(100dvh-400px))] overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {groups.map((group, index) => {
+                  const groupIds = group.services.map((service) => service.id);
+                  const groupChecked = groupIds.every((id) => selected.includes(id));
+                  return (
+                    <section
+                      key={group.category}
+                      aria-label={group.category}
+                      className={cn(index > 0 && "border-t border-border")}
+                    >
+                      {/* Tiêu đề nhóm: chọn cả nhóm */}
+                      {/* Dính ở đầu vùng cuộn khi đang xem nhóm này; nền đặc để dòng bên dưới không lộ qua */}
+                      <label className="sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-3 border-b border-border/60 bg-card bg-linear-to-r from-primary/8 via-primary/3 to-transparent px-5 py-1">
+                        <span className="inline-flex min-h-12 items-center gap-3">
+                          <span className="flex justify-center md:w-[44px]">
+                            <Checkbox
+                              checked={groupChecked}
+                              onCheckedChange={(checked) => setMany(groupIds, checked === true)}
+                              aria-label={`Chọn cả nhóm ${group.category}`}
+                            />
+                          </span>
+                          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                            <Tag className="size-3.5" aria-hidden="true" />
+                          </span>
+                          <span className="text-sm font-semibold">{group.category}</span>
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-background/80 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
+                          {group.services.length} dịch vụ
+                        </span>
+                      </label>
+
+                      <ul className="divide-y divide-border/60">
+                        {group.services.map((service) => (
+                          <CartRow
+                            key={service.id}
+                            service={service}
+                            checked={selected.includes(service.id)}
+                            onCheck={(on) => setMany([service.id], on)}
+                            onRemove={() => void favorites.toggle(service)}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            </div>
+          </>
         )}
       </div>
 
-      {rows.length > 0 && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 glass-card lift-hover shine-hover">
-          <div>
-            <p className="text-sm text-muted-foreground">Đã chọn {selected.length} dịch vụ</p>
-            <p className="font-display text-2xl font-bold">{formatVND(total)}</p>
-          </div>
-          <Button
-            size="lg"
-            disabled={selected.length === 0}
-            onClick={() =>
-              navigate({ to: "/dat-lich", search: { services: selected.join(",") } })
-            }
-          >
-            Đặt lịch với dịch vụ đã chọn
-          </Button>
-        </div>
-      )}
+      {/* Thanh tổng cố định ở đáy màn hình như giỏ hàng. Gắn thẳng vào body vì lớp bọc trang có transform
+          (hiệu ứng chuyển trang) làm "fixed" bám theo nội dung thay vì màn hình. */}
+      {hasItems &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-16px_40px_-28px_rgb(0_0_0/0.45)] backdrop-blur-xl">
+            {/* Lề phải chừa chỗ cho nút chat tròn ở góc dưới */}
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 pl-4 pr-20 sm:pl-6 xl:pr-6">
+              <div className="flex items-center gap-1">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 pr-2 text-sm font-semibold">
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={(checked) =>
+                      setSelected(checked ? items.map((item) => item.id) : [])
+                    }
+                  />
+                  Chọn tất cả ({items.length})
+                </label>
+                <button
+                  type="button"
+                  disabled={selected.length === 0}
+                  onClick={() => void favorites.removeMany(selected)}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-destructive disabled:pointer-events-none disabled:opacity-40 ${quick} ${focusRing}`}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Xóa
+                </button>
+              </div>
+
+              <div className="flex flex-1 items-center justify-between gap-3 sm:justify-end sm:gap-5">
+                <div className="min-w-0 sm:text-right">
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    Tổng ({selected.length} dịch vụ
+                    {totalMinutes ? ` · ${formatDuration(totalMinutes)}` : ""}):
+                  </p>
+                  <p className="font-display text-xl font-extrabold tracking-[-0.02em] text-primary sm:text-2xl">
+                    {formatVND(total)}
+                  </p>
+                  <p className="hidden text-xs text-muted-foreground lg:block">
+                    Đặt xong danh sách vẫn giữ để bạn đặt tiếp cho bé cưng khác.
+                  </p>
+                </div>
+                <Button
+                  size="lg"
+                  className="h-12 shrink-0 gap-2 rounded-xl px-5 sm:min-w-40"
+                  disabled={selected.length === 0}
+                  onClick={() => void book()}
+                >
+                  <CalendarCheck className="size-4" />
+                  Đặt lịch
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

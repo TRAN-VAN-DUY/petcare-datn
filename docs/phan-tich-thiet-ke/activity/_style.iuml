@@ -1,0 +1,12 @@
+' Kiểu dùng chung cho mọi biểu đồ hoạt động
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ArrowColor #3C4855
+skinparam ActivityBackgroundColor #F2FAF7
+skinparam ActivityBorderColor #0C8E6C
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #3C4855
+skinparam SwimlaneBorderColor #B9C4CC
+skinparam SwimlaneTitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E6
+skinparam NoteBorderColor #C9A55A

@@ -7,9 +7,7 @@ Bản đang chạy: https://thu-cung-4amj.onrender.com
 | Thư mục | Nội dung |
 | --- | --- |
 | [backend/](backend/) | API NodeJS (Express, MVC), MySQL, Socket.IO |
-| [frontend/](frontend/) | Giao diện ReactJS (Vite), Material UI, Tailwind |
-| [tai_lieu/](tai_lieu/) | Tài liệu phân tích thiết kế, tóm tắt tính năng, hướng dẫn kỹ thuật |
-| [trang_cong_khai/](trang_cong_khai/) | Trang giới thiệu và chính sách bảo mật tĩnh (dùng khi xin Google duyệt ứng dụng) |
+| [src/](src/) (thư mục gốc) | Giao diện ReactJS (TanStack Start, Vite), Tailwind CSS; gọi backend qua REST API |
 
 ## Dịch vụ bên ngoài
 
@@ -33,14 +31,10 @@ Tất cả đều dùng gói miễn phí.
 - Admin: quản lý tài khoản, dịch vụ, lịch bác sĩ, lịch hẹn, bài viết, đánh giá.
 - Chatbot Gemini trả lời theo dữ liệu dịch vụ và thông báo của phòng khám; chuyển sang y tá khi cần.
 
-Chi tiết theo vai trò: [tai_lieu/phan_tich/tom_tat_he_thong.md](tai_lieu/phan_tich/tom_tat_he_thong.md).
-
 ## Tài liệu
 
-- Chạy thử trên máy: [HUONG_DAN_CHAY_LOCAL.md](HUONG_DAN_CHAY_LOCAL.md)
-- Deploy lên Render + Aiven: [DEPLOY_RENDER.md](DEPLOY_RENDER.md)
-- Danh sách tính năng theo vai trò: [tai_lieu/phan_tich/tom_tat_he_thong.md](tai_lieu/phan_tich/tom_tat_he_thong.md)
-- Gmail, Brevo, Gemini, thanh toán QR (SePay/payOS), Cloudinary: [tai_lieu/phan_tich/huong_dan_ky_thuat.md](tai_lieu/phan_tich/huong_dan_ky_thuat.md)
+- Backend: [backend/README.md](backend/README.md)
+- Deploy backend lên Render + Aiven: [DEPLOY_RENDER.md](DEPLOY_RENDER.md)
 
 ## Tài liệu API (Swagger)
 
@@ -57,11 +51,30 @@ Chi tiết theo vai trò: [tai_lieu/phan_tich/tom_tat_he_thong.md](tai_lieu/phan
 4. **Socket.IO** (chuông, chat): `io('<địa chỉ backend>', { auth: { token } })`.
 5. **Khách vãng lai chat:** lưu `data.guestKey` từ `POST /api/chat/conversations` và gửi header `X-Guest-Key` ở các lần sau.
 
-Frontend trong repo này vẫn đăng nhập bằng cookie như cũ.
+Frontend trong repo này làm đúng theo các bước trên: lưu token và gửi header `Authorization: Bearer`. Thông báo và chat hỏi lại API định kỳ thay cho Socket.IO.
 
 Token trả về trong `data.token` thì JavaScript đọc được, nên frontend mới phải chống XSS cẩn thận: không chèn HTML từ dữ liệu người dùng, không nạp script lạ.
 
+## Chạy frontend
+
+```bash
+npm install
+npm run dev
+```
+
+Địa chỉ backend và Google Client ID đặt trong `.env` ở thư mục gốc:
+
+| Biến | Ví dụ |
+| --- | --- |
+| `VITE_API_BASE_URL` | `https://thu-cung-4amj.onrender.com/api` hoặc `http://localhost:4000/api` |
+| `VITE_GOOGLE_CLIENT_ID` | Cùng Client ID với backend |
+
+Địa chỉ frontend (ví dụ `http://localhost:8080`) phải có trong `CORS_ORIGINS` của backend và trong Authorized JavaScript origins trên Google Cloud.
+
 ## Lệnh backend
+
+Cài một lần: `npm run backend:install`. Chạy backend từ thư mục gốc: `npm run backend:dev`.
+
 
 Chạy trong thư mục `backend/`:
 

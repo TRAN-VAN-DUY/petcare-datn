@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useState, type CSSProperties } from "react";
+import { ClipboardList, ListFilter, Stethoscope } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
-import { Badge } from "@/FE/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/FE/hooks/useAuth";
-import { APPOINTMENT_STATUS, PAYMENT_STATUS, formatDateTime, formatVND } from "@/FE/lib/format";
+import { useAuth, canUseCustomerPages } from "@/FE/hooks/useAuth";
+import { useMyAppointments, useMyPetDetail, useMyPets } from "@/FE/hooks/queries/use-customer";
+import type { AppointmentStatus, Pet } from "@/FE/types";
+import { APPT_STATUS } from "@/FE/lib/format";
+import { cn } from "@/FE/lib/utils";
+import { AppointmentCard, RecordBody } from "@/FE/components/customer/appointment-history";
 
 export const Route = createFileRoute("/ho-so-kham")({
   head: () => ({
@@ -13,146 +15,269 @@ export const Route = createFileRoute("/ho-so-kham")({
       { title: "Hồ sơ khám bệnh — PetCare Clinic" },
       {
         name: "description",
-        content: "Theo dõi lịch hẹn, tiến độ dịch vụ, chẩn đoán và trạng thái thanh toán.",
+        content: "Theo dõi lịch hẹn, tiến độ dịch vụ, ghi chú khám và trạng thái thanh toán.",
       },
       { property: "og:title", content: "Hồ sơ khám bệnh của thú cưng" },
-      { property: "og:description", content: "Lịch sử khám và đơn thuốc luôn sẵn sàng." },
+      { property: "og:description", content: "Lịch sử khám của bé cưng luôn sẵn sàng." },
     ],
   }),
   component: RecordsPage,
 });
 
-type ApptRow = {
-  id: string;
-  scheduled_at: string;
-  status: string;
-  payment_status: string;
-  total_amount: number;
-  note: string | null;
-  pets: { name: string } | null;
-  doctors: { full_name: string } | null;
-  appointment_services: { id: string; is_done: boolean; price: number; services: { name: string } | null }[];
-  medical_records: { diagnosis: string; prescription: string; doctor_note: string; is_completed: boolean }[];
-};
+// Token "quick" 200ms
+const quick = "duration-200 ease-[cubic-bezier(.2,0,.2,1)] motion-reduce:transition-none";
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+const STATUS_FILTERS: { value: AppointmentStatus | ""; label: string }[] = [
+  { value: "", label: "Mọi trạng thái" },
+  { value: "BOOKED", label: APPT_STATUS["BOOKED"]! },
+  { value: "CHECKED_IN", label: APPT_STATUS["CHECKED_IN"]! },
+  { value: "IN_PROGRESS", label: APPT_STATUS["IN_PROGRESS"]! },
+  { value: "COMPLETED", label: APPT_STATUS["COMPLETED"]! },
+  { value: "CANCELLED", label: APPT_STATUS["CANCELLED"]! },
+];
+
+const chip = (active: boolean) =>
+  cn(
+    `inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 text-sm font-semibold transition-colors ${quick} ${focusRing}`,
+    active
+      ? "bg-primary text-primary-foreground"
+      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+  );
 
 function RecordsPage() {
   const { user, loading } = useAuth();
+  const isCustomer = canUseCustomerPages(user);
+  const [petId, setPetId] = useState<number | null>(null);
+  const [status, setStatus] = useState<AppointmentStatus | "">("");
+  const [openId, setOpenId] = useState<number | null>(null);
 
-  const { data, refetch } = useQuery({
-    queryKey: ["my-appointments", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(
-          "id,scheduled_at,status,payment_status,total_amount,note,pets(name),doctors(full_name),appointment_services(id,is_done,price,services(name)),medical_records(diagnosis,prescription,doctor_note,is_completed)",
-        )
-        .eq("owner_id", user!.id)
-        .order("scheduled_at", { ascending: false });
-      if (error) throw error;
-      return data as unknown as ApptRow[];
-    },
-  });
+  const { data: pets = [] } = useMyPets();
+
+  const { data: appts = [], isLoading, isError, refetch } = useMyAppointments({ petId, status });
 
   if (!loading && !user) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="text-2xl font-bold">Đăng nhập để xem hồ sơ</h1>
-        <Button asChild className="mt-6">
-          <Link to="/dang-nhap">Đăng nhập</Link>
+        <Button asChild className="mt-6 min-h-11">
+          <Link to="/dang-nhap" search={{ returnTo: "/ho-so-kham" }}>
+            Đăng nhập
+          </Link>
         </Button>
       </div>
     );
   }
 
-  const cancel = async (id: string) => {
-    const { error } = await supabase.from("appointments").update({ status: "cancelled" }).eq("id", id);
-    if (error) {
-      toast.error("Không hủy được lịch hẹn.");
-      return;
-    }
-    await refetch();
-    toast.success("Đã hủy lịch hẹn");
-  };
+  if (user && !isCustomer) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Mục này dành cho tài khoản khách</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Tài khoản nhân viên xem hồ sơ bệnh án trong khu làm việc.
+        </p>
+      </div>
+    );
+  }
+
+  const selectedPet = pets.find((p) => p.id === petId) ?? null;
 
   return (
-    <div className="page-aura mx-auto max-w-5xl px-4 py-16 sm:px-6">
-      <h1 className="animate-rise text-4xl font-bold">Hồ sơ khám bệnh</h1>
-      <p className="mt-3 text-muted-foreground">
-        Toàn bộ lịch hẹn và kết quả khám của các bé cưng nhà bạn.
-      </p>
+    <div className="pb-16">
+      {/* Đầu trang: cùng kiểu với Thú cưng, Lịch hẹn, Thông tin cá nhân */}
+      <section className="bg-[radial-gradient(55%_90%_at_0%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent),transparent_70%)]">
+        <div className="mx-auto max-w-6xl px-4 pb-6 pt-12 sm:px-6 md:pt-16">
+          <p
+            data-reveal
+            className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-primary"
+          >
+            <Stethoscope className="size-3.5" aria-hidden="true" />
+            Sức khỏe bé cưng
+          </p>
+          <h1
+            data-reveal
+            style={{ "--reveal-delay": "80ms" } as CSSProperties}
+            className="mt-3 font-display text-4xl font-extrabold tracking-[-0.02em] [text-wrap:balance] sm:text-5xl"
+          >
+            Hồ sơ <span className="text-gradient">khám bệnh</span>
+          </h1>
+          <p
+            data-reveal
+            style={{ "--reveal-delay": "120ms" } as CSSProperties}
+            className="mt-3 max-w-[65ch] text-muted-foreground"
+          >
+            Xem lại lịch hẹn, dịch vụ đã làm, cân nặng và ghi chú của bác sĩ trong từng lần khám.
+          </p>
+        </div>
+      </section>
 
-      <div className="mt-10 space-y-4 stagger-children">
-        {(data ?? []).map((a) => (
-          <article key={a.id} className="rounded-2xl p-6 glass-card lift-hover shine-hover">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  {a.pets?.name} · {formatDateTime(a.scheduled_at)}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Bác sĩ: {a.doctors?.full_name ?? "Chờ sắp xếp"}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">{APPOINTMENT_STATUS[a.status] ?? a.status}</Badge>
-                <Badge variant={a.payment_status === "paid" ? "default" : "outline"}>
-                  {PAYMENT_STATUS[a.payment_status] ?? a.payment_status}
-                </Badge>
-              </div>
-            </div>
-
-            <ul className="mt-4 space-y-1 text-sm">
-              {a.appointment_services.map((s) => (
-                <li key={s.id} className="flex justify-between gap-3">
-                  <span className={s.is_done ? "text-success" : "text-muted-foreground"}>
-                    {s.is_done ? "✓ " : "• "}
-                    {s.services?.name}
-                  </span>
-                  <span className="text-muted-foreground">{formatVND(s.price)}</span>
-                </li>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        {/* Lọc theo bé cưng và trạng thái */}
+        <div
+          data-reveal
+          className="flex flex-col gap-2 rounded-2xl bg-card p-2 ring-1 ring-border sm:flex-row sm:items-center"
+        >
+          {pets.length > 0 && (
+            <div
+              role="radiogroup"
+              aria-label="Chọn bé cưng"
+              className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={petId === null}
+                className={chip(petId === null)}
+                onClick={() => setPetId(null)}
+              >
+                Tất cả bé
+              </button>
+              {pets.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={petId === p.id}
+                  className={chip(petId === p.id)}
+                  onClick={() => setPetId(p.id)}
+                >
+                  {p.name}
+                </button>
               ))}
-            </ul>
+            </div>
+          )}
+          <div className="relative shrink-0 sm:ml-auto">
+            <label htmlFor="appt-status" className="sr-only">
+              Lọc theo trạng thái
+            </label>
+            <ListFilter
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <select
+              id="appt-status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as AppointmentStatus | "")}
+              className={`min-h-11 w-full cursor-pointer rounded-xl bg-secondary py-2 pl-10 pr-4 text-sm font-semibold text-foreground sm:w-auto ${focusRing}`}
+            >
+              {STATUS_FILTERS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-            {a.note && <p className="mt-3 text-sm text-muted-foreground">Ghi chú: {a.note}</p>}
+        {selectedPet && <PetRecords pet={selectedPet} />}
 
-            {a.medical_records.map((r, i) => (
-              <div key={i} className="mt-4 rounded-xl bg-surface-2 p-4 text-sm">
-                <p>
-                  <span className="text-muted-foreground">Chẩn đoán: </span>
-                  {r.diagnosis || "—"}
-                </p>
-                <p className="mt-1">
-                  <span className="text-muted-foreground">Đơn thuốc: </span>
-                  {r.prescription || "—"}
-                </p>
-                <p className="mt-1">
-                  <span className="text-muted-foreground">Ghi chú bác sĩ: </span>
-                  {r.doctor_note || "—"}
-                </p>
-              </div>
-            ))}
-
-            <div className="mt-5 flex items-center justify-between gap-3">
-              <span className="font-display text-lg font-bold">{formatVND(a.total_amount)}</span>
-              {["pending", "confirmed"].includes(a.status) && (
-                <Button variant="secondary" size="sm" onClick={() => void cancel(a.id)}>
-                  Hủy lịch
+        <h2 className="mt-10 flex items-center gap-3 font-display text-2xl font-bold">
+          Lịch sử khám
+          {appts.length > 0 && (
+            <span className="rounded-full bg-primary/12 px-3 py-1 font-sans text-sm font-semibold text-primary">
+              {appts.length}
+            </span>
+          )}
+        </h2>
+        <div className="mt-4 space-y-4">
+          {isLoading || loading ? (
+            <div className="space-y-4" aria-busy="true">
+              {[0, 1, 2].map((k) => (
+                <div
+                  key={k}
+                  className="h-28 animate-pulse rounded-3xl bg-surface-2 motion-reduce:animate-none"
+                />
+              ))}
+            </div>
+          ) : isError ? (
+            <div
+              role="alert"
+              className="mx-auto flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"
+            >
+              <p className="font-semibold">Chưa tải được lịch hẹn của bạn</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Bạn kiểm tra mạng rồi thử lại nhé.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4 h-11 rounded-xl"
+                onClick={() => void refetch()}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : appts.length === 0 ? (
+            <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-10 text-center">
+              <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                {petId || status ? (
+                  <ListFilter className="size-7" aria-hidden />
+                ) : (
+                  <ClipboardList className="size-7" aria-hidden />
+                )}
+              </span>
+              <p className="mt-4 font-semibold">
+                {petId || status ? "Không có lịch hẹn nào khớp bộ lọc" : "Bạn chưa có lịch hẹn nào"}
+              </p>
+              {petId || status ? (
+                <Button
+                  variant="outline"
+                  className="mt-4 h-11 rounded-xl"
+                  onClick={() => {
+                    setPetId(null);
+                    setStatus("");
+                  }}
+                >
+                  Xóa bộ lọc
+                </Button>
+              ) : (
+                <Button asChild className="mt-4 h-11 rounded-xl">
+                  <Link to="/dich-vu">Chọn dịch vụ để đặt lịch</Link>
                 </Button>
               )}
             </div>
-          </article>
-        ))}
-
-        {(data ?? []).length === 0 && (
-          <p className="rounded-2xl p-8 text-center text-sm text-muted-foreground glass-card lift-hover shine-hover">
-            Chưa có lịch hẹn nào.{" "}
-            <Link to="/dat-lich" className="text-primary underline">
-              Đặt lịch ngay
-            </Link>
-          </p>
-        )}
+          ) : (
+            appts.map((a) => (
+              <AppointmentCard
+                key={a.id}
+                appt={a}
+                open={openId === a.id}
+                onToggle={() => setOpenId(openId === a.id ? null : a.id)}
+              />
+            ))
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Hồ sơ khám của một bé: GET /me/pets/{id} trả bé, lịch hẹn và hồ sơ khám */
+function PetRecords({ pet }: { pet: Pet }) {
+  const { data, isLoading } = useMyPetDetail(pet.id);
+  const records = data?.records ?? [];
+
+  return (
+    <section className="mt-8 rounded-2xl p-6 glass-card" aria-labelledby="pet-records-title">
+      <h2 id="pet-records-title" className="flex items-center gap-2 font-display text-xl font-bold">
+        <ClipboardList className="size-5 text-primary" aria-hidden />
+        Hồ sơ khám của bé {pet.name}
+      </h2>
+      {isLoading ? (
+        <div className="mt-4 h-16 animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
+      ) : records.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Bé chưa có hồ sơ khám nào. Sau mỗi lần khám, ghi chú của bác sĩ sẽ hiện ở đây.
+        </p>
+      ) : (
+        <ol className="mt-4 space-y-2">
+          {records.map((r) => (
+            <li key={r.id} className="rounded-xl bg-surface-2 p-4 text-sm">
+              <RecordBody record={r} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

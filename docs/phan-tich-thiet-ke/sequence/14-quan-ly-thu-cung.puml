@@ -1,0 +1,184 @@
+' 2.30 Quản lý thú cưng
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.30a-XemThuCung
+title Biểu đồ tuần tự: Xem danh sách và hồ sơ thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nthú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+entity "users" as users
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+
+QTV -> GD : Mở trang quản lý thú cưng,\nnhập từ khóa (tên bé, tên chủ nuôi)
+GD -> DK : Tìm thú cưng (từ khóa)
+activate DK
+DK -> pets : Tìm pets theo name
+DK -> users : Lấy thông tin chủ, lọc theo full_name (JOIN)
+DK -> appointments : Đếm lượt khám COMPLETED, lần khám gần nhất
+pets --> DK : Danh sách thú cưng
+DK --> GD : Danh sách thú cưng
+deactivate DK
+GD -> GD : Lọc theo loài
+alt Danh sách rỗng
+  GD --> QTV : Thông báo không có thú cưng phù hợp
+else Có kết quả
+  GD --> QTV : Hiển thị danh sách
+  QTV -> GD : Chọn một thú cưng
+  GD -> DK : Lấy hồ sơ thú cưng (mã)
+  activate DK
+  DK -> pets : Lấy pets theo id (JOIN users lấy thông tin chủ)
+  pets --> DK : Thông tin thú cưng và chủ
+  alt Không tìm thấy
+    DK --> GD : Lỗi không tìm thấy
+    GD --> QTV : Thông báo lỗi
+  else Tìm thấy
+    DK -> appointments : Lấy appointments theo pet_id\n(kể cả lịch giữ chỗ đã hủy)
+    appointments --> DK : Danh sách lịch hẹn
+    DK -> appointment_services : Lấy dịch vụ của các lịch hẹn
+    appointment_services --> DK : Dịch vụ
+    DK -> medical_records : Lấy medical_records theo pet_id
+    medical_records --> DK : Hồ sơ khám
+    DK -> DK : Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám
+    DK --> GD : Hồ sơ thú cưng
+    GD --> QTV : Hiển thị thông tin và lịch sử khám
+  end
+  deactivate DK
+end
+@enduml
+
+
+@startuml SD-2.30b-ThemThuCung
+title Biểu đồ tuần tự: Thêm thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nthú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "users" as users
+entity "pets" as pets
+
+QTV -> GD : Nhấn Thêm thú cưng
+GD --> QTV : Hiển thị form
+QTV -> GD : Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản,\nảnh, ghi chú và nhấn Lưu
+GD -> DK : Thêm thú cưng (thông tin, mã chủ)
+activate DK
+DK -> users : Lấy users theo id chủ
+users --> DK : Tài khoản
+alt Không tìm thấy hoặc role khác 'CUSTOMER'
+  DK --> GD : Lỗi chủ không hợp lệ
+  GD --> QTV : Thông báo chọn chủ thú cưng
+else Là khách hàng
+  DK -> DK : Kiểm tra tên, loài, giới tính,\ncân nặng trong (0, 200) kg, ngày sinh không ở tương lai
+  alt Dữ liệu không hợp lệ
+    DK --> GD : Lỗi dữ liệu
+    GD --> QTV : Thông báo lỗi
+  else Hợp lệ
+    DK -> pets : Thêm pets với owner_id
+    pets --> DK : Thú cưng mới
+    DK --> GD : Đã thêm thú cưng
+    GD --> QTV : Thông báo thành công, làm mới danh sách
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.30c-SuaThuCung
+title Biểu đồ tuần tự: Sửa thông tin thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nthú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+entity "users" as users
+
+QTV -> GD : Chọn thú cưng, nhấn Sửa
+GD --> QTV : Hiển thị form với thông tin hiện tại
+QTV -> GD : Sửa thông tin (có thể đổi chủ) và nhấn Lưu
+GD -> DK : Cập nhật thú cưng (mã, thông tin, mã chủ)
+activate DK
+DK -> pets : Lấy pets theo id
+pets --> DK : Thú cưng
+alt Không tìm thấy thú cưng
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Dữ liệu không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi
+else Hợp lệ
+  opt Mã chủ khác owner_id hiện tại
+    DK -> users : Lấy users theo id chủ mới
+    users --> DK : Tài khoản
+  end
+  alt Chủ mới không tìm thấy hoặc role khác 'CUSTOMER'
+    DK --> GD : Lỗi chủ mới phải là khách hàng
+    GD --> QTV : Thông báo chọn lại chủ
+  else Lưu được
+    opt Có đổi chủ
+      DK -> pets : Cập nhật pets.owner_id
+    end
+    DK -> pets : Cập nhật name, species, gender, breed, birth_date,\nweight_kg, identifying_marks, is_neutered, avatar_url, note
+    DK --> GD : Đã lưu thú cưng
+    GD --> QTV : Thông báo thành công
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.30d-XoaThuCung
+title Biểu đồ tuần tự: Xóa thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nthú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+entity "appointments" as appointments
+
+QTV -> GD : Chọn thú cưng, nhấn Xóa
+GD --> QTV : Hộp thoại xác nhận
+QTV -> GD : Xác nhận xóa
+GD -> DK : Xóa thú cưng (mã)
+activate DK
+DK -> pets : Lấy pets theo id
+pets --> DK : Thú cưng
+alt Không tìm thấy
+  DK --> GD : Lỗi không tìm thấy
+  GD --> QTV : Thông báo lỗi
+else Tìm thấy
+  DK -> appointments : Đếm appointments theo pet_id
+  appointments --> DK : Số lịch hẹn
+  alt Đã có lịch hẹn
+    DK --> GD : Lỗi không xóa được để giữ hồ sơ khám
+    GD --> QTV : Thông báo, gợi ý sửa thông tin thay vì xóa
+  else Chưa có lịch hẹn
+    DK -> pets : Xóa pets theo id
+    DK --> GD : Đã xóa thú cưng
+    GD --> QTV : Thông báo thành công, làm mới danh sách
+  end
+end
+deactivate DK
+@enduml

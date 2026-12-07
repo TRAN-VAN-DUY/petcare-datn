@@ -1,0 +1,107 @@
+' 2.9 Trang dịch vụ yêu thích
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo FavoriteService.list/add/remove (backend/src/services/favoriteService.js),
+' GET/POST /api/me/favorites, DELETE /api/me/favorites/:serviceId (vai trò CUSTOMER, ADMIN),
+' useFavorites (src/FE/hooks/use-favorites.ts)
+
+@startuml SD-2.9a-ThemDichVuYeuThich
+title Biểu đồ tuần tự: Thêm / bỏ dịch vụ yêu thích
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\ndịch vụ" as GD
+control "Điều khiển\nyêu thích" as DK
+entity "services" as services
+entity "favorites" as favorites
+
+note over KH, GD
+  Khách hàng gồm cả Quản trị viên (dùng được /api/me/*).
+  Bác sĩ, Y tá không mở được trang dịch vụ:
+  giao diện chuyển về /bac-si hoặc /y-ta (SD-22).
+end note
+KH -> GD : Nhấn biểu tượng yêu thích trên một dịch vụ
+alt Chưa đăng nhập
+  GD --> KH : Nhắc đăng nhập, chuyển tới trang đăng nhập (SD-01a)
+else Dịch vụ chưa có trong danh sách yêu thích
+  GD --> KH : Đổi ngay biểu tượng sang đã yêu thích
+  GD -> DK : Thêm yêu thích (service_id)
+  activate DK
+  DK -> services : Tìm dịch vụ theo id
+  services --> DK : Dịch vụ (status)
+  alt Không tồn tại hoặc status = 'INACTIVE'
+    DK --> GD : Lỗi 404 không tìm thấy dịch vụ
+    GD --> KH : Trả lại biểu tượng cũ, thông báo lỗi
+  else status = 'ACTIVE'
+    DK -> favorites : Thêm (user_id, service_id), trùng thì bỏ qua
+    DK --> GD : Đã thêm
+    GD --> KH : Thông báo đã thêm
+  end
+  deactivate DK
+else Dịch vụ đã có trong danh sách yêu thích
+  GD --> KH : Đổi ngay biểu tượng sang chưa yêu thích
+  GD -> DK : Bỏ yêu thích (service_id)
+  activate DK
+  DK -> favorites : Xóa dòng (user_id, service_id)
+  DK --> GD : Đã bỏ
+  deactivate DK
+  GD --> KH : Thông báo đã bỏ (lỗi thì trả lại biểu tượng cũ)
+end
+@enduml
+
+
+@startuml SD-2.9b-XemDichVuYeuThich
+title Biểu đồ tuần tự: Xem danh sách dịch vụ yêu thích và đặt lịch
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nyêu thích" as GD
+control "Điều khiển\nyêu thích" as DK
+entity "favorites" as favorites
+entity "services" as services
+entity "service_categories" as service_categories
+boundary "Giao diện\nđặt lịch" as GDL
+
+KH -> GD : Mở trang dịch vụ yêu thích
+alt Chưa đăng nhập
+  GD --> KH : Chuyển tới trang đăng nhập
+else Đã đăng nhập
+  GD -> DK : Lấy danh sách yêu thích
+  activate DK
+  DK -> favorites : Lấy service_id theo user_id, mới thêm trước
+  DK -> services : Lấy tên, giá, thời lượng, ảnh, trạng thái
+  DK -> service_categories : Lấy tên loại dịch vụ
+  DK --> GD : Danh sách dịch vụ
+  deactivate DK
+
+  alt Danh sách rỗng
+    GD --> KH : Hiển thị trạng thái rỗng, gợi ý xem các dịch vụ
+  else Có dịch vụ
+    GD --> KH : Hiển thị danh sách theo loại dịch vụ
+    KH -> GD : Đánh dấu một hoặc nhiều dịch vụ
+    GD --> KH : Cập nhật tổng tiền và tổng thời lượng các dịch vụ đã chọn
+    opt Bỏ các dịch vụ đã chọn
+      KH -> GD : Nhấn Xóa
+      loop Mỗi dịch vụ đã chọn
+        GD -> DK : Bỏ yêu thích (service_id)
+        activate DK
+        DK -> favorites : Xóa dòng (user_id, service_id)
+        deactivate DK
+      end
+      GD --> KH : Cập nhật danh sách, báo số dịch vụ chưa bỏ được (nếu có)
+    end
+    opt Đặt lịch với các dịch vụ đã chọn
+      KH -> GD : Nhấn Đặt lịch
+      GD -> GDL : Mở trang đặt lịch, chọn sẵn các dịch vụ
+      GDL --> KH : Tiếp tục đặt lịch (SD-2.14)
+    end
+  end
+end
+@enduml

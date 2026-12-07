@@ -1,16 +1,19 @@
 import { withTransaction } from '../config/db.js';
+import { env } from '../config/env.js';
 import { AppointmentModel } from '../models/appointmentModel.js';
 import { ServiceModel } from '../models/serviceModel.js';
 import { PetModel } from '../models/petModel.js';
 import { UserModel } from '../models/userModel.js';
 import { MedicalRecordModel } from '../models/medicalRecordModel.js';
+import { ReviewModel } from '../models/reviewModel.js';
+import { PaymentModel } from '../models/paymentModel.js';
 import { AvailabilityService } from './availabilityService.js';
 import { MailService } from './mailService.js';
 import { AuthService } from './authService.js';
 import { NotificationService } from './notificationService.js';
+// Phụ thuộc vòng với paymentService: chỉ dùng bên trong hàm (discardUnpaid) nên ES Modules vẫn nạp được
 import { PaymentService } from './paymentService.js';
-import { PaymentModel } from '../models/paymentModel.js';
-import { isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
+import { CLINIC_CLOSED_MESSAGE, isClinicWorkday, isValidDateStr, isValidTimeStr, minutesToTime, timeToMinutes } from '../utils/time.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 
 export const PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
@@ -31,6 +34,9 @@ export async function loadServices(serviceIds) {
 }
 
 // Chi tiết lịch hẹn kèm dịch vụ và hồ sơ bệnh án.
+// Quá số phút này so với giờ hẹn mà khách chưa check-in thì hệ thống tự hủy lịch.
+export const NO_SHOW_MINUTES = env.autoCancelMinutes;
+
 export async function getAppointmentDetail(id) {
   const a = await AppointmentModel.findById(id);
   if (!a) throw notFound('Không tìm thấy lịch hẹn');
@@ -39,8 +45,9 @@ export async function getAppointmentDetail(id) {
 }
 
 // Hồ sơ khám bệnh của thú cưng: mỗi lịch hẹn (mới nhất trước) kèm dịch vụ và ghi chú của bác sĩ nếu đã khám.
-export async function getPetHistory(petId) {
-  const appointments = await AppointmentModel.list({ petId });
+// hideHolds: trang của khách không hiện lịch giữ chỗ đã hủy (xem AppointmentModel.list); Admin vẫn thấy để đối chiếu.
+export async function getPetHistory(petId, { hideHolds = false } = {}) {
+  const appointments = await AppointmentModel.list({ petId, hideHolds });
   const [services, records] = await Promise.all([
     AppointmentModel.servicesOf(appointments.map((a) => a.id)),
     MedicalRecordModel.listByPet(petId),
@@ -52,12 +59,123 @@ export async function getPetHistory(petId) {
   }));
 }
 
+// Lịch hẹn phải thuộc về khách đang đăng nhập.
+export async function getOwnAppointment(user, id) {
+  const a = await getAppointmentDetail(id);
+  if (a.user_id !== user.id) throw forbidden();
+  return a;
+}
+
 export const AppointmentService = {
+  // ---- Danh sách lịch hẹn theo từng vai trò ----
+  listForCustomer: (userId, { petId, status, from, to }) =>
+    AppointmentModel.list({ userId, petId, status, from, to, hideHolds: true }),
+
+  listForDoctor: (doctorId, { status, from, to }) => AppointmentModel.list({ doctorId, status, from, to }),
+
+  // Y tá: date lọc đúng một ngày, nếu không thì dùng khoảng from–to.
+  listForStaff: ({ date, from, to, doctorId, status, keyword }) =>
+    AppointmentModel.list({ from: date || from, to: date || to, doctorId, status, keyword }),
+
+  listForAdmin: ({ from, to, doctorId, status, keyword, userId }) => AppointmentModel.list({ from, to, doctorId, status, keyword, userId }),
+
+  // ---- Tìm giờ trống khi đặt lịch ----
+  // Các giờ còn bác sĩ rảnh trong ngày, kèm tổng thời lượng và tổng tiền của các dịch vụ đã chọn.
+  async bookingSlots({ date, serviceIds, petId }) {
+    if (!isValidDateStr(date)) throw badRequest('Ngày không hợp lệ');
+    const { totalDuration, totalAmount } = await loadServices(serviceIds);
+    return { totalDuration, totalAmount, slots: await AvailabilityService.availableSlots(date, totalDuration, { petId }) };
+  },
+
+  // Bác sĩ nhận được toàn bộ khoảng thời gian bắt đầu từ startTime.
+  async bookingDoctors({ date, startTime, serviceIds }) {
+    if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Ngày hoặc giờ không hợp lệ');
+    const { totalDuration } = await loadServices(serviceIds);
+    return AvailabilityService.freeDoctors(date, startTime, totalDuration);
+  },
+
+  // ---- Chi tiết lịch hẹn ----
+  // Khách xem lịch hẹn của mình kèm các đánh giá đã gửi.
+  async customerDetail(user, id) {
+    const a = await getOwnAppointment(user, id);
+    return { ...a, reviews: await ReviewModel.listByAppointment(a.id) };
+  },
+
+  // Bác sĩ xem lịch hẹn được phân công, kèm lịch sử khám trước đó của thú cưng.
+  async doctorDetail(doctor, id) {
+    const a = await getAppointmentDetail(id);
+    if (a.doctor_id !== doctor.id) throw forbidden('Lịch hẹn không thuộc phân công của bạn');
+    const history = (await MedicalRecordModel.listByPet(a.pet_id)).filter((r) => r.appointment_id !== a.id);
+    return { ...a, history };
+  },
+
+  // Hồ sơ khám cho y tá, Admin tra cứu.
+  searchRecords: ({ keyword, doctorId, paymentStatus, from, to }) => MedicalRecordModel.search({ keyword, doctorId, paymentStatus, from, to }),
+
+  // Khách tự hủy lịch trong mục Lịch hẹn của tôi, bắt buộc kèm lý do (admin xem trong danh sách lịch hẹn).
+  // Đóng mã QR khi chưa trả tiền thì dùng discardUnpaid, không cần lý do.
+  // Chỉ lịch chưa check-in và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền.
+  async cancelByCustomer(user, id, body) {
+    const a = await getOwnAppointment(user, id);
+    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa check-in, chưa bắt đầu khám');
+    if (new Date(a.start_at) <= new Date()) throw badRequest('Đã tới giờ hẹn, vui lòng liên hệ phòng khám để hủy');
+    const reason = String(body?.reason ?? '').trim();
+    if (!reason) throw badRequest('Vui lòng nhập lý do hủy lịch');
+    if (reason.length > 400) throw badRequest('Lý do hủy tối đa 400 ký tự');
+    const paid = a.payment_status === 'PAID';
+    const text = [`Khách hủy: ${reason}`, paid ? '(đã thanh toán, chờ hoàn tiền)' : ''].filter(Boolean).join(' ');
+    await AppointmentModel.setStatus(a.id, 'CANCELLED', text);
+    // Vô hiệu mã QR đang chờ: tiền có về sau cũng không đánh dấu đã thanh toán, không gửi mail
+    await PaymentModel.cancelPendingByAppointment(a.id);
+    // Lịch online chưa trả tiền chỉ là giữ chỗ (đóng mã QR): chưa từng báo bác sĩ hay gửi mail nên không báo hủy.
+    // Lịch đã thật sự đặt (tại quầy, hoặc online đã trả tiền) thì báo bác sĩ giờ đã trống và gửi mail xác nhận hủy.
+    if (a.payment_method === 'COUNTER' || paid) {
+      const detail = await getAppointmentDetail(a.id);
+      NotificationService.appointmentCancelledForDoctor(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
+      MailService.appointmentCancelled(detail, detail.services);
+    }
+    return null;
+  },
+
+  // Khách đóng mã QR khi chưa trả tiền: bỏ hẳn lịch hẹn vừa tạo (không lưu lại), giờ của bác sĩ được trả lại.
+  // Hỏi lại nhà cung cấp trước khi xóa để không bỏ lịch của người đã chuyển tiền.
+  async discardUnpaid(user, id) {
+    const a = await getOwnAppointment(user, id);
+    if (a.status !== 'BOOKED' || a.payment_method !== 'ONLINE' || a.payment_status !== 'UNPAID') {
+      throw badRequest('Chỉ bỏ được lịch hẹn thanh toán online chưa trả tiền');
+    }
+    await PaymentService.syncWithProvider(a.id, { force: true });
+    const latest = await AppointmentModel.findById(a.id);
+    if (latest.payment_status === 'PAID') throw conflict('Phòng khám đã nhận được tiền, lịch hẹn được giữ lại');
+    await withTransaction((conn) => AppointmentModel.deleteUnpaid(conn, a.id));
+    return { id: a.id, discarded: true };
+  },
+
+  // Khách không đến: lịch chưa check-in quá NO_SHOW_MINUTES phút so với giờ hẹn thì tự hủy, trả giờ trống cho bác sĩ
+  // (lịch đã hủy không còn tính khi kiểm tra bác sĩ rảnh). Chỉ báo khách và bác sĩ với lịch trong 24 giờ gần đây,
+  // tránh gửi hàng loạt khi server vừa chạy lại sau thời gian dài.
+  async expireNoShows() {
+    const rows = await AppointmentModel.overdueBooked(NO_SHOW_MINUTES);
+    for (const r of rows) {
+      await AppointmentModel.setStatus(r.id, 'CANCELLED', `Khách không đến, quá ${NO_SHOW_MINUTES} phút so với giờ hẹn`);
+      await PaymentModel.cancelPendingByAppointment(r.id);
+      if (!Number(r.recent)) continue;
+      const detail = await getAppointmentDetail(r.id);
+      NotificationService.appointmentCancelled(detail);
+      NotificationService.appointmentCancelledForDoctor(detail);
+      NotificationService.appointmentCancelledForNurses(detail);
+      MailService.appointmentCancelled(detail, detail.services);
+    }
+    return rows.length;
+  },
+
   // Khách đặt lịch: kiểm tra dữ liệu, khóa lịch bác sĩ trong ngày, kiểm tra lại giờ rảnh rồi mới lưu.
   // source: 'WEB' (form đặt lịch) hoặc 'CHAT' (chatbot); do server truyền, không lấy từ body.
   async book(user, body, { source = 'WEB' } = {}) {
     const { petId, serviceIds, date, startTime, doctorId, paymentMethod, phone, address, note } = body;
     if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và khung giờ');
+    if (!isClinicWorkday(date)) throw badRequest(CLINIC_CLOSED_MESSAGE);
     if (!['ONLINE', 'COUNTER'].includes(paymentMethod)) throw badRequest('Vui lòng chọn phương thức thanh toán');
 
     const pet = await PetModel.findById(petId);
@@ -108,8 +226,13 @@ export const AppointmentService = {
     AuthService.refreshCachedUser(user.id);
 
     const detail = await getAppointmentDetail(id);
-    // Thanh toán online: lịch chỉ được giữ khi khách trả tiền xong, email xác nhận gửi lúc nhận được tiền (MailService.paymentSucceeded).
-    if (paymentMethod === 'COUNTER') MailService.appointmentBooked(detail, detail.services);
+    // Thanh toán online: lịch chỉ được đặt khi trả tiền xong, nên chưa gửi mail và thông báo lúc giữ chỗ
+    // (trả xong thì PaymentService gửi mail và thông báo thanh toán thành công).
+    if (paymentMethod === 'COUNTER') {
+      MailService.appointmentBooked(detail, detail.services);
+      NotificationService.appointmentBooked(detail);
+      NotificationService.appointmentBookedForDoctor(detail);
+    }
     return detail;
   },
 
@@ -119,6 +242,8 @@ export const AppointmentService = {
     if (!a) throw notFound('Không tìm thấy lịch hẹn');
     if (a.doctor_id !== doctor.id) throw forbidden('Lịch hẹn không thuộc phân công của bạn');
     if (['CANCELLED', 'COMPLETED'].includes(a.status)) throw badRequest('Lịch hẹn đã kết thúc, không thể cập nhật');
+    // Khách phải được y tá check-in tại quầy rồi bác sĩ mới ghi hồ sơ, đánh dấu dịch vụ
+    if (a.status === 'BOOKED') throw badRequest('Khách chưa check-in, chưa thể ghi hồ sơ khám');
     if (!notes || !notes.trim()) throw badRequest('Vui lòng nhập ghi chú khám chữa bệnh');
     if (weightKg !== undefined && weightKg !== null && weightKg !== '' && !(Number(weightKg) > 0)) {
       throw badRequest('Cân nặng không hợp lệ');
@@ -153,6 +278,7 @@ export const AppointmentService = {
   // Admin đổi ngày giờ hoặc bác sĩ (lịch chưa bắt đầu khám). Kiểm tra lại giờ rảnh của bác sĩ và trùng lịch của thú cưng.
   async adminReschedule(appointmentId, { date, startTime, doctorId }) {
     if (!isValidDateStr(date) || !isValidTimeStr(startTime)) throw badRequest('Vui lòng chọn ngày và giờ');
+    if (!isClinicWorkday(date)) throw badRequest(CLINIC_CLOSED_MESSAGE);
     const a = await AppointmentModel.findById(appointmentId);
     if (!a) throw notFound('Không tìm thấy lịch hẹn');
     if (!['BOOKED', 'CHECKED_IN'].includes(a.status)) throw badRequest('Chỉ đổi được lịch hẹn chưa bắt đầu khám');
@@ -198,58 +324,10 @@ export const AppointmentService = {
     if (a.status === 'COMPLETED') throw badRequest('Lịch hẹn đã hoàn thành, không thể thay đổi');
     if (status === 'CANCELLED' && !cancelReason?.trim()) throw badRequest('Vui lòng nhập lý do hủy');
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
-    return getAppointmentDetail(appointmentId);
-  },
-
-  // Khách tự hủy lịch hẹn chưa check-in, bắt buộc có lý do.
-  async customerCancel(user, appointmentId, reason) {
-    const text = String(reason || '').trim();
-    if (!text) throw badRequest('Vui lòng nhập lý do hủy lịch');
-    if (text.length > 500) throw badRequest('Lý do hủy tối đa 500 ký tự');
-    const a = await AppointmentModel.findById(appointmentId);
-    if (!a) throw notFound('Không tìm thấy lịch hẹn');
-    if (a.user_id !== user.id) throw forbidden();
-    if (a.status !== 'BOOKED') throw badRequest('Chỉ hủy được lịch hẹn chưa check-in');
-    await AppointmentModel.setStatus(a.id, 'CANCELLED', `Khách hủy: ${text}`);
-    await PaymentModel.cancelPendingByAppointment(a.id);
-    const detail = await getAppointmentDetail(a.id);
-    MailService.appointmentCancelled(detail, detail.services);
+    if (status === 'CANCELLED') await PaymentModel.cancelPendingByAppointment(appointmentId);
+    const detail = await getAppointmentDetail(appointmentId);
+    if (status === 'CANCELLED' && a.status !== 'CANCELLED') NotificationService.appointmentCancelled(detail);
     return detail;
-  },
-
-  // Khách đóng mã QR khi chưa trả tiền: bỏ hẳn lịch hẹn vừa tạo (không lưu lại), giờ của bác sĩ được trả lại.
-  // Hỏi lại nhà cung cấp trước khi xóa để không bỏ lịch của người đã chuyển tiền.
-  async discardUnpaid(user, appointmentId) {
-    const a = await AppointmentModel.findById(appointmentId);
-    if (!a) throw notFound('Không tìm thấy lịch hẹn');
-    if (a.user_id !== user.id) throw forbidden();
-    if (a.status !== 'BOOKED' || a.payment_method !== 'ONLINE' || a.payment_status !== 'UNPAID') {
-      throw badRequest('Chỉ bỏ được lịch hẹn thanh toán online chưa trả tiền');
-    }
-    await PaymentService.syncWithProvider(a.id, { force: true });
-    const latest = await AppointmentModel.findById(a.id);
-    if (latest.payment_status === 'PAID') throw conflict('Phòng khám đã nhận được tiền, lịch hẹn được giữ lại');
-    await withTransaction(async (conn) => {
-      for (const table of ['notifications', 'payments', 'appointment_services']) {
-        await conn.query(`DELETE FROM ${table} WHERE appointment_id = ?`, [a.id]);
-      }
-      await conn.query("DELETE FROM appointments WHERE id = ? AND payment_status = 'UNPAID'", [a.id]);
-    });
-    return { id: a.id, discarded: true };
-  },
-
-  // Tự hủy lịch hẹn quá giờ hẹn mà chưa check-in (chạy định kỳ trong jobs/autoCancel.js).
-  async autoCancelNoShow(graceMinutes) {
-    const due = await AppointmentModel.dueForNoShowCancel(graceMinutes);
-    for (const a of due) {
-      const reason = `Tự động hủy: quá ${graceMinutes} phút sau giờ hẹn chưa check-in`;
-      const changed = await AppointmentModel.cancelIfStillBooked(a.id, reason);
-      if (!changed) continue;
-      await PaymentModel.cancelPendingByAppointment(a.id);
-      const detail = await AppointmentModel.findById(a.id);
-      await NotificationService.appointmentCancelled(detail, reason).catch(() => {});
-    }
-    return due.length;
   },
 
   // Y tá check-in khi khách đến cơ sở.

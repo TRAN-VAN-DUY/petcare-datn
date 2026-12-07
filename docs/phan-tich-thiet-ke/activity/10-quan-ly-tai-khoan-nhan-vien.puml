@@ -1,0 +1,90 @@
+' 2.26 Quản lý tài khoản nhân viên (bác sĩ, y tá, quản trị viên)
+
+@startuml AD-2.26a-ThemNhanVien
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm tài khoản nhân viên
+
+|Quản trị viên|
+start
+:Nhấn Thêm nhân viên, nhập Gmail đăng nhập;
+|Hệ thống|
+:Tìm **users** theo email;
+if (Email đã có tài khoản?) then (có)
+  :Đếm **pets** và **appointments** chưa xong\ncủa tài khoản;
+  :Điền sẵn thông tin, báo lưu lại\nsẽ đổi vai trò tài khoản đó;
+endif
+|Quản trị viên|
+repeat
+  :Nhập họ tên, số điện thoại, vai trò;\nbác sĩ thêm số năm kinh nghiệm, thành tựu;
+  if (Chọn ảnh chân dung?) then (có)
+    |Hệ thống|
+    :Kiểm tra ảnh (JPG / PNG / WebP, tối đa 2 MB),\ntải lên Cloudinary, trả URL;
+  endif
+  |Quản trị viên|
+  :Nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra họ tên, email, vai trò, số điện thoại;
+  backward :Thông báo lỗi dữ liệu;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+:Tìm **users** theo email;
+if (Email đã có tài khoản?) then (chưa)
+  :Thêm **users** với role đã chọn;
+  :Thông báo thêm thành công;
+else (có)
+  :Kiểm tra ràng buộc đổi vai trò (AD-2.26b);
+  if (Vi phạm ràng buộc?) then (có)
+    :Thông báo lý do;
+    stop
+  endif
+  :Cập nhật **users** (thông tin, role),\ngiữ lịch sử cũ;
+  if (Vai trò thay đổi?) then (có)
+    :Cập nhật **session_tokens**.is_deleted = 1,\nxóa phiên khỏi bộ nhớ đệm;
+  endif
+  :Thông báo thành công;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.26b-SuaKhoaNhanVien
+!include _style.iuml
+title Biểu đồ hoạt động: Sửa / khóa tài khoản nhân viên
+
+|Quản trị viên|
+start
+:Chọn nhân viên, nhấn Sửa;
+|Hệ thống|
+:Hiển thị form với thông tin hiện tại;
+|Quản trị viên|
+:Sửa họ tên, số điện thoại, vai trò, trạng thái,\nảnh và nhấn Lưu;
+|Hệ thống|
+:Lấy **users** theo id, kiểm tra dữ liệu nhập;
+if (Tìm thấy và dữ liệu hợp lệ?) then (không)
+  :Thông báo lỗi;
+  stop
+endif
+if (Tự đổi vai trò hoặc tự khóa chính mình?) then (có)
+  :Thông báo lỗi không được phép;
+  stop
+endif
+if (Hạ quyền hoặc khóa quản trị viên đang hoạt động?) then (có)
+  :Đếm **users** role = 'ADMIN',\nstatus = 'ACTIVE' khác;
+  if (Còn quản trị viên khác?) then (không)
+    :Thông báo cần ít nhất một quản trị viên;
+    stop
+  endif
+endif
+if (Đổi vai trò hoặc khóa bác sĩ?) then (có)
+  :Lấy **appointments** từ hôm nay của bác sĩ\n(BOOKED, CHECKED_IN, IN_PROGRESS);
+  if (Còn lịch hẹn sắp tới?) then (có)
+    :Thông báo còn N lịch hẹn,\ncần hủy hoặc chuyển trước;
+    stop
+  endif
+endif
+:Cập nhật **users** (full_name, phone, role,\nexperience_years, achievements, avatar_url, status);
+if (Khóa tài khoản hoặc đổi vai trò?) then (có)
+  :Cập nhật **session_tokens**.is_deleted = 1,\nxóa phiên khỏi bộ nhớ đệm;
+endif
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml

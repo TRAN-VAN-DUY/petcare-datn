@@ -1,0 +1,96 @@
+' 2.15 Thanh toán online
+
+@startuml AD-2.15a-ThanhToanOnline
+!include _style.iuml
+title Biểu đồ hoạt động: Thanh toán online qua mã QR
+
+|Khách hàng|
+start
+note right
+  Bắt đầu ngay sau khi đặt lịch (AD-2.14),
+  hoặc khi khách nhấn Thanh toán online trên một lịch hẹn
+  chưa thanh toán trong mục Lịch hẹn của tôi.
+end note
+:Yêu cầu thanh toán lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn và tổng tiền từ **appointments**;
+if (Thuộc khách, chọn trả online,\nchưa hủy, chưa thanh toán?) then (không)
+  :Thông báo lỗi;
+  stop
+endif
+:Tìm giao dịch PENDING mới nhất trong **payments**;
+if (Có giao dịch cùng phương thức, cùng số tiền?) then (có)
+  :Dùng lại mã QR đã lưu;
+else (không)
+  :Hủy giao dịch PENDING cũ trong **payments** (CANCELLED);
+  if (Nhà cung cấp?) then (SePay)
+    :Dựng ảnh VietQR, nội dung TC{mã lịch hẹn};
+  else (payOS)
+    |Cổng thanh toán|
+    :Tạo yêu cầu thanh toán, trả mã QR;
+    |Hệ thống|
+  endif
+  :Tạo bản ghi trong **payments** (ONLINE, PENDING);
+endif
+:Hiển thị mã QR, số tiền,\nthông tin chuyển khoản;
+|Khách hàng|
+:Quét mã QR và chuyển khoản;
+|Cổng thanh toán|
+:Gửi webhook báo tiền vào;
+|Hệ thống|
+:Kiểm tra Apikey (SePay) hoặc chữ ký HMAC (payOS);
+:Tìm giao dịch trong **payments**: SePay theo nội dung\nTC{mã} (PENDING mới nhất), payOS theo order_code;
+if (Có giao dịch và số tiền khớp?) then (có)
+  :Cập nhật **payments** PAID (chỉ khi đang PENDING);
+  :Cập nhật **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
+  if (Lịch hẹn vừa chuyển sang PAID?) then (có)
+    :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+    :Thêm thông báo cho khách và bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+  else (không)
+  endif
+else (không)
+  :Bỏ qua, lịch hẹn vẫn UNPAID;
+endif
+repeat
+  :Giao diện hỏi trạng thái mỗi 4 giây; còn UNPAID thì\ntra cứu cổng thanh toán (dự phòng webhook);
+repeat while (**appointments**.payment_status = PAID?) is (chưa) not (rồi)
+:Hiển thị thanh toán thành công;
+stop
+@enduml
+
+
+@startuml AD-2.15b-DongMaQR
+!include _style.iuml
+title Biểu đồ hoạt động: Bỏ lịch giữ chỗ khi chưa thanh toán online
+
+|Khách hàng|
+start
+if (Cách rời bước thanh toán?) then (Nhấn dấu X đóng mã QR)
+  |Hệ thống|
+  if (Lịch ONLINE, BOOKED, UNPAID của khách\ntrong **appointments**?) then (không)
+    :Thông báo lỗi, lịch tự hủy sau 15 phút;
+  else (có)
+    :Tra cứu cổng thanh toán lần cuối;
+    if (**appointments**.payment_status = PAID?) then (có)
+      :Báo đã nhận tiền, giữ lại lịch hẹn;
+    else (không)
+      :Transaction: xóa dữ liệu của lịch hẹn trong\n**notifications**, **payments**, **appointment_services**,\n**appointments**;
+    endif
+  endif
+  :Quay về form đặt lịch,\ngiữ nguyên thông tin đã nhập;
+else (Rời trang, không thanh toán)
+  |Hệ thống|
+  :Bộ quét chạy mỗi 60 giây: tìm lịch ONLINE, BOOKED, UNPAID\ntrong **appointments** có giao dịch PENDING (**payments**)\nmới nhất tạo quá 15 phút;
+  :Tra cứu cổng thanh toán lần cuối;
+  if (Vẫn UNPAID và BOOKED?) then (có)
+    :Cập nhật **appointments** CANCELLED, cancel_reason;
+    :Hủy giao dịch PENDING trong **payments**;
+    note right
+      Không gửi thông báo, email.
+      Lịch CANCELLED không còn tính khi
+      tìm giờ rảnh: giờ bác sĩ trống lại.
+    end note
+  endif
+endif
+stop
+@enduml

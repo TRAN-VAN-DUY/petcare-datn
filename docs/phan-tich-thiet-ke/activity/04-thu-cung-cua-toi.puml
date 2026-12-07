@@ -1,0 +1,96 @@
+' 2.10 Trang thú cưng của tôi + 2.11 Xem chi tiết thú cưng
+
+@startuml AD-2.10a-XemThuCungCuaToi
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách thú cưng của tôi
+
+|Khách hàng|
+start
+:Mở trang Thú cưng của tôi;
+|Hệ thống|
+if (Đã đăng nhập?) then (chưa)
+  :Hiển thị nút Đăng nhập;
+  stop
+endif
+:Lấy thú cưng theo owner_id trong **pets**;
+if (Đã có thú cưng?) then (chưa)
+  :Hiển thị trạng thái rỗng,\ngợi ý thêm bé cưng đầu tiên;
+  stop
+endif
+:Hiển thị danh sách kèm số bé theo từng loài;
+|Khách hàng|
+if (Tìm theo tên hoặc lọc theo loài?) then (có)
+  :Nhập tên, chọn loài;
+  |Hệ thống|
+  :Lọc danh sách đang hiển thị;
+  if (Có bé phù hợp?) then (có)
+    :Hiển thị kết quả;
+  else (không)
+    :Hiển thị trạng thái rỗng, nút xóa bộ lọc;
+  endif
+endif
+stop
+@enduml
+
+
+@startuml AD-2.10b-ThemSuaThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm / sửa thú cưng của tôi
+
+|Khách hàng|
+start
+:Nhấn Thêm thú cưng hoặc Sửa trên một bé;
+|Hệ thống|
+:Hiển thị form (trống hoặc thông tin hiện tại);
+|Khách hàng|
+repeat
+  :Nhập tên, loài, giới tính, giống, ngày sinh,\ncân nặng, đặc điểm, triệt sản, ghi chú,\nchọn ảnh (nếu có) và nhấn Lưu;
+  |Hệ thống|
+  if (Có chọn ảnh mới?) then (có)
+    :Thu nhỏ ảnh, tải lên kho lưu trữ\n(Cloudinary), nhận đường dẫn;
+  endif
+  if (Sửa thú cưng?) then (có)
+    :Tìm thú cưng trong **pets**;
+    if (Tồn tại và thuộc khách hàng?) then (không)
+      :Thông báo lỗi không tìm thấy / không có quyền;
+      stop
+    endif
+  endif
+  :Kiểm tra tên, loài, giới tính,\ncân nặng 0-200 kg, ngày sinh không ở tương lai;
+  backward :Thông báo lỗi;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+if (Thêm mới hay sửa?) then (thêm mới)
+  :Thêm thú cưng vào **pets**,\nowner_id là khách hàng;
+  :Thông báo đã thêm bé, cập nhật danh sách;
+else (sửa)
+  :Cập nhật thông tin trong **pets**;
+  :Thông báo đã cập nhật thông tin bé;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.11-XemChiTietThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Xem chi tiết thú cưng
+
+|Khách hàng|
+start
+:Chọn một bé trong danh sách;
+|Hệ thống|
+:Tìm thú cưng trong **pets**;
+if (Tìm thấy và thuộc khách hàng?) then (không)
+  :Thông báo không tìm thấy bé cưng;
+  stop
+endif
+:Lấy lịch hẹn của bé trong **appointments**\n(bỏ lịch giữ chỗ online đã hủy);
+:Lấy dịch vụ từng lịch trong **appointment_services**;
+:Lấy hồ sơ khám trong **medical_records**;
+:Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám;
+if (Đã có lịch hẹn nào?) then (có)
+  :Hiển thị hồ sơ: tuổi, cân nặng, đặc điểm\nvà lịch sử khám (lọc đã khám / sắp tới / đã hủy);
+else (chưa)
+  :Hiển thị hồ sơ kèm trạng thái\nchưa có lần khám nào;
+endif
+stop
+@enduml

@@ -1,0 +1,111 @@
+' 2.28 Quản lý lịch làm việc của nhân viên
+
+@startuml AD-2.28a-CapNhatGioLam
+!include _style.iuml
+title Biểu đồ hoạt động: Xem và cập nhật giờ làm việc của bác sĩ
+
+|Quản trị viên|
+start
+:Chọn tuần, chọn bác sĩ (hoặc tất cả);
+|Hệ thống|
+:Lấy bác sĩ đang hoạt động từ **users**;
+:Lấy giờ làm từ **doctor_schedules**\n(chưa có thì dùng mặc định thứ Hai - thứ Sáu, 08:00 - 17:00);
+:Lấy buổi nghỉ đã duyệt từ **doctor_leaves**;
+:Lấy **appointments** trong tuần;
+if (Chế độ xem?) then (tất cả bác sĩ)
+  :Hiển thị bảng phân ca: mỗi ô ngày chia\nSáng (08:00 - 13:00) và Chiều (13:00 - 17:00),\nghi giờ làm và số lịch hẹn của buổi,\n"Không làm" hoặc "Nghỉ" màu đỏ;
+else (một bác sĩ)
+  :Hiển thị thời khóa biểu tuần: thứ Bảy, Chủ nhật\nghi "Phòng khám nghỉ", buổi nghỉ đã duyệt tô đỏ,\nđầu cột có nhãn "Nghỉ buổi sáng / chiều / cả ngày";
+endif
+|Quản trị viên|
+repeat
+  :Nhấn Sửa giờ làm, bật các thứ làm việc\n(hàng thứ Bảy, Chủ nhật bị khóa),\nchọn giờ bắt đầu, giờ kết thúc và nhấn Lưu;
+  |Hệ thống|
+  :Kiểm tra là bác sĩ (**users**), weekday 1-7,\ngiờ bắt đầu < giờ kết thúc,\nchỉ nhận thứ Hai đến thứ Sáu;
+  if (Dữ liệu hợp lệ?) then (không)
+    :Thông báo lỗi dữ liệu (thứ Bảy, Chủ nhật:\n"Phòng khám chỉ làm việc từ thứ Hai đến thứ Sáu");
+  else (có)
+    :Lấy **appointments** sắp tới của bác sĩ\n(BOOKED, CHECKED_IN, IN_PROGRESS);
+    :Tìm lịch hẹn rơi vào thứ nghỉ\nhoặc nằm ngoài giờ làm mới;
+    if (Có lịch hẹn bị ảnh hưởng?) then (có)
+      :Từ chối lưu, liệt kê tối đa 5 lịch hẹn,\nyêu cầu hủy hoặc chuyển trước;
+    endif
+  endif
+repeat while (Lưu được?) is (chưa) not (được)
+:Trong một giao dịch: xóa **doctor_schedules** của bác sĩ,\nthêm một dòng cho mỗi thứ làm việc;
+:Thông báo thành công, vẽ lại thời khóa biểu;
+stop
+@enduml
+
+
+@startuml AD-2.28b-DuyetNghi
+!include _style.iuml
+title Biểu đồ hoạt động: Duyệt / từ chối yêu cầu nghỉ
+
+|Quản trị viên|
+start
+:Mở trang Duyệt lịch nghỉ, lọc theo trạng thái;
+|Hệ thống|
+:Lấy **doctor_leaves** kèm tên bác sĩ (**users**)\nvà số yêu cầu chưa bị từ chối cùng tuần;
+while (Còn yêu cầu chưa bị từ chối chưa xét?) is (còn)
+  :Kiểm tra **appointments** chưa hủy chồng buổi nghỉ\n(hasAppointments);
+  :Kiểm tra vượt 1 buổi nghỉ / tuần (overWeeklyLimit);
+endwhile (hết)
+if (Có yêu cầu?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách kèm cảnh báo:\n- "Bác sĩ đã đăng ký N buổi nghỉ trong tuần này,\n  vượt quy định 1 buổi mỗi tuần"\n- buổi đã có lịch hẹn: duyệt sẽ hủy các lịch đó;
+|Quản trị viên|
+if (Quyết định?) then (duyệt)
+  :Nhấn Duyệt;
+  if (Có cảnh báo vượt quy định\nhoặc đã có lịch hẹn?) then (có)
+    |Hệ thống|
+    :Mở hộp xác nhận nêu các cảnh báo;
+    |Quản trị viên|
+    if (Xác nhận?) then (Quay lại)
+      stop
+    else (Duyệt và hủy lịch / Vẫn duyệt)
+    endif
+  endif
+else (từ chối)
+  :Nhấn Từ chối, nhập lý do;
+endif
+|Hệ thống|
+if (Từ chối mà không có lý do?) then (có)
+  :Thông báo nhập lý do từ chối;
+  stop
+endif
+:Lấy **doctor_leaves** theo id;
+if (Không tìm thấy hoặc status khác PENDING?) then (có)
+  :Thông báo lỗi không tìm thấy / đã xử lý;
+  stop
+elseif (Ghi chú quản trị viên quá 500 ký tự?) then (có)
+  :Thông báo lỗi dữ liệu;
+  stop
+else (không)
+  :Cập nhật **doctor_leaves** (status, reject_reason,\nadmin_note, reviewed_by, reviewed_at);
+  if (Đã duyệt?) then (có)
+    while (Còn lịch hẹn chưa hủy chồng buổi nghỉ?) is (còn)
+      :Hủy **appointments** (CANCELLED, lý do\n"Bác sĩ bận việc đột xuất")\nchỉ khi còn BOOKED / CHECKED_IN;
+      if (Hủy được?) then (có)
+        :Đếm lịch đã hủy, hủy **payments** đang chờ;
+        :Thêm **notifications** APPOINTMENT_CANCELLED cho khách\nvà mọi y tá, gửi email báo hủy kèm lý do;
+      else (đã bắt đầu khám)
+      endif
+    endwhile (hết)
+  endif
+  note right
+    Buổi nghỉ đã duyệt bị loại khỏi khung giờ
+    khách có thể đặt; lịch đã hủy trả lại giờ trống.
+  end note
+  :Thêm **notifications** LEAVE_REVIEWED cho bác sĩ\n(đã duyệt / bị từ chối, lý do hoặc ghi chú,\nsố lịch đã hủy, link /bac-si?tab=schedule);
+  :Phát notification:new qua Socket.IO tới bác sĩ;
+  note right
+    Lỗi gửi thông báo chỉ ghi log,
+    không làm hỏng việc duyệt.
+  end note
+  :Thông báo thành công kèm số lịch hẹn đã hủy\n(nếu có), làm mới danh sách;
+endif
+stop
+@enduml

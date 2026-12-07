@@ -1,0 +1,57 @@
+' 24. Tư vấn qua chatbot
+' Theo backend/src/services/chatService.js (botReply), chatbotService.js (answer), chatTools.js (toolsFor, runTool).
+
+@startuml AD-24-TuVanQuaChatbot
+title Biểu đồ hoạt động: Tư vấn qua chatbot
+!include _style.iuml
+
+|Khách hàng|
+start
+:Mở khung chat;
+|Hệ thống|
+:Lấy hội thoại đang mở trong **conversations**\n(theo tài khoản hoặc mã khách vãng lai),\nchưa có thì tạo mới ở chế độ BOT;
+|Khách hàng|
+:Nhập câu hỏi;
+|Hệ thống|
+if (Hội thoại không thuộc người gọi, tin trống,\nquá 2000 ký tự hoặc hội thoại đã đóng?) then (có)
+  :Báo lỗi;
+  stop
+endif
+:Lưu tin của khách vào **messages**;
+if (Có dấu hiệu cấp cứu?) then (có)
+  :Trả lời ngay: gọi hotline hoặc đưa bé\ntới phòng khám, không gọi Gemini;
+elseif (Câu chào, cảm ơn, tạm biệt?) then (có)
+  :Trả lời câu có sẵn, không gọi Gemini;
+else (không)
+  :Đọc 12 tin gần nhất trong **messages**\nvà bản nháp đặt lịch trong **conversations**;
+  :Chọn công cụ theo vai trò người chat;
+  repeat
+    |Google Gemini|
+    :Đọc câu hỏi, lịch sử, danh sách công cụ;
+    :Trả lời bằng chữ hoặc gọi công cụ;
+    |Hệ thống|
+    if (Gemini lỗi 503/429/404\nhoặc quá thời gian?) then (có)
+      :Đổi sang model dự phòng\n(hết danh sách thì chờ, thử thêm một vòng);
+    elseif (Gọi công cụ tra cứu?) then (có)
+      :Kiểm tra lại quyền theo vai trò;
+      :Đọc dữ liệu từ **posts**, **services**, **users**,\n**doctor_schedules**, **doctor_leaves**, **appointments**,\n**pets**, **medical_records**;
+      :Gửi kết quả lại cho Gemini;
+    else (không)
+    endif
+  repeat while (Chưa có kết quả, còn vòng\n(tối đa 5) và còn thời gian?) is (còn)
+  ->không;
+  switch (Kết quả?)
+  case (lỗi hết lần thử)
+    :Báo "Trợ lý AI đang bận",\ngiữ chế độ BOT;
+  case (answer)
+    :Lưu câu trả lời vào **messages**;
+  case (booking)
+    :Đặt lịch qua chat (AD-23);
+  case (cancel)
+    :Hủy lịch qua chat (AD-26);
+  endswitch
+endif
+|Khách hàng|
+:Xem câu trả lời trong khung chat;
+stop
+@enduml

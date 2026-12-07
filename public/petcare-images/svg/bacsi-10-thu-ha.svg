@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="720" viewBox="0 0 640 720">
+
+<path d="M40 720 V640 Q40 506 320 486 Q600 506 600 640 V720 Z" fill="#12695A"/>
+<path d="M40 720 V640 Q40 560 120 528 L150 720 Z M600 720 V640 Q600 560 520 528 L490 720 Z" fill="#0D4F44" opacity="0.5"/>
+<rect x="286" y="394" width="68" height="110" rx="26" fill="#F5D0B0"/>
+<path d="M262 492 L320 590 L378 492 Q350 482 320 482 Q290 482 262 492 Z" fill="#F5D0B0"/>
+<path d="M262 492 L320 590 L378 492" fill="none" stroke="#0D4F44" stroke-width="10" stroke-linejoin="round"/>
+<rect x="160" y="588" width="72" height="22" rx="6" fill="#F4F7F5"/>
+<rect x="170" y="595" width="40" height="8" rx="4" fill="#12695A" opacity="0.6"/>
+<g fill="#F4F7F5" transform="translate(452 560) scale(0.9)"><ellipse cx="0" cy="14" rx="16" ry="13"/><ellipse cx="-17" cy="-6" rx="6.5" ry="8.5" transform="rotate(-25 -17 -6)"/><ellipse cx="-6" cy="-15" rx="7" ry="9"/><ellipse cx="6" cy="-15" rx="7" ry="9"/><ellipse cx="17" cy="-6" rx="6.5" ry="8.5" transform="rotate(25 17 -6)"/></g>
+<ellipse cx="228" cy="330" rx="15" ry="23" fill="#F5D0B0"/>
+<ellipse cx="412" cy="330" rx="15" ry="23" fill="#F5D0B0"/>
+<ellipse cx="320" cy="324" rx="92" ry="108" fill="#F5D0B0"/>
+<circle cx="320" cy="192" r="46" fill="#4A3426"/><path d="M228 336 Q224 220 320 214 Q416 220 412 336 Q388 270 320 264 Q252 270 228 336 Z" fill="#4A3426"/>
+<g transform="translate(410 600)"><ellipse cx="0" cy="70" rx="130" ry="80" fill="#E9A85A"/><ellipse cx="-70" cy="-10" rx="34" ry="66" transform="rotate(18 -70 -10)" fill="#C98F3E"/><ellipse cx="70" cy="-10" rx="34" ry="66" transform="rotate(-18 70 -10)" fill="#C98F3E"/><circle cx="0" cy="-6" r="88" fill="#F0B45C"/><ellipse cx="0" cy="34" rx="48" ry="34" fill="#FFE2B0"/><ellipse cx="0" cy="16" rx="16" ry="11" fill="#3A2A20"/><circle cx="-32" cy="-22" r="9" fill="#3A2A20"/><circle cx="32" cy="-22" r="9" fill="#3A2A20"/><path d="M-8 52 Q0 62 8 52" fill="none" stroke="#3A2A20" stroke-width="4" stroke-linecap="round"/></g><path d="M150 700 Q250 640 360 690" fill="none" stroke="#F5D0B0" stroke-width="46" stroke-linecap="round"/>
+</svg>

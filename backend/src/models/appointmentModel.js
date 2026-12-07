@@ -2,7 +2,10 @@ import { query, queryOne } from '../config/db.js';
 
 const SELECT = `SELECT a.id, a.user_id, a.pet_id, a.doctor_id, a.start_at, a.end_at, a.total_duration, a.total_amount,
   a.status, a.payment_method, a.payment_status, a.source, a.cancel_reason, a.note, a.created_at,
-  p.name AS pet_name, p.species AS pet_species, d.full_name AS doctor_name,
+  p.name AS pet_name, p.species AS pet_species, p.gender AS pet_gender, p.breed AS pet_breed,
+  DATE_FORMAT(p.birth_date, '%Y-%m-%d') AS pet_birth_date, p.weight_kg AS pet_weight_kg,
+  p.identifying_marks AS pet_identifying_marks, p.is_neutered AS pet_is_neutered,
+  p.avatar_url AS pet_avatar_url, p.note AS pet_note, d.full_name AS doctor_name,
   c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
   (SELECT COUNT(*) FROM service_reviews r WHERE r.appointment_id = a.id) AS review_count
   FROM appointments a
@@ -31,13 +34,16 @@ export const AppointmentModel = {
     ),
 
   // Bộ lọc dùng chung cho khách, bác sĩ, y tá, admin.
-  list({ userId, doctorId, petId, status, from, to, keyword, limit = 200 }) {
+  // hideHolds: bỏ các lịch giữ chỗ đã hủy (thanh toán online, chưa trả tiền, đã hủy: khách đóng mã QR hoặc quá hạn).
+  // Lịch online chỉ được đặt khi đã trả tiền nên các lịch này chưa từng là lịch hẹn thật, khách không cần thấy.
+  list({ userId, doctorId, petId, status, from, to, keyword, hideHolds = false, limit }) {
     const where = [];
     const params = [];
     const add = (sql, ...v) => {
       where.push(sql);
       params.push(...v);
     };
+    if (hideHolds) add("NOT (a.status = 'CANCELLED' AND a.payment_method = 'ONLINE' AND a.payment_status = 'UNPAID')");
     if (userId) add('a.user_id = ?', userId);
     if (doctorId) add('a.doctor_id = ?', doctorId);
     if (petId) add('a.pet_id = ?', petId);
@@ -45,8 +51,9 @@ export const AppointmentModel = {
     if (from) add('a.start_at >= ?', `${from} 00:00:00`);
     if (to) add('a.start_at <= ?', `${to} 23:59:59`);
     if (keyword) add('(c.full_name LIKE ? OR p.name LIKE ?)', `%${keyword}%`, `%${keyword}%`);
-    params.push(Number(limit));
-    return query(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.start_at DESC LIMIT ?`, params);
+    // Không giới hạn số dòng: bác sĩ, y tá, admin cần thấy đủ lịch của mọi tuần. Chỉ cắt khi nơi gọi truyền limit.
+    const lim = Number(limit) > 0 ? ` LIMIT ${Math.floor(Number(limit))}` : '';
+    return query(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.start_at DESC${lim}`, params);
   },
 
   // Lịch hẹn còn hiệu lực của các bác sĩ trong một ngày (để tính giờ rảnh).
@@ -101,27 +108,51 @@ export const AppointmentModel = {
     return r.insertId;
   },
 
+  // Phòng khám hủy lịch chưa khám (ví dụ bác sĩ được duyệt nghỉ): chỉ hủy khi lịch còn BOOKED/CHECKED_IN,
+  // điều kiện nằm trong câu UPDATE nên lịch vừa chuyển sang khám ở nơi khác không bị hủy nhầm. Trả về true nếu đã hủy.
+  async cancelIfNotStarted(id, cancelReason) {
+    const r = await query(
+      "UPDATE appointments SET status = 'CANCELLED', cancel_reason = ? WHERE id = ? AND status IN ('BOOKED','CHECKED_IN')",
+      [cancelReason, id],
+    );
+    return r.affectedRows === 1;
+  },
+
   setStatus: (id, status, cancelReason = null) =>
     query('UPDATE appointments SET status = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?', [status, cancelReason, id]),
 
-  // Lịch hẹn vẫn chờ check-in dù đã quá giờ hẹn graceMinutes phút.
-  dueForNoShowCancel: (graceMinutes) =>
-    query(
-      `SELECT id FROM appointments WHERE status = 'BOOKED' AND start_at <= DATE_SUB(NOW(), INTERVAL ? MINUTE) ORDER BY start_at LIMIT 500`,
-      [Number(graceMinutes)],
-    ),
-
-  // Hủy nếu vẫn đang chờ (y tá có thể vừa check-in). Trả về true nếu lần này mới hủy.
-  cancelIfStillBooked: (id, reason) =>
-    query("UPDATE appointments SET status = 'CANCELLED', cancel_reason = ? WHERE id = ? AND status = 'BOOKED'", [reason, id]).then(
-      (r) => r.affectedRows === 1,
-    ),
+  // Khách đóng mã QR khi chưa trả tiền: xóa hẳn lịch hẹn vừa tạo cùng dữ liệu đi kèm (trong transaction).
+  async deleteUnpaid(conn, id) {
+    for (const table of ['notifications', 'payments', 'appointment_services']) {
+      await conn.query(`DELETE FROM ${table} WHERE appointment_id = ?`, [id]);
+    }
+    await conn.query("DELETE FROM appointments WHERE id = ? AND payment_status = 'UNPAID'", [id]);
+  },
 
   // Đánh dấu đã thanh toán; trả về true nếu lần này mới đổi (tránh xử lý trùng).
+  // Lịch đã hủy (ví dụ khách đóng mã QR rồi tiền mới về) thì không đổi, để không gửi mail "thanh toán thành công" cho lịch đã hủy.
   markPaid: (id) =>
-    query("UPDATE appointments SET payment_status = 'PAID' WHERE id = ? AND payment_status = 'UNPAID'", [id]).then(
+    query("UPDATE appointments SET payment_status = 'PAID' WHERE id = ? AND payment_status = 'UNPAID' AND status <> 'CANCELLED'", [id]).then(
       (r) => r.affectedRows === 1,
     ),
+
+  // Lịch đang chờ khách đến (BOOKED, chưa check-in) mà đã quá giờ hẹn `minutes` phút: khách không đến.
+  overdueBooked: (minutes) =>
+    query(
+      `SELECT id, start_at, start_at >= NOW() - INTERVAL 1 DAY AS recent FROM appointments
+       WHERE status = 'BOOKED' AND start_at < NOW() - INTERVAL ? MINUTE`,
+      [Number(minutes)],
+    ),
+
+  // Lịch giữ chỗ thanh toán online đã quá hạn: chưa trả tiền và mã QR mới nhất đã tạo quá `minutes` phút
+  // (khách đóng tab, tắt máy... mà không bấm dấu X nên lịch chưa được hủy).
+  expiredOnlineHolds: (minutes) =>
+    query(
+      `SELECT a.id FROM appointments a JOIN payments p ON p.appointment_id = a.id AND p.status = 'PENDING' AND p.method = 'ONLINE'
+       WHERE a.payment_method = 'ONLINE' AND a.payment_status = 'UNPAID' AND a.status = 'BOOKED'
+       GROUP BY a.id HAVING MAX(p.created_at) < NOW() - INTERVAL ? MINUTE`,
+      [Number(minutes)],
+    ).then((rows) => rows.map((r) => r.id)),
 
   setServicesDone: (appointmentId, doneIds) =>
     query(

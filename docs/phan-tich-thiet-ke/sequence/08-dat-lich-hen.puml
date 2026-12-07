@@ -1,0 +1,116 @@
+' 2.14 Đặt lịch hẹn
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.14-DatLichHen
+title Biểu đồ tuần tự: Đặt lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nđặt lịch" as GD
+control "Điều khiển\nđặt lịch" as DK
+entity "services" as services
+entity "pets" as pets
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "notifications" as notifications
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SIO
+
+alt Vào từ "Dịch vụ đã chọn"
+  KH -> GD : Nhấn Đặt lịch (/dat-lich?services=<mã dịch vụ>)
+  GD -> GD : Khôi phục bản nháp trên trình duyệt\n(nếu cùng bộ dịch vụ)
+else Vào từ "Đặt lại lịch hẹn" (xem SD-2.16a)
+  KH -> GD : Mở /dat-lich?services=<mã dịch vụ>&petId=<mã bé>
+  GD -> GD : Bỏ qua bản nháp; chọn sẵn bé (nếu còn trong danh sách bé\ncủa khách); ngày, giờ, bác sĩ để trống
+end
+GD -> DK : Lấy danh mục dịch vụ
+activate DK
+DK -> services : Lấy dịch vụ
+DK --> GD : Danh mục dịch vụ
+deactivate DK
+GD -> GD : Bỏ dịch vụ trên URL đã ngừng cung cấp (INACTIVE)\nhoặc không còn, ghi chú ở mục Dịch vụ
+KH -> GD : Chọn thú cưng, ngày khám
+note right of GD
+  Lịch chọn ngày chỉ mở từ hôm nay tới 30 ngày tới,
+  khóa thứ Bảy, Chủ nhật (phòng khám chỉ làm
+  thứ Hai đến thứ Sáu) và các ngày đã qua.
+end note
+GD -> DK : Tìm khung giờ trống (ngày, dịch vụ)
+activate DK
+DK -> services : Lấy giá, thời lượng dịch vụ đang hoạt động
+services --> DK : Thông tin dịch vụ
+opt Ngày là thứ Bảy hoặc Chủ nhật (isClinicWorkday sai)
+  DK -> DK : Trả danh sách khung giờ rỗng
+end
+DK -> users : Lấy bác sĩ đang hoạt động
+DK -> doctor_schedules : Lấy giờ làm theo thứ trong tuần
+DK -> doctor_leaves : Lấy lịch nghỉ đã duyệt (APPROVED) trong ngày
+DK -> appointments : Lấy lịch hẹn chưa hủy (status <> CANCELLED)\ncủa các bác sĩ trong ngày
+DK -> DK : Duyệt từng mốc 30 phút (08:00-17:00), bỏ giờ đã qua,\ngiữ mốc có ít nhất một bác sĩ rảnh\n(trùng lịch của thú cưng kiểm tra khi xác nhận đặt)
+DK --> GD : Danh sách khung giờ, tổng thời lượng, tổng tiền
+deactivate DK
+
+alt Không còn khung giờ trống
+  GD --> KH : Thông báo hết chỗ, đề nghị chọn ngày khác
+else Còn khung giờ
+  GD --> KH : Hiển thị các khung giờ
+  KH -> GD : Chọn khung giờ
+  GD -> DK : Tìm bác sĩ rảnh (ngày, giờ, dịch vụ)
+  activate DK
+  DK -> services : Lấy thời lượng dịch vụ
+  DK -> users : Lấy bác sĩ đang hoạt động
+  DK -> doctor_schedules : Kiểm tra giờ làm
+  DK -> doctor_leaves : Kiểm tra lịch nghỉ
+  DK -> appointments : Kiểm tra lịch hẹn chưa hủy trùng giờ
+  DK --> GD : Danh sách bác sĩ rảnh
+  deactivate DK
+  GD --> KH : Hiển thị bác sĩ
+  KH -> GD : Chọn bác sĩ, nhập số điện thoại, địa chỉ (lần đầu),\nghi chú, phương thức thanh toán và xác nhận
+  GD -> DK : Đặt lịch (thông tin đặt lịch)
+  activate DK
+  DK -> DK : Kiểm tra ngày, giờ hợp lệ và là ngày làm việc
+  break Ngày thứ Bảy hoặc Chủ nhật
+    DK --> GD : Lỗi 400 "Phòng khám chỉ làm việc\ntừ thứ Hai đến thứ Sáu"
+    GD --> KH : Thông báo lỗi, chọn ngày khác
+  end
+  DK -> pets : Kiểm tra thú cưng thuộc khách (owner_id)
+  DK -> DK : Kiểm tra số điện thoại, địa chỉ
+  DK -> services : Lấy lại giá, thời lượng, tính giờ kết thúc
+
+  group Transaction
+    DK -> users : Khóa dòng bác sĩ (SELECT ... FOR UPDATE)
+    DK -> doctor_schedules : Kiểm tra lại giờ làm
+    DK -> doctor_leaves : Kiểm tra lại lịch nghỉ
+    DK -> appointments : Kiểm tra lại lịch hẹn chưa hủy của các bác sĩ\ntrong ngày (khóa FOR UPDATE)
+    DK -> appointments : Kiểm tra lịch hẹn chưa hủy chồng giờ của thú cưng\n(đọc thường, không khóa)
+    break Bác sĩ hết trống hoặc thú cưng trùng lịch
+      DK --> GD : Lỗi 409 trùng lịch (rollback)
+      GD --> KH : Thông báo, tải lại khung giờ và bác sĩ rảnh
+    end
+    opt Số điện thoại, địa chỉ thay đổi
+      DK -> users : Cập nhật phone, address
+    end
+    DK -> appointments : Thêm lịch hẹn (BOOKED, UNPAID,\npayment_method, source = WEB)
+    DK -> appointment_services : Thêm dịch vụ kèm tên, giá,\nthời lượng tại lúc đặt
+  end
+
+  alt Thanh toán tại quầy (COUNTER)
+    DK -> MAIL : Gửi email xác nhận đặt lịch cho khách
+    DK -> notifications : Thêm thông báo cho khách và bác sĩ (APPOINTMENT_BOOKED)
+    DK -> SIO : Đẩy thông báo mới tới khách, bác sĩ
+    DK --> GD : Lịch hẹn đã đặt
+    GD --> KH : Hiển thị đặt lịch thành công
+  else Thanh toán online (ONLINE)
+    DK --> GD : Lịch hẹn đang giữ chỗ (chưa gửi email, thông báo)
+    GD --> KH : Chuyển sang bước thanh toán online\n(xem SD-2.15)
+  end
+  deactivate DK
+end
+@enduml

@@ -1,22 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Heart } from "lucide-react";
-import { toast } from "sonner";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
 import { Button } from "@/FE/components/ui/button";
-import { Tilt3D } from "@/FE/components/motion-3d";
 import { Input } from "@/FE/components/ui/input";
+import { Sheet, SheetContent, SheetTitle } from "@/FE/components/ui/sheet";
+import { useFavorites } from "@/FE/hooks/use-favorites";
+import { useDebounced } from "@/FE/hooks/use-debounced";
+import { useCategories, useServices } from "@/FE/hooks/queries/use-public";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/FE/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/FE/hooks/useAuth";
-import { formatVND } from "@/FE/lib/format";
-import { cn } from "@/FE/lib/utils";
+  PRICE_STEP,
+  durationBuckets,
+  type ServiceView,
+  type SortId,
+} from "@/FE/components/customer/service-list/filter-options";
+import { ServiceFilterPanel } from "@/FE/components/customer/service-list/service-filter-panel";
+import { ServiceToolbar } from "@/FE/components/customer/service-list/service-toolbar";
+import { Pagination, ServiceResults } from "@/FE/components/customer/service-list/service-results";
 
 export const Route = createFileRoute("/dich-vu")({
   head: () => ({
@@ -30,161 +29,292 @@ export const Route = createFileRoute("/dich-vu")({
       { property: "og:title", content: "Dịch vụ & bảng giá — PetCare Clinic" },
       {
         property: "og:description",
-        content: "Lọc dịch vụ theo nhóm và mức giá, lưu vào danh sách yêu thích để đặt lịch.",
+        content:
+          "Lọc dịch vụ theo loại và mức giá, thêm vào danh sách dịch vụ đã chọn để đặt lịch.",
       },
     ],
   }),
-  component: ServicesPage,
+  // ?loai=<id loại dịch vụ>: mở trang và lọc sẵn đúng loại đó (ví dụ bấm tên loại trên đường dẫn ở trang chi tiết)
+  validateSearch: (search: Record<string, unknown>): { loai?: number } => {
+    const loai = Number(search["loai"]);
+    return Number.isInteger(loai) && loai > 0 ? { loai } : {};
+  },
+  component: ServicesRoute,
 });
 
-const priceRanges = [
-  { id: "all", label: "Tất cả mức giá", min: 0, max: Infinity },
-  { id: "low", label: "Dưới 300.000đ", min: 0, max: 300000 },
-  { id: "mid", label: "300.000đ – 700.000đ", min: 300000, max: 700000 },
-  { id: "high", label: "Trên 700.000đ", min: 700000, max: Infinity },
-];
+function ServicesRoute() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return pathname === "/dich-vu" ? <ServicesPage /> : <Outlet />;
+}
+
+// Số dịch vụ mỗi trang: đủ 2 hàng khi lưới 4 cột trên màn rộng
+const PAGE_SIZE = 8;
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+// useState lưu vào sessionStorage (mất khi đóng tab), dùng để giữ bộ lọc khi đi xem chi tiết rồi quay lại
+function useSessionState<T>(key: string, initial: T) {
+  const storageKey = `petcare-dich-vu:${key}`;
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === "undefined") return initial;
+    try {
+      const saved = window.sessionStorage.getItem(storageKey);
+      return saved === null ? initial : (JSON.parse(saved) as T);
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(storageKey, JSON.stringify(value));
+    } catch {
+      // Trình duyệt chặn bộ nhớ phiên: vẫn chạy bình thường, chỉ không nhớ bộ lọc
+    }
+  }, [storageKey, value]);
+  return [value, setValue] as const;
+}
 
 function ServicesPage() {
-  const { user } = useAuth();
-  const qc = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [range, setRange] = useState("all");
+  // Bộ lọc, cách xem và trang đang xem được giữ trong phiên: xem chi tiết rồi bấm "Quay lại" vẫn còn nguyên
+  const [search, setSearch] = useSessionState("search", "");
+  // Lọc theo một loại dịch vụ (API nhận một categoryId)
+  const [categoryId, setCategoryId] = useSessionState<number | null>("categoryId", null);
+  const [durations, setDurations] = useSessionState<string[]>("durations", []);
+  // null = chưa chỉnh, dùng toàn bộ khoảng giá của dữ liệu
+  const [priceRange, setPriceRange] = useSessionState<[number, number] | null>("price", null);
+  const [sort, setSort] = useSessionState<SortId>("sort", "default");
+  const [view, setView] = useSessionState<ServiceView>("view", "grid");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const { data: services } = useQuery({
-    queryKey: ["services"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("category");
-      if (error) throw error;
-      return data;
-    },
+  // Đến từ đường dẫn có ?loai=: bỏ các bộ lọc cũ, chỉ lọc đúng loại đó, rồi xoá tham số khỏi địa chỉ
+  const { loai } = Route.useSearch();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (loai === undefined) return;
+    setSearch("");
+    setDurations([]);
+    setPriceRange(null);
+    setCategoryId(loai);
+    void navigate({ to: "/dich-vu", search: {}, replace: true, resetScroll: false });
+  }, [loai, navigate, setSearch, setDurations, setPriceRange, setCategoryId]);
+
+  // Toàn bộ dịch vụ: dùng để tính khoảng giá và số dịch vụ của từng loại
+  const allQuery = useServices();
+  const { data: categoryList } = useCategories();
+  const all = useMemo(() => allQuery.data ?? [], [allQuery.data]);
+
+  // Khoảng giá lấy từ dữ liệu, làm tròn theo bước 50.000đ
+  const bounds = useMemo<[number, number]>(() => {
+    if (!all.length) return [0, PRICE_STEP];
+    const prices = all.map((s) => s.price);
+    return [
+      Math.floor(Math.min(...prices) / PRICE_STEP) * PRICE_STEP,
+      Math.ceil(Math.max(...prices) / PRICE_STEP) * PRICE_STEP,
+    ];
+  }, [all]);
+  const [priceMin, priceMax] = priceRange ?? bounds;
+  const priceTouched =
+    priceRange !== null && (priceRange[0] !== bounds[0] || priceRange[1] !== bounds[1]);
+
+  // Từ khoá, loại và khoảng giá lọc phía máy chủ: GET /services?keyword&categoryId&minPrice&maxPrice
+  const debouncedSearch = useDebounced(search.trim());
+  const debouncedPrice = useDebounced(priceTouched ? priceRange : null);
+  const filteredQuery = useServices({
+    keyword: debouncedSearch || undefined,
+    categoryId: categoryId ?? undefined,
+    minPrice: debouncedPrice?.[0],
+    maxPrice: debouncedPrice?.[1],
   });
 
-  const { data: favorites } = useQuery({
-    queryKey: ["favorites", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("favorites").select("service_id");
-      if (error) throw error;
-      return data.map((f) => f.service_id);
-    },
-  });
+  const favorites = useFavorites();
 
-  const categories = useMemo(
-    () => Array.from(new Set((services ?? []).map((s) => s.category))),
-    [services],
+  const categoryCounts = useMemo(
+    () =>
+      (categoryList ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        count: all.filter((s) => s.category_id === c.id).length,
+      })),
+    [all, categoryList],
   );
 
-  const filtered = (services ?? []).filter((s) => {
-    const r = priceRanges.find((p) => p.id === range)!;
-    return (
-      (category === "all" || s.category === category) &&
-      s.price >= r.min &&
-      s.price <= r.max &&
-      s.name.toLowerCase().includes(search.trim().toLowerCase())
+  // Thời gian thực hiện và cách sắp xếp lọc ngay trên trình duyệt
+  const filtered = useMemo(() => {
+    const list = (filteredQuery.data ?? []).filter(
+      (s) =>
+        durations.length === 0 ||
+        durationBuckets.some((b) => durations.includes(b.id) && b.test(s.duration_minutes)),
     );
-  });
+    const sorted = [...list];
+    if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
+    if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
+    if (sort === "duration-asc") sorted.sort((a, b) => a.duration_minutes - b.duration_minutes);
+    if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    if (sort === "default")
+      sorted.sort((a, b) => a.category_name.localeCompare(b.category_name, "vi"));
+    return sorted;
+  }, [filteredQuery.data, durations, sort]);
 
-  const toggleFavorite = async (serviceId: string) => {
-    if (!user) {
-      toast.error("Bạn cần đăng nhập để lưu dịch vụ yêu thích.");
-      return;
-    }
-    const isFav = favorites?.includes(serviceId);
-    if (isFav) {
-      await supabase.from("favorites").delete().eq("service_id", serviceId).eq("user_id", user.id);
-      toast.success("Đã bỏ khỏi danh sách yêu thích");
-    } else {
-      const { error } = await supabase
-        .from("favorites")
-        .insert({ service_id: serviceId, user_id: user.id });
-      if (error) {
-        toast.error("Không lưu được, vui lòng thử lại.");
-        return;
-      }
-      toast.success("Đã thêm vào dịch vụ yêu thích");
-    }
-    void qc.invalidateQueries({ queryKey: ["favorites"] });
+  const isLoading = filteredQuery.isLoading;
+  const isError = filteredQuery.isError;
+
+  // Phân trang: đổi bộ lọc hoặc cách sắp xếp thì quay về trang 1
+  const [page, setPage] = useSessionState("page", 1);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  // Chỉ về trang 1 khi bộ lọc thật sự đổi, không phải khi trang vừa mở lại với bộ lọc đã khôi phục
+  const filterKey = JSON.stringify([search, categoryId, durations, priceRange, sort]);
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    setPage(1);
+  }, [filterKey, setPage]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+  const goToPage = (next: number) => {
+    setPage(next);
+    // Đưa người dùng về đầu danh sách khi sang trang
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.scrollIntoView({ behavior: reduce ? "instant" : "smooth", block: "start" });
   };
 
+  const toggleIn = (list: string[], value: string) =>
+    list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+
+  const activeCount =
+    (categoryId !== null ? 1 : 0) +
+    durations.length +
+    (priceTouched ? 1 : 0) +
+    (search.trim() ? 1 : 0);
+
+  const clearFilters = () => {
+    setSearch("");
+    setCategoryId(null);
+    setDurations([]);
+    setPriceRange(null);
+  };
+
+  const setPriceInput = (index: 0 | 1, raw: string) => {
+    const value = Number(raw.replace(/\D/g, ""));
+    if (Number.isNaN(value)) return;
+    const next: [number, number] = [priceMin, priceMax];
+    next[index] = Math.min(Math.max(value, bounds[0]), bounds[1]);
+    if (next[0] > next[1]) next[index === 0 ? 1 : 0] = next[index];
+    setPriceRange(next);
+  };
+  const filterPanel = (
+    <ServiceFilterPanel
+      all={all}
+      activeCount={activeCount}
+      onClear={clearFilters}
+      categoryCounts={categoryCounts}
+      categoryId={categoryId}
+      onCategoryToggle={(id) => setCategoryId((current) => (current === id ? null : id))}
+      bounds={bounds}
+      priceMin={priceMin}
+      priceMax={priceMax}
+      onPriceRangeChange={setPriceRange}
+      onPriceInput={setPriceInput}
+      durations={durations}
+      onDurationToggle={(id) => setDurations((list) => toggleIn(list, id))}
+    />
+  );
+
   return (
-    <div className="page-aura mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <h1 className="animate-rise text-4xl font-bold">Dịch vụ & bảng giá</h1>
-      <p className="animate-rise mt-3 max-w-2xl text-muted-foreground">
-        Chọn dịch vụ phù hợp với bé cưng của bạn. Nhấn trái tim để lưu lại và đặt lịch sau.
-      </p>
+    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 md:py-12 lg:px-10">
+      <h1 className="font-display text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+        Dịch vụ & bảng giá
+      </h1>
 
-      <div className="animate-rise mt-8 grid gap-3 rounded-2xl p-4 glass-card lift-hover shine-hover sm:grid-cols-3">
-        <Input
-          placeholder="Tìm dịch vụ…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger>
-            <SelectValue placeholder="Nhóm dịch vụ" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả nhóm dịch vụ</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={range} onValueChange={setRange}>
-          <SelectTrigger>
-            <SelectValue placeholder="Mức giá" />
-          </SelectTrigger>
-          <SelectContent>
-            {priceRanges.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {/* Thanh tìm kiếm trải hết chiều ngang, dính ngay dưới thanh menu (cao 64px khi đã cuộn) */}
+      <div className="sticky top-16 z-30 -mx-4 mt-6 bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <form role="search" onSubmit={(e) => e.preventDefault()} className="relative">
+          <Search
+            className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Tìm dịch vụ"
+            placeholder="Tìm theo tên dịch vụ, ví dụ: tiêm phòng, siêu âm, tắm…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-14 rounded-2xl border-border/70 bg-card pl-14 pr-14 text-base shadow-[0_16px_40px_-32px_rgb(0_0_0/0.45)] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa"
+              onClick={() => setSearch("")}
+              className={`absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground ${focusRing}`}
+            >
+              <X className="size-5" />
+            </button>
+          )}
+        </form>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 stagger-children scene-3d">
-        {filtered.map((s) => {
-          const isFav = favorites?.includes(s.id);
-          return (
-            <Tilt3D key={s.id} className="flex h-full flex-col rounded-2xl p-6 glass-card lift-hover shine-hover">
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-xs uppercase tracking-wide text-primary">{s.category}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Lưu yêu thích"
-                  onClick={() => void toggleFavorite(s.id)}
-                >
-                  <Heart className={cn("size-5", isFav && "fill-accent text-accent")} />
-                </Button>
-              </div>
-              <h2 className="mt-2 text-lg font-semibold">{s.name}</h2>
-              <p className="mt-2 flex-1 text-sm text-muted-foreground">{s.description}</p>
-              <div className="mt-5 flex items-center justify-between">
-                <span className="font-display text-xl font-bold">{formatVND(s.price)}</span>
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" /> {s.duration_minutes} phút
-                </span>
-              </div>
-            </Tilt3D>
-          );
-        })}
+      <div
+        ref={resultsRef}
+        className="mt-4 grid scroll-mt-40 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8"
+      >
+        {/* Bộ lọc: cột trái cố định trên desktop; màn nhỏ dùng ngăn kéo ở cuối trang */}
+        <aside
+          aria-label="Bộ lọc dịch vụ"
+          className="hidden rounded-2xl border border-border/60 bg-card p-5 shadow-[0_16px_40px_-32px_rgb(0_0_0/0.4)] [scrollbar-gutter:stable] [scrollbar-width:thin] lg:sticky lg:top-[152px] lg:block lg:max-h-[calc(100dvh-168px)] lg:overflow-y-auto lg:overscroll-contain"
+        >
+          {filterPanel}
+        </aside>
+
+        <div className="min-w-0">
+          <ServiceToolbar
+            activeCount={activeCount}
+            onToggleFilters={() => setFiltersOpen((v) => !v)}
+            resultCount={filtered.length}
+            sort={sort}
+            onSortChange={setSort}
+            view={view}
+            onViewChange={setView}
+          />
+
+          <ServiceResults
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void filteredQuery.refetch()}
+            total={filtered.length}
+            onClearFilters={clearFilters}
+            items={pageItems}
+            view={view}
+            isFavorite={favorites.isFavorite}
+            onToggleFav={(s) => void favorites.toggle(s)}
+          />
+
+          {totalPages > 1 && (
+            <Pagination page={currentPage} total={totalPages} onChange={goToPage} />
+          )}
+        </div>
       </div>
 
-      {filtered.length === 0 && (
-        <p className="mt-10 text-center text-sm text-muted-foreground">
-          Không tìm thấy dịch vụ phù hợp với bộ lọc.
-        </p>
-      )}
+      {/* Bộ lọc trên màn nhỏ: ngăn kéo trượt từ trái */}
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <SheetContent
+          side="left"
+          className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto p-5"
+        >
+          <SheetTitle className="sr-only">Bộ lọc dịch vụ</SheetTitle>
+          <div className="flex-1">{filterPanel}</div>
+          <Button
+            type="button"
+            className="sticky bottom-0 mt-4 h-12 w-full rounded-xl"
+            onClick={() => setFiltersOpen(false)}
+          >
+            Xem {filtered.length} dịch vụ
+          </Button>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

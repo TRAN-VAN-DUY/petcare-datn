@@ -5,6 +5,7 @@
 process.env.TZ = process.env.CLINIC_TIMEZONE || 'Asia/Ho_Chi_Minh';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
+import { CLINIC_WORKDAYS } from '../src/utils/time.js';
 import { IMG, SERVICES, DOCTORS, NOTES, REVIEW_PARTS } from './demoData.js';
 import { MORE_SERVICES, MORE_NOTES, MORE_REVIEW_DETAIL, MORE_DOCTOR_SERVICES, FEMALE_ADULT_SERVICES, MALE_CAT_SERVICES } from './demoServicesMore.js';
 import { galleryFor } from './demoGallery.js';
@@ -145,7 +146,7 @@ for (const svc of targets) {
   for (let tries = 0; made < Math.ceil(want / 0.85) && tries < want * 60; tries++) {
     const date = addDays(TODAY, -between(2, HISTORY_DAYS));
     const wd = weekday(date);
-    if (wd === 7) continue;
+    if (!CLINIC_WORKDAYS.includes(wd)) continue;
     const doctor = pick(pool);
     const work = doctor.work.find((w) => w.w === wd);
     if (!work || svc.duration > work.e - work.s) continue;

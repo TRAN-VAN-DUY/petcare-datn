@@ -1,0 +1,70 @@
+' 1. Đăng ký và đăng nhập bằng Google
+' Biểu đồ hoạt động, làn bơi: Tác nhân - Hệ thống - Hệ thống ngoài
+
+@startuml AD-01a-DangKyDangNhapGoogle
+!include _style.iuml
+title Biểu đồ hoạt động: Đăng ký và đăng nhập bằng Google
+
+|Người dùng|
+start
+:Nhấn Đăng nhập bằng Google;
+|Google|
+:Mở cửa sổ đăng nhập Google;
+|Người dùng|
+:Chọn tài khoản Google,\nđồng ý chia sẻ thông tin;
+|Google|
+:Trả mã xác thực (ID token);
+|Hệ thống|
+:Kiểm tra mã xác thực với Google;
+if (Mã hợp lệ và email đã xác minh?) then (không)
+  :Thông báo đăng nhập thất bại;
+  stop
+endif
+:Tìm tài khoản trong **users**\ntheo google_id, rồi theo email;
+if (Đã có tài khoản?) then (chưa)
+  :Thêm tài khoản vào **users**\n(role = CUSTOMER, họ tên, ảnh từ Google);
+else (có)
+  if (status = LOCKED?) then (có)
+    :Trả lỗi 403, thông báo tài khoản\nđang bị khóa, đề nghị liên hệ phòng khám;
+    stop
+  endif
+  :Bổ sung google_id, họ tên, ảnh còn trống\nvào **users**;
+endif
+:Hủy các phiên cũ trong **session_tokens**\n(is_deleted = 1) và xóa khỏi bộ nhớ đệm;
+:Tạo JWT, lưu phiên mới vào **session_tokens**;
+:Trả cookie phiên và token;
+|Người dùng|
+:Trình duyệt lưu token;
+switch (Vai trò?)
+case (Khách hàng)
+  :Chuyển về trang đang xem\n(hoặc trang chủ);
+case (Quản trị viên)
+  :Chuyển tới /admin;
+case (Bác sĩ)
+  :Chuyển tới /bac-si;
+case (Y tá)
+  :Chuyển tới /y-ta;
+endswitch
+stop
+@enduml
+
+
+@startuml AD-01b-DangXuat
+!include _style.iuml
+title Biểu đồ hoạt động: Đăng xuất
+
+|Người dùng|
+start
+:Nhấn Đăng xuất;
+|Hệ thống|
+:Đánh dấu phiên hiện tại is_deleted = 1\ntrong **session_tokens**, xóa khỏi bộ nhớ đệm;
+:Xóa cookie phiên;
+|Người dùng|
+:Xóa token trong trình duyệt;
+if (Đang ở cổng bác sĩ hoặc y tá?) then (có)
+  :Ở lại /bac-si hoặc /y-ta,\nhiện màn đăng nhập;
+else (không)
+  :Chuyển về trang chủ;
+endif
+stop
+@enduml

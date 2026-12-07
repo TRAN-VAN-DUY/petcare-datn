@@ -1,0 +1,148 @@
+' 2.26 Quản lý tài khoản nhân viên (bác sĩ, y tá, quản trị viên)
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.26a-ThemNhanVien
+title Biểu đồ tuần tự: Thêm tài khoản nhân viên
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nnhân viên" as GD
+control "Điều khiển\nnhân viên" as DK
+control "Điều khiển\ntải ảnh" as UP
+participant "Cloudinary" as CLD
+entity "users" as users
+entity "pets" as pets
+entity "appointments" as appointments
+entity "session_tokens" as session_tokens
+participant "Bộ nhớ đệm\nphiên đăng nhập" as CACHE
+
+QTV -> GD : Nhấn Thêm nhân viên, nhập Gmail đăng nhập
+GD -> DK : Tra cứu tài khoản theo email
+activate DK
+DK -> DK : Chuẩn hóa email (chữ thường);\nsai định dạng thì trả về không có
+DK -> users : Tìm users theo email
+users --> DK : Tài khoản (hoặc không có)
+opt Email hợp lệ và đã có tài khoản
+  DK -> pets : Lấy pets theo owner_id (đếm số bé)
+  DK -> appointments : Lấy appointments theo user_id (tối đa 500),\nđếm lịch chưa xong (BOOKED, CHECKED_IN, IN_PROGRESS)
+end
+DK --> GD : Kết quả tra cứu
+deactivate DK
+opt Email đã có tài khoản
+  GD --> QTV : Điền sẵn thông tin, báo lưu lại\nsẽ đổi vai trò tài khoản đó
+end
+QTV -> GD : Nhập họ tên, số điện thoại, vai trò;\nbác sĩ thêm số năm kinh nghiệm, thành tựu
+opt Chọn ảnh chân dung
+  GD -> UP : Tải ảnh lên (thư mục avatars)
+  UP -> UP : Kiểm tra JPG / PNG / WebP, tối đa 2 MB
+  UP -> CLD : Lưu ảnh
+  CLD --> UP : Đường dẫn ảnh
+  UP --> GD : URL ảnh
+end
+QTV -> GD : Nhấn Lưu
+GD -> GD : Kiểm tra email, họ tên, số năm kinh nghiệm
+GD -> DK : Thêm nhân viên (thông tin)
+activate DK
+DK -> DK : Kiểm tra họ tên, email, vai trò, số điện thoại
+alt Dữ liệu không hợp lệ
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi
+else Hợp lệ
+  DK -> users : Tìm users theo email
+  users --> DK : Tài khoản (hoặc không có)
+  alt Email chưa có tài khoản
+    DK -> users : Thêm users với role đã chọn, status = 'ACTIVE'
+    users --> DK : Tài khoản mới
+    DK --> GD : Đã tạo tài khoản
+    GD --> QTV : Thông báo thêm thành công
+  else Email đã có tài khoản
+    DK -> DK : Kiểm tra ràng buộc đổi vai trò (xem SD-2.26b)
+    alt Vi phạm ràng buộc
+      DK --> GD : Lỗi kèm lý do
+      GD --> QTV : Thông báo lý do
+    else Hợp lệ
+      DK -> users : Cập nhật thông tin và role, giữ lịch sử cũ
+      opt Vai trò thay đổi (đăng nhập lại để nhận vai trò mới)
+        DK -> session_tokens : Lấy token_hash các phiên còn hiệu lực
+        session_tokens --> DK : Danh sách phiên
+        DK -> CACHE : Xóa các phiên khỏi bộ nhớ đệm
+        DK -> session_tokens : Cập nhật is_deleted = 1 cho mọi phiên
+      end
+      DK -> users : Đọc lại tài khoản
+      DK --> GD : Đã cập nhật tài khoản có sẵn
+      GD --> QTV : Thông báo thành công
+    end
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.26b-SuaKhoaNhanVien
+title Biểu đồ tuần tự: Sửa / khóa tài khoản nhân viên
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nnhân viên" as GD
+control "Điều khiển\nnhân viên" as DK
+entity "users" as users
+entity "appointments" as appointments
+entity "session_tokens" as session_tokens
+participant "Bộ nhớ đệm\nphiên đăng nhập" as CACHE
+
+QTV -> GD : Chọn nhân viên, nhấn Sửa
+GD --> QTV : Hiển thị form với thông tin hiện tại
+QTV -> GD : Sửa họ tên, số điện thoại, vai trò, trạng thái,\nảnh (tải lên như SD-2.26a) và nhấn Lưu
+GD -> GD : Kiểm tra họ tên, số năm kinh nghiệm
+GD -> DK : Cập nhật nhân viên (mã, thông tin)
+activate DK
+DK -> users : Lấy users theo id
+users --> DK : Tài khoản
+DK -> DK : Kiểm tra họ tên, vai trò, số điện thoại
+note right of DK
+  Các kiểm tra dưới đây chạy lần lượt,
+  gặp lỗi đầu tiên thì dừng và trả lỗi.
+end note
+opt Hạ quyền / khóa quản trị viên đang hoạt động
+  DK -> users : Đếm users role = 'ADMIN', status = 'ACTIVE' khác
+  users --> DK : Số lượng
+end
+opt Đổi vai trò / khóa bác sĩ
+  DK -> appointments : Lấy appointments từ hôm nay của bác sĩ,\nlọc BOOKED, CHECKED_IN, IN_PROGRESS
+  appointments --> DK : Danh sách lịch hẹn
+end
+alt Không tìm thấy hoặc dữ liệu không hợp lệ
+  DK --> GD : Lỗi
+  GD --> QTV : Thông báo lỗi
+else Tự đổi vai trò hoặc tự khóa chính mình
+  DK --> GD : Lỗi không được phép
+  GD --> QTV : Thông báo lỗi
+else Không còn quản trị viên đang hoạt động nào khác
+  DK --> GD : Lỗi cần ít nhất một quản trị viên
+  GD --> QTV : Thông báo lỗi
+else Bác sĩ còn N lịch hẹn sắp tới
+  DK --> GD : Lỗi còn N lịch hẹn sắp tới
+  GD --> QTV : Thông báo hủy hoặc chuyển lịch hẹn trước
+else Qua mọi kiểm tra
+  DK -> users : Cập nhật full_name, phone, role, experience_years,\nachievements, avatar_url, status
+  opt Khóa tài khoản hoặc đổi vai trò
+    DK -> session_tokens : Lấy token_hash các phiên còn hiệu lực
+    session_tokens --> DK : Danh sách phiên
+    DK -> CACHE : Xóa các phiên khỏi bộ nhớ đệm
+    DK -> session_tokens : Cập nhật is_deleted = 1 cho mọi phiên
+  end
+  DK -> users : Đọc lại tài khoản
+  users --> DK : Tài khoản đã cập nhật
+  DK --> GD : Đã lưu tài khoản
+  GD --> QTV : Thông báo thành công, làm mới danh sách
+end
+deactivate DK
+@enduml

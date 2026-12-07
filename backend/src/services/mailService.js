@@ -83,8 +83,24 @@ export const MailService = {
         'Đặt lịch thành công',
         `${appointmentTable(a, services)}
          ${a.payment_method === 'ONLINE' && a.payment_status !== 'PAID'
-           ? `<p><a href="${env.frontendUrl}/lich-hen/${a.id}/thanh-toan">Thanh toán bằng mã QR</a> để giữ lịch, hoặc trả tại quầy khi đến.</p>` : ''}
-         <p><a href="${env.frontendUrl}/lich-hen/${a.id}">Xem lịch hẹn</a></p>`,
+           ? `<p><a href="${env.frontendUrl}/lich-hen">Thanh toán bằng mã QR</a> để giữ lịch, hoặc trả tại quầy khi đến.</p>` : ''}
+         <p><a href="${env.frontendUrl}/lich-hen">Xem lịch hẹn</a></p>`,
+      ),
+    );
+  },
+
+  // Lịch hẹn bị hủy (khách tự hủy hoặc hệ thống hủy vì khách không đến). Đã trả tiền thì báo phòng khám sẽ liên hệ hoàn tiền.
+  appointmentCancelled(a, services) {
+    send(
+      a.customer_email,
+      `Lịch hẹn #${a.id} đã được hủy`,
+      layout(
+        'Lịch hẹn đã hủy',
+        `${appointmentTable(a, services)}
+         ${a.cancel_reason ? `<p>Lý do: <b>${escapeHtml(a.cancel_reason)}</b></p>` : ''}
+         ${a.payment_status === 'PAID'
+           ? `<p>Lịch hẹn đã được thanh toán ${money(a.total_amount)}. Phòng khám sẽ liên hệ bạn để hoàn tiền trong 3–5 ngày làm việc.</p>` : ''}
+         <p><a href="${env.frontendUrl}/dat-lich">Đặt lịch mới</a></p>`,
       ),
     );
   },
@@ -97,20 +113,6 @@ export const MailService = {
     );
   },
 
-  appointmentCancelled(a, services) {
-    send(
-      a.customer_email,
-      `Đã hủy lịch hẹn #${a.id}`,
-      layout(
-        'Lịch hẹn đã được hủy',
-        `${appointmentTable(a, services)}
-         <p>Lý do: ${escapeHtml(a.cancel_reason || '')}</p>
-         ${a.payment_status === 'PAID' ? '<p>Lịch hẹn đã thanh toán online. Phòng khám sẽ liên hệ để hoàn tiền cho bạn.</p>' : ''}
-         <p><a href="${env.frontendUrl}/dich-vu">Đặt lịch mới</a></p>`,
-      ),
-    );
-  },
-
   appointmentCompleted(a, services) {
     send(
       a.customer_email,
@@ -119,17 +121,8 @@ export const MailService = {
         'Dịch vụ đã hoàn tất',
         `${appointmentTable(a, services)}
          <p>Cảm ơn bạn đã tin tưởng. Xem hồ sơ khám tại <a href="${env.frontendUrl}/thu-cung/${a.pet_id}">trang thú cưng</a>.</p>
-         <p>Bạn thấy dịch vụ thế nào? <a href="${env.frontendUrl}/lich-hen/${a.id}#danh-gia">Đánh giá dịch vụ</a> để phòng khám phục vụ tốt hơn.</p>`,
+         <p>Bạn thấy dịch vụ thế nào? <a href="${env.frontendUrl}/lich-hen">Đánh giá dịch vụ</a> để phòng khám phục vụ tốt hơn.</p>`,
       ),
-    );
-  },
-
-  newChatMessage(email, fullName) {
-    send(
-      email,
-      'Bạn có tin nhắn mới từ nhân viên tư vấn',
-      layout('Tin nhắn mới', `<p>Chào ${fullName || 'bạn'}, nhân viên tư vấn vừa trả lời bạn.</p>
-        <p><a href="${env.frontendUrl}/?chat=1">Mở khung chat</a></p>`),
     );
   },
 };

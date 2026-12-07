@@ -1,0 +1,62 @@
+' 2.14 Đặt lịch hẹn
+
+@startuml AD-2.14-DatLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Đặt lịch hẹn
+
+|Khách hàng|
+start
+if (Vào trang Đặt lịch từ đâu?) then (Dịch vụ đã chọn)
+  :Nhấn Đặt lịch (/dat-lich?services=<mã dịch vụ>);
+  |Hệ thống|
+  :Khôi phục bản nháp trên trình duyệt\n(nếu cùng bộ dịch vụ);
+else (Đặt lại lịch hẹn, AD-2.16a)
+  |Khách hàng|
+  :Mở /dat-lich?services=<mã dịch vụ>&petId=<mã bé>;
+  |Hệ thống|
+  :Bỏ qua bản nháp, chọn sẵn bé cưng của lịch cũ;\nngày, giờ, bác sĩ để trống;
+endif
+:Đối chiếu danh mục **services**: bỏ dịch vụ đã ngừng\ncung cấp (INACTIVE) hoặc không còn, ghi chú cho khách;
+|Khách hàng|
+repeat
+  :Chọn thú cưng, ngày khám\n(lịch chỉ mở từ hôm nay tới 30 ngày tới,\nkhóa thứ Bảy, Chủ nhật và ngày đã qua);
+  |Hệ thống|
+  :Lấy giá, thời lượng dịch vụ từ **services**,\ntính tổng thời lượng, tổng tiền;
+  :Ngày không phải thứ Hai - thứ Sáu thì\ntrả danh sách khung giờ rỗng;
+  :Lấy bác sĩ (**users**), giờ làm (**doctor_schedules**),\nlịch nghỉ đã duyệt (**doctor_leaves**) và lịch hẹn\nchưa hủy trong ngày (**appointments**);
+  :Lọc mốc 30 phút (08:00-17:00) còn ít nhất\nmột bác sĩ rảnh và chưa qua giờ;
+  backward :Thông báo hết chỗ,\nđề nghị chọn ngày khác;
+repeat while (Còn khung giờ trống?) is (không) not (có)
+:Hiển thị các khung giờ và tổng tiền;
+repeat
+  |Khách hàng|
+  :Chọn khung giờ;
+  |Hệ thống|
+  :Tìm bác sĩ rảnh (**users**, **doctor_schedules**,\n**doctor_leaves**, lịch hẹn chưa hủy trong **appointments**);
+  :Hiển thị bác sĩ;
+  |Khách hàng|
+  :Chọn bác sĩ, nhập số điện thoại, địa chỉ (lần đầu),\nghi chú, phương thức thanh toán và xác nhận;
+  |Hệ thống|
+  :Kiểm tra ngày là thứ Hai - thứ Sáu (không thì lỗi 400\n"Phòng khám chỉ làm việc từ thứ Hai đến thứ Sáu");
+  :Kiểm tra thú cưng thuộc khách (**pets**),\nsố điện thoại, địa chỉ;
+  :Mở transaction, khóa dòng bác sĩ trong **users** (FOR UPDATE);
+  :Kiểm tra lại bác sĩ còn rảnh (lịch hẹn chưa hủy trong ngày\ncủa các bác sĩ, **appointments** FOR UPDATE);
+  :Kiểm tra thú cưng không có lịch chưa hủy chồng giờ\n(**appointments**, đọc thường, không khóa);
+  backward :Rollback, thông báo trùng lịch,\ntải lại khung giờ và bác sĩ rảnh;
+repeat while (Hợp lệ?) is (không) not (có)
+if (Số điện thoại, địa chỉ thay đổi?) then (có)
+  :Cập nhật phone, address trong **users**;
+endif
+:Thêm lịch hẹn vào **appointments**\n(BOOKED, UNPAID, source = WEB);
+:Thêm dịch vụ vào **appointment_services**\n(tên, giá, thời lượng lúc đặt);
+:Commit transaction;
+if (Phương thức thanh toán?) then (Tại quầy)
+  :Gửi email xác nhận cho khách;
+  :Thêm thông báo cho khách và bác sĩ vào **notifications**,\nđẩy qua Socket.IO;
+  :Hiển thị đặt lịch thành công;
+else (Online)
+  :Giữ chỗ lịch hẹn, chưa gửi email và thông báo;
+  :Chuyển sang bước thanh toán online (AD-2.15);
+endif
+stop
+@enduml

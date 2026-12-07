@@ -1,0 +1,116 @@
+' 2.30 Quản lý thú cưng
+
+@startuml AD-2.30a-XemThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách và hồ sơ thú cưng
+
+|Quản trị viên|
+start
+:Mở trang quản lý thú cưng,\nnhập từ khóa (tên bé, tên chủ nuôi);
+|Hệ thống|
+:Tìm **pets** theo tên bé hoặc tên chủ (JOIN **users**),\nđếm lượt khám từ **appointments**;
+:Lọc theo loài;
+if (Có kết quả?) then (không)
+  :Thông báo không có thú cưng phù hợp;
+  stop
+endif
+:Hiển thị danh sách;
+|Quản trị viên|
+:Chọn một thú cưng;
+|Hệ thống|
+:Lấy **pets** theo id kèm thông tin chủ (**users**);
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Lấy **appointments**, **appointment_services**\nvà **medical_records** của bé;
+:Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám;
+:Hiển thị thông tin và lịch sử khám;
+stop
+@enduml
+
+
+@startuml AD-2.30b-ThemThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Thêm thú cưng
+
+|Quản trị viên|
+start
+:Nhấn Thêm thú cưng;
+|Hệ thống|
+:Hiển thị form;
+|Quản trị viên|
+repeat
+  :Chọn chủ, nhập tên, loài, giới tính, giống,\nngày sinh, cân nặng, đặc điểm, triệt sản,\nảnh, ghi chú và nhấn Lưu;
+  |Hệ thống|
+  :Lấy chủ từ **users**, kiểm tra role = 'CUSTOMER';
+  :Kiểm tra tên, loài, giới tính,\ncân nặng trong (0, 200) kg, ngày sinh không ở tương lai;
+  backward :Thông báo lỗi hoặc yêu cầu chọn chủ;
+repeat while (Hợp lệ?) is (không) not (có)
+:Thêm **pets** với owner_id;
+:Thông báo thành công, làm mới danh sách;
+stop
+@enduml
+
+
+@startuml AD-2.30c-SuaThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Sửa thông tin thú cưng
+
+|Quản trị viên|
+start
+:Chọn thú cưng, nhấn Sửa;
+|Hệ thống|
+:Hiển thị form với thông tin hiện tại;
+|Quản trị viên|
+repeat
+  :Sửa thông tin (có thể đổi chủ) và nhấn Lưu;
+  |Hệ thống|
+  :Lấy **pets** theo id;
+  if (Tìm thấy?) then (không)
+    :Thông báo lỗi không tìm thấy;
+    stop
+  endif
+  :Kiểm tra dữ liệu;
+  if (Có đổi chủ?) then (có)
+    :Lấy chủ mới từ **users**, kiểm tra role = 'CUSTOMER';
+  endif
+  backward :Thông báo lỗi dữ liệu\nhoặc yêu cầu chọn lại chủ;
+repeat while (Hợp lệ?) is (không) not (có)
+if (Có đổi chủ?) then (có)
+  :Cập nhật **pets**.owner_id;
+endif
+:Cập nhật thông tin **pets**;
+:Thông báo thành công;
+stop
+@enduml
+
+
+@startuml AD-2.30d-XoaThuCung
+!include _style.iuml
+title Biểu đồ hoạt động: Xóa thú cưng
+
+|Quản trị viên|
+start
+:Chọn thú cưng, nhấn Xóa;
+|Hệ thống|
+:Hiển thị hộp thoại xác nhận;
+|Quản trị viên|
+if (Xác nhận xóa?) then (không)
+  stop
+endif
+|Hệ thống|
+:Lấy **pets** theo id;
+if (Tìm thấy?) then (không)
+  :Thông báo lỗi không tìm thấy;
+  stop
+endif
+:Đếm **appointments** theo pet_id;
+if (Đã có lịch hẹn?) then (có)
+  :Thông báo không xóa được để giữ hồ sơ khám,\ngợi ý sửa thông tin thay vì xóa;
+else (chưa)
+  :Xóa **pets** theo id;
+  :Thông báo thành công, làm mới danh sách;
+endif
+stop
+@enduml

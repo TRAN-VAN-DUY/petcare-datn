@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS services (
   description      TEXT NULL,
   process_steps    TEXT NULL,        -- quy trình thực hiện, mỗi bước một dòng
   preparation_notes TEXT NULL,       -- lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng
+  aftercare_notes  TEXT NULL,        -- chăm sóc tại nhà sau khi làm dịch vụ, mỗi ý một dòng
+  target_species   VARCHAR(20) NOT NULL DEFAULT 'ALL', -- loài áp dụng: ALL, Chó, Mèo
   price            INT NOT NULL,
   duration_minutes INT NOT NULL,
   image_url        VARCHAR(500) NULL,
@@ -58,7 +60,6 @@ CREATE TABLE IF NOT EXISTS services (
   FOREIGN KEY (category_id) REFERENCES service_categories(id)
 );
 
--- Dịch vụ đã chọn (yêu thích) của khách.
 -- Ảnh phụ của dịch vụ (bộ sưu tập hiển thị ở trang chi tiết). Ảnh chính vẫn là services.image_url.
 CREATE TABLE IF NOT EXISTS service_images (
   id          INT AUTO_INCREMENT PRIMARY KEY,
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS service_images (
   FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
 );
 
+-- Dịch vụ đã chọn (yêu thích) của khách.
 CREATE TABLE IF NOT EXISTS favorites (
   user_id    INT NOT NULL,
   service_id INT NOT NULL,
@@ -196,7 +198,7 @@ CREATE TABLE IF NOT EXISTS payments (
   FOREIGN KEY (appointment_id) REFERENCES appointments(id)
 );
 
--- Chat: chatbot trả lời trước, khi cần thì chuyển sang y tá.
+-- Chat: khách trò chuyện với trợ lý ảo (chatbot). Trạng thái WAITING_STAFF, WITH_STAFF và các cột assigned_staff_id, handover_reason, waiting_since, guest_name, guest_phone, bot_fail_count còn lại từ bản cũ (chuyển y tá), hiện không dùng.
 CREATE TABLE IF NOT EXISTS conversations (
   id                INT AUTO_INCREMENT PRIMARY KEY,
   user_id           INT NULL,
@@ -247,6 +249,9 @@ CREATE TABLE IF NOT EXISTS service_reviews (
   rating         TINYINT NOT NULL,
   comment        VARCHAR(1000) NULL,
   status         ENUM('VISIBLE','HIDDEN') NOT NULL DEFAULT 'VISIBLE',
+  reply          VARCHAR(1000) NULL,   -- phản hồi công khai của phòng khám
+  replied_by     INT NULL,
+  replied_at     DATETIME NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_review_appt_service (appointment_id, service_id),

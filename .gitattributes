@@ -1,0 +1,9 @@
+# Mã nguồn luôn xuống dòng LF (khớp Prettier) trên mọi hệ điều hành, kể cả Windows bật core.autocrlf
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

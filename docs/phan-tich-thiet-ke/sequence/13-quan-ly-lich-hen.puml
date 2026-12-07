@@ -1,0 +1,176 @@
+' 2.29 Quản lý lịch hẹn
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.29a-XemLichHen
+title Biểu đồ tuần tự: Xem và tìm kiếm lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+participant "Cổng thanh toán\n(payOS / SePay)" as PAYOS
+entity "appointments" as appointments
+entity "pets" as pets
+entity "users" as users
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+entity "payments" as payments
+
+QTV -> GD : Chọn khoảng ngày, bác sĩ, trạng thái,\nnhập tên khách hoặc tên bé
+GD -> DK : Lấy danh sách lịch hẹn (bộ lọc)
+activate DK
+DK -> appointments : Tìm appointments theo start_at, doctor_id, status
+DK -> pets : Lấy thông tin bé, lọc theo tên bé (JOIN)
+DK -> users : Lấy tên khách, bác sĩ, lọc theo tên khách (JOIN)
+appointments --> DK : Danh sách lịch hẹn
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+alt Danh sách rỗng
+  GD --> QTV : Thông báo không có lịch hẹn phù hợp
+else Có kết quả
+  GD --> QTV : Hiển thị dạng bảng hoặc thời khóa biểu
+  QTV -> GD : Chọn một lịch hẹn
+  GD -> DK : Lấy chi tiết lịch hẹn (mã)
+  activate DK
+  DK -> appointments : Lấy appointments theo id (JOIN pets, users)
+  appointments --> DK : Lịch hẹn
+  alt Không tìm thấy
+    DK --> GD : Lỗi không tìm thấy lịch hẹn
+    GD --> QTV : Thông báo lỗi
+  else Tìm thấy
+    DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+    appointment_services --> DK : Dịch vụ, giá đã chốt
+    DK -> medical_records : Lấy hồ sơ khám của lịch hẹn
+    medical_records --> DK : Hồ sơ khám (nếu có)
+    opt payment_status = 'UNPAID' và đã cấu hình cổng thanh toán
+      DK -> payments : Lấy giao dịch PENDING mới nhất
+      payments --> DK : Giao dịch (nếu có)
+      DK -> PAYOS : Tra cứu trạng thái giao dịch
+      PAYOS --> DK : Trạng thái
+      opt Đã trả tiền
+        DK -> payments : Cập nhật giao dịch PAID
+        DK -> appointments : Cập nhật payment_status = 'PAID'\n(gửi mail, thông báo như khi thanh toán)
+      end
+      DK -> appointments : Đọc lại chi tiết lịch hẹn\n(kèm appointment_services, medical_records)
+    end
+    DK --> GD : Chi tiết lịch hẹn
+    GD --> QTV : Hiển thị chi tiết
+  end
+  deactivate DK
+end
+@enduml
+
+
+@startuml SD-2.29b-DoiLichHen
+title Biểu đồ tuần tự: Đổi ngày giờ / bác sĩ của lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+participant "Socket.IO" as SIO
+entity "appointments" as appointments
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "notifications" as notifications
+
+QTV -> GD : Chọn lịch hẹn, nhấn Đổi lịch,\nchọn ngày, giờ, bác sĩ mới và nhấn Lưu
+GD -> DK : Đổi lịch (mã, ngày, giờ, bác sĩ)
+activate DK
+DK -> DK : Kiểm tra ngày, giờ đúng định dạng
+DK -> appointments : Lấy appointments theo id
+appointments --> DK : Lịch hẹn, total_duration
+alt Thiếu ngày giờ, không tìm thấy, hoặc status\nkhông phải BOOKED / CHECKED_IN
+  DK --> GD : Lỗi không đổi được
+  GD --> QTV : Thông báo chỉ đổi được lịch chưa bắt đầu khám
+else Lịch hẹn chưa khám
+  DK -> DK : Tính giờ kết thúc = giờ bắt đầu + total_duration
+  group Giao dịch
+    DK -> users : Khóa dòng bác sĩ (SELECT ... FOR UPDATE),\nlấy bác sĩ đang hoạt động
+    DK -> doctor_schedules : Lấy giờ làm theo weekday
+    DK -> doctor_leaves : Lấy buổi nghỉ đã duyệt trong ngày
+    DK -> appointments : Lấy appointments chưa hủy trong ngày (FOR UPDATE)
+    DK -> DK : Giờ chưa qua, bác sĩ làm việc, không nghỉ,\nkhông trùng lịch (bỏ qua chính lịch hẹn này)
+    DK -> appointments : Kiểm tra bé không có lịch hẹn khác chồng giờ
+    alt Bác sĩ bận hoặc bé trùng lịch
+      DK --> GD : Lỗi trùng lịch
+      GD --> QTV : Thông báo chọn giờ hoặc bác sĩ khác
+    else Hợp lệ
+      DK -> appointments : Cập nhật doctor_id, start_at, end_at
+    end
+  end
+  opt Đã đổi lịch
+    DK -> appointments : Đọc lại chi tiết lịch hẹn
+    DK -> notifications : Thêm thông báo APPOINTMENT_CHANGED cho khách
+    DK -> SIO : Phát notification:new tới khách
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD --> QTV : Thông báo đổi lịch thành công,\nkhách nhận được thông báo
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.29c-CapNhatTrangThaiHuyLichHen
+title Biểu đồ tuần tự: Cập nhật trạng thái / hủy lịch hẹn
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\nlịch hẹn" as GD
+control "Điều khiển\nlịch hẹn" as DK
+participant "Socket.IO" as SIO
+entity "appointments" as appointments
+entity "payments" as payments
+entity "notifications" as notifications
+
+alt Đổi trạng thái
+  QTV -> GD : Chọn trạng thái mới\n(Đã đặt, Đã đến, Đang khám)
+else Hủy lịch
+  QTV -> GD : Nhấn Hủy lịch, nhập lý do, Xác nhận hủy
+  GD -> GD : Kiểm tra lý do không trống
+end
+GD -> DK : Cập nhật trạng thái (mã, trạng thái, lý do hủy)
+activate DK
+DK -> DK : Kiểm tra trạng thái thuộc BOOKED, CHECKED_IN,\nIN_PROGRESS, CANCELLED
+DK -> appointments : Lấy appointments theo id
+appointments --> DK : Lịch hẹn
+alt Trạng thái không hợp lệ hoặc không tìm thấy
+  DK --> GD : Lỗi
+  GD --> QTV : Thông báo lỗi
+else Lịch hẹn đã hoàn thành (COMPLETED)
+  DK --> GD : Lỗi không thể thay đổi
+  GD --> QTV : Thông báo lỗi
+else Hủy mà không có lý do
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo nhập lý do hủy
+else Hợp lệ
+  DK -> appointments : Cập nhật status (và cancel_reason)
+  opt Trạng thái mới là CANCELLED
+    DK -> payments : Cập nhật giao dịch PENDING thành CANCELLED
+    note right of appointments
+      Lịch đã hủy không còn chiếm giờ
+      của bác sĩ khi khách đặt lịch.
+    end note
+    opt Trước đó chưa hủy
+      DK -> notifications : Thêm thông báo APPOINTMENT_CANCELLED\ncho khách (kèm lý do)
+      DK -> SIO : Phát notification:new tới khách
+    end
+  end
+  DK --> GD : Lịch hẹn đã cập nhật
+  GD --> QTV : Thông báo thành công, làm mới chi tiết và danh sách
+end
+deactivate DK
+@enduml

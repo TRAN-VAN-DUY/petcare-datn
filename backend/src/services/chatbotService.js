@@ -8,9 +8,44 @@ import { SPECIAL_TOOLS, isSpecialTool, runTool, toolsFor } from './chatTools.js'
 
 const ai = env.gemini.apiKey ? new GoogleGenAI({ apiKey: env.gemini.apiKey }) : null;
 
-// Dấu hiệu cấp cứu: hiện hotline và chuyển nhân viên ngay, không chờ Gemini.
+// Dấu hiệu cấp cứu: hiện hotline ngay, không chờ Gemini.
 const EMERGENCY = /(khó thở|co giật|ngộ độc|chảy máu|bất tỉnh|ngất|nôn ra máu|sốc|tai nạn)/i;
 export const isEmergency = (text) => EMERGENCY.test(text);
+
+// Câu chào, cảm ơn, tạm biệt: trả lời ngay, không gọi Gemini (gọi Gemini mất vài giây cho một câu "chào").
+// So khớp cả câu sau khi bỏ dấu và dấu câu, nên "Hello bệnh viện", "chào shop ạ", "cảm ơn nhé" đều nhận ra;
+// câu có hỏi thêm ("chào, giá tiêm phòng bao nhiêu") không khớp và vẫn đi qua Gemini.
+const normalize = (s) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const POLITE = '( (ban|ad|admin|shop|em|anh|chi|ca nha|moi nguoi|phong kham|benh vien|bac si|petcare|tro ly|bot|nhe|nha|nhieu|a|ah|oi))*';
+const SMALL_TALK = [
+  {
+    re: new RegExp(`^(xin chao|chao|hello|helo|hi|hii|hey|alo|a lo|chao buoi (sang|trua|chieu|toi))${POLITE}$`),
+    reply:
+      'Chào bạn, chúng tôi là trợ lý của PetCare Clinic. Chúng tôi có thể giúp gì cho bạn và bé cưng hôm nay?',
+  },
+  {
+    re: new RegExp(`^(ok |oke |vang |da )?(cam on|thanks|thank you|thank|tks|thanks you)${POLITE}$`),
+    reply: 'Không có gì ạ. Bạn cần hỗ trợ thêm gì cho bé cưng thì cứ nhắn chúng tôi nhé.',
+  },
+  {
+    re: new RegExp(`^(tam biet|bye|bye bye|goodbye|hen gap lai)${POLITE}$`),
+    reply: 'Chúc bạn và bé cưng một ngày vui vẻ. Khi cần, bạn cứ nhắn chúng tôi nhé.',
+  },
+];
+export const smallTalkReply = (text) => {
+  const t = normalize(text);
+  if (!t || t.length > 60) return null;
+  return SMALL_TALK.find((s) => s.re.test(t))?.reply ?? null;
+};
 
 const MAX_TOOL_ROUNDS = 5;
 const WEEKDAY = ['', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật'];
@@ -47,10 +82,11 @@ ${role === 'CUSTOMER' ? `- Mọi câu hỏi về dữ liệu của chính khách
   ngày, giờ, hoặc dừng: gọi startBooking NGAY, không hỏi thêm dịch vụ hay bác sĩ. Chỉ khi khách có nhắc tên dịch vụ thì gọi searchServices trước để lấy id.
   Không tự kiểm tra giờ trống hay chọn bác sĩ, hệ thống tự làm.
 - Khách muốn HỦY lịch hẹn đã đặt (ví dụ "hủy lịch mai của bé Mướp", "hủy lịch #12"): gọi cancelAppointment NGAY với thông tin khách nói.
-  Hệ thống hiện thẻ để khách bấm xác nhận, bạn không tự hủy và không cần hỏi lại.
-- Khách hỏi triệu chứng, bệnh, thuốc, liều dùng, khiếu nại, hoàn tiền, đổi lịch đã đặt, hoặc muốn gặp người thật: gọi requestStaff.
-` : ''}${role === 'GUEST' ? `- Khách hỏi triệu chứng, bệnh, thuốc, khiếu nại hoặc muốn gặp người thật: gọi requestStaff.
-- Khách muốn đặt lịch: mời họ đăng nhập rồi bấm "Đặt lịch" trong khung chat, hoặc vào trang Dịch vụ.
+  Khớp đúng một lịch thì hệ thống hủy ngay; khớp nhiều lịch thì hệ thống liệt kê để khách nhắn mã lịch. Bạn không cần hỏi lại.
+- Khách muốn ĐỔI lịch đã đặt: hướng dẫn khách hủy lịch cũ (cancelAppointment) rồi đặt lịch mới, hoặc gọi hotline ${env.clinicHotline}.
+` : ''}${role === 'GUEST' || role === 'CUSTOMER' ? `- Phòng khám không có nhân viên chat trực tuyến. Khách hỏi triệu chứng, bệnh, thuốc, liều dùng, khiếu nại, hoàn tiền
+  hoặc muốn gặp người thật: không chẩn đoán, không kê thuốc; khuyên khách gọi hotline ${env.clinicHotline} hoặc đặt lịch khám để bác sĩ kiểm tra.
+` : ''}${role === 'GUEST' ? `- Khách muốn đặt lịch: mời họ đăng nhập rồi bấm "Đặt lịch" trong khung chat, hoặc vào trang Dịch vụ.
 ` : ''}${role === 'DOCTOR' ? `- Mọi câu hỏi về công việc của bác sĩ (ca khám, bệnh nhân, giờ làm, nghỉ phép, hồ sơ đã ghi...): gọi getMyWorkData
   (truyền period nếu hỏi khoảng thời gian cụ thể) rồi trả lời từ dữ liệu đó.
 ` : ''}${['DOCTOR', 'NURSE', 'ADMIN'].includes(role) ? `- Đây là nhân viên phòng khám: trả lời đầy đủ, chính xác số liệu, có thể dùng thuật ngữ chuyên môn.
@@ -61,7 +97,7 @@ ${role === 'CUSTOMER' ? `- Mọi câu hỏi về dữ liệu của chính khách
 function toContents(history) {
   const contents = [];
   for (const m of history.slice(-10)) {
-    if (!['USER', 'BOT', 'STAFF'].includes(m.sender_type) || !m.content) continue;
+    if (!['USER', 'BOT'].includes(m.sender_type) || !m.content) continue;
     const role = m.sender_type === 'USER' ? 'user' : 'model';
     if (!contents.length && role === 'model') continue;
     const last = contents[contents.length - 1];
@@ -139,8 +175,7 @@ export const ChatbotService = {
   // Trả lời một câu hỏi. Kết quả:
   //   { type: 'answer', text, serviceIds }   câu trả lời (serviceIds: dịch vụ được nhắc tới, để hiện liên kết)
   //   { type: 'booking', booking }           khách muốn đặt lịch, chatBookingService hiện thẻ
-  //   { type: 'handover', reason, text }     chuyển nhân viên
-  //   { type: 'cancel', cancel }             khách muốn hủy lịch đã đặt, chatBookingService hiện thẻ xác nhận
+  //   { type: 'cancel', cancel }             khách muốn hủy lịch đã đặt, chatBookingService hủy ngay nếu khớp đúng một lịch
   // Ném lỗi khi Gemini lỗi hoặc quá thời gian chờ.
   async answer(question, history = [], { user = null, bookingDraft = null, onToolCall } = {}) {
     if (!ai) throw new Error('GEMINI_NOT_CONFIGURED');
@@ -168,10 +203,6 @@ export const ChatbotService = {
       if (booking && isSpecialTool(booking.name) && user?.role === 'CUSTOMER') return { type: 'booking', booking: bookingHints(booking.args) };
       const cancel = calls.find((c) => c.name === SPECIAL_TOOLS.CANCEL_APPOINTMENT);
       if (cancel && user?.role === 'CUSTOMER') return { type: 'cancel', cancel: cancelHints(cancel.args) };
-      const staff = calls.find((c) => c.name === SPECIAL_TOOLS.REQUEST_STAFF);
-      if (staff && (!user || user.role === 'CUSTOMER')) {
-        return { type: 'handover', reason: String(staff.args?.reason || 'Cần tư vấn chuyên sâu').slice(0, 200), text: textOf(res) || null };
-      }
 
       contents.push(res.candidates[0].content);
       const parts = [];

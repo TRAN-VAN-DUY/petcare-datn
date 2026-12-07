@@ -1,0 +1,136 @@
+' 2.10 Trang thú cưng của tôi + 2.11 Xem chi tiết thú cưng
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.10a-XemThuCungCuaToi
+title Biểu đồ tuần tự: Xem danh sách thú cưng của tôi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthú cưng của tôi" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+
+KH -> GD : Mở trang Thú cưng của tôi
+alt Chưa đăng nhập
+  GD --> KH : Hiển thị nút Đăng nhập
+else Đã đăng nhập
+  GD -> DK : Lấy thú cưng của khách
+  activate DK
+  DK -> pets : Lấy thú cưng theo owner_id
+  pets --> DK : Danh sách thú cưng
+  DK --> GD : Danh sách thú cưng
+  deactivate DK
+  alt Chưa có thú cưng
+    GD --> KH : Hiển thị trạng thái rỗng, gợi ý thêm bé cưng đầu tiên
+  else Có thú cưng
+    GD --> KH : Hiển thị danh sách kèm số bé theo từng loài
+    opt Tìm theo tên hoặc lọc theo loài
+      KH -> GD : Nhập tên, chọn loài
+      GD -> GD : Lọc danh sách đang hiển thị
+      GD --> KH : Hiển thị kết quả (hoặc trạng thái rỗng, nút xóa bộ lọc)
+    end
+  end
+end
+@enduml
+
+
+@startuml SD-2.10b-ThemSuaThuCung
+title Biểu đồ tuần tự: Thêm / sửa thú cưng của tôi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthú cưng của tôi" as GD
+control "Điều khiển\ntải ảnh" as DKA
+participant "Kho lưu trữ ảnh\n(Cloudinary)" as KLA
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+
+KH -> GD : Nhấn Thêm thú cưng (hoặc Sửa trên một bé)
+GD --> KH : Hiển thị form (trống hoặc thông tin hiện tại)
+KH -> GD : Nhập tên, loài, giới tính, giống, ngày sinh, cân nặng,\nđặc điểm nhận dạng, triệt sản, ghi chú, chọn ảnh (nếu có)\nvà nhấn Lưu
+GD -> GD : Kiểm tra đã nhập tên, loài
+opt Có chọn ảnh mới
+  GD -> GD : Thu nhỏ ảnh
+  GD -> DKA : Tải ảnh lên (thư mục pets)
+  activate DKA
+  DKA -> DKA : Kiểm tra tối đa 2 MB, đúng ảnh JPG, PNG, WebP
+  DKA -> KLA : Lưu ảnh
+  KLA --> DKA : Đường dẫn ảnh
+  DKA --> GD : Đường dẫn ảnh (hoặc lỗi thì dừng, thông báo)
+  deactivate DKA
+end
+GD -> DK : Lưu thú cưng (id nếu sửa, thông tin, avatar_url)
+activate DK
+opt Sửa thú cưng
+  DK -> pets : Tìm thú cưng theo id
+  pets --> DK : Thú cưng (owner_id)
+end
+alt Không tìm thấy hoặc owner_id khác khách đang đăng nhập
+  DK --> GD : Lỗi 404 / 403
+  GD --> KH : Thông báo lỗi
+else
+  DK -> DK : Kiểm tra tên, loài, giới tính MALE/FEMALE,\ncân nặng trong khoảng 0-200 kg,\nngày sinh hợp lệ, không ở tương lai
+  alt Dữ liệu không hợp lệ
+    DK --> GD : Lỗi 400
+    GD --> KH : Thông báo lỗi
+  else Thêm mới
+    DK -> pets : Thêm thú cưng, owner_id = khách đang đăng nhập
+    pets --> DK : Thú cưng mới
+    DK --> GD : Thú cưng mới
+    GD --> KH : Thông báo đã thêm bé, cập nhật danh sách
+  else Sửa
+    DK -> pets : Cập nhật thông tin theo id
+    pets --> DK : Thú cưng đã cập nhật
+    DK --> GD : Thú cưng đã cập nhật
+    GD --> KH : Thông báo đã cập nhật thông tin bé
+  end
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.11-XemChiTietThuCung
+title Biểu đồ tuần tự: Xem chi tiết thú cưng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nchi tiết thú cưng" as GD
+control "Điều khiển\nthú cưng" as DK
+entity "pets" as pets
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "medical_records" as medical_records
+
+KH -> GD : Chọn một bé trong danh sách
+GD -> DK : Lấy chi tiết thú cưng (id)
+activate DK
+DK -> pets : Tìm thú cưng theo id
+pets --> DK : Thú cưng (owner_id)
+alt Không tìm thấy hoặc owner_id khác khách đang đăng nhập
+  DK --> GD : Lỗi 404 / 403
+  GD --> KH : Thông báo không tìm thấy bé cưng
+else Hợp lệ
+  DK -> appointments : Lấy lịch hẹn theo pet_id, mới nhất trước\n(bỏ lịch giữ chỗ online đã hủy khi chưa thanh toán)
+  appointments --> DK : Danh sách lịch hẹn
+  DK -> appointment_services : Lấy dịch vụ của các lịch hẹn
+  appointment_services --> DK : Dịch vụ từng lịch hẹn
+  DK -> medical_records : Lấy hồ sơ khám theo pet_id
+  medical_records --> DK : Hồ sơ khám (ghi chú, tình trạng, cân nặng, bác sĩ)
+  DK -> DK : Ghép mỗi lịch hẹn với dịch vụ và hồ sơ khám
+  DK --> GD : Thông tin bé và lịch sử khám
+  GD --> KH : Hiển thị hồ sơ: tuổi, cân nặng, lần khám gần nhất,\nlịch sử khám lọc theo đã khám / sắp tới / đã hủy\n(hoặc trạng thái chưa có lần khám nào)
+end
+deactivate DK
+@enduml

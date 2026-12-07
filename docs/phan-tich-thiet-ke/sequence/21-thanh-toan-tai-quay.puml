@@ -1,0 +1,112 @@
+' 2.23 Tiếp nhận thanh toán tại quầy
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.23-ThanhToanTaiQuay
+title Biểu đồ tuần tự: Tiếp nhận thanh toán tại quầy
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Y tá" as YT
+actor "Khách hàng" as KH
+boundary "Giao diện\nthanh toán tại quầy" as GD
+control "Điều khiển\nthanh toán" as DK
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Cổng thanh toán\n(SePay / payOS)" as CTT
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SIO
+
+YT -> GD : Mở tab Thanh toán
+GD -> DK : Lấy lịch hẹn
+activate DK
+DK -> appointments : Tìm lịch hẹn (kèm tên bé, chủ, bác sĩ)
+DK --> GD : Danh sách lịch hẹn
+deactivate DK
+GD -> GD : Lọc lịch UNPAID chưa hủy, tính tổng tiền cần thu
+GD --> YT : Hiển thị danh sách (hoặc trạng thái rỗng)
+YT -> GD : Tìm theo tên bé / chủ, chọn lịch hẹn, nhấn Thanh toán
+GD -> DK : Tạo mã QR tại quầy (mã lịch hẹn)
+activate DK
+DK -> appointments : Lấy lịch hẹn
+alt Đã thanh toán hoặc đã hủy
+  DK --> GD : Lỗi
+else Hợp lệ
+  DK -> payments : Tìm giao dịch PENDING mới nhất
+  alt Có giao dịch COUNTER cùng số tiền
+    DK -> DK : Dùng lại mã QR đã lưu
+  else Chưa có
+    DK -> payments : Hủy giao dịch PENDING cũ (CANCELLED)
+    alt SePay
+      DK -> DK : Dựng ảnh VietQR, nội dung TC{mã lịch hẹn}
+    else payOS
+      DK -> CTT : Tạo yêu cầu thanh toán
+      CTT --> DK : Mã QR
+    end
+    DK -> payments : Thêm giao dịch (COUNTER, PENDING)
+  end
+  DK --> GD : Mã QR, thông tin chuyển khoản
+end
+deactivate DK
+GD --> YT : Hộp thoại Thu tiền tại quầy: số tiền, mã QR,\nô xác nhận đã nhận tiền mặt
+
+alt Khách chuyển khoản
+  KH -> CTT : Quét mã QR và chuyển khoản
+  CTT -> DK : Webhook báo tiền vào
+  activate DK
+  DK -> DK : Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền
+  DK -> payments : Cập nhật PAID, reference, paid_at (chỉ khi đang PENDING)
+  opt Giao dịch vừa chuyển sang PAID
+    DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
+    opt Lịch hẹn vừa chuyển sang PAID
+      DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+      DK -> MAIL : Gửi email thanh toán thành công cho khách
+      DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+      DK -> SIO : Đẩy thông báo mới
+    end
+  end
+  deactivate DK
+  loop Mỗi 4 giây khi hộp thoại đang mở, đến khi PAID
+    GD -> DK : Lấy chi tiết lịch hẹn
+    activate DK
+    DK -> appointments : Lấy lịch hẹn
+    opt Còn UNPAID (dự phòng webhook chưa tới)
+      DK -> CTT : Tra cứu giao dịch, khớp thì xử lý như webhook
+    end
+    DK --> GD : Chi tiết lịch hẹn
+    deactivate DK
+  end
+  GD --> YT : Báo đã nhận thanh toán, đóng hộp thoại, làm mới danh sách
+else Khách trả tiền mặt, hoặc chuyển khoản sai nội dung / số tiền
+  YT -> GD : Tích ô đã nhận đủ tiền, nhấn Xác nhận đã nhận tiền mặt
+  GD -> DK : Xác nhận thanh toán (mã lịch hẹn, y tá)
+  activate DK
+  DK -> appointments : Lấy lịch hẹn
+  alt Lịch hẹn đã thanh toán
+    DK --> GD : Lỗi đã thanh toán
+    GD --> YT : Thông báo lỗi
+  else Chưa thanh toán
+    DK -> payments : Tìm giao dịch PENDING
+    alt Có giao dịch PENDING
+      DK -> payments : Cập nhật PAID, confirmed_by, paid_at
+    else Không có
+      DK -> payments : Thêm giao dịch (COUNTER, PAID, confirmed_by)
+    end
+    DK -> appointments : Cập nhật payment_status = PAID (chỉ khi UNPAID, chưa hủy)
+    opt Lịch hẹn vừa chuyển sang PAID
+      DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+      DK -> MAIL : Gửi email thanh toán thành công cho khách
+      DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách (lịch chọn ONLINE:\nthêm APPOINTMENT_BOOKED cho bác sĩ)
+      DK -> SIO : Đẩy thông báo mới
+    end
+    DK --> GD : Lịch hẹn đã cập nhật
+    GD --> YT : Thông báo đã ghi nhận thanh toán tại quầy
+  end
+  deactivate DK
+end
+
+@enduml

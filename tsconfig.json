@@ -24,12 +24,7 @@
     "exactOptionalPropertyTypes": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@/assets/*": ["./src/FE/assets/*"],
-      "@/components/*": ["./src/FE/components/*"],
-      "@/hooks/*": ["./src/FE/hooks/*"],
-      "@/lib/chat.functions": ["./src/BE/lib/chat.functions.ts"],
-      "@/lib/*": ["./src/FE/lib/*"]
+      "@/*": ["./src/*"]
     }
   }
 }

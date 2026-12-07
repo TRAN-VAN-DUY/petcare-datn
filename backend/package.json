@@ -13,7 +13,9 @@
     "db:seed-demo": "node --env-file-if-exists=.env scripts/seedDemo.js",
     "db:backfill-history": "node --env-file-if-exists=.env scripts/backfillServiceHistory.js",
     "mail:test": "node --env-file-if-exists=.env scripts/testMail.js",
-    "chatbot:test": "node --env-file-if-exists=.env scripts/testChatbot.js"
+    "chatbot:test": "node --env-file-if-exists=.env scripts/testChatbot.js",
+    "check:layers": "node scripts/checkLayers.js",
+    "hours:extend": "node --env-file-if-exists=.env scripts/extendHours.js"
   },
   "engines": {
     "node": ">=22"

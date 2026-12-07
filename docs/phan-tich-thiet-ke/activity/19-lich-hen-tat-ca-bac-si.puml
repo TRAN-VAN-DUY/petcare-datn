@@ -1,0 +1,82 @@
+' 2.21 Xem danh sách và chi tiết lịch hẹn của tất cả các bác sĩ
+
+@startuml AD-2.21a-XemLichHenTatCaBacSi
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá xem danh sách và chi tiết lịch hẹn
+
+|Y tá|
+start
+:Mở tab Lịch hẹn khám bệnh;
+|Hệ thống|
+:Lấy toàn bộ lịch hẹn của mọi bác sĩ từ **appointments**;
+if (Tải được?) then (không)
+  :Thông báo không tải được lịch hẹn;
+  stop
+endif
+|Y tá|
+if (Lọc theo tên bé / chủ, khoảng ngày, trạng thái?) then (có)
+  |Hệ thống|
+  :Lọc trên danh sách đã tải;
+endif
+|Hệ thống|
+:Xếp theo giờ, nhóm theo ngày;
+if (Có lịch hẹn phù hợp?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách: bé, chủ, giờ, bác sĩ,\ntrạng thái check-in, thanh toán;
+|Y tá|
+:Nhấn Mở hồ sơ của một lịch hẹn;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**;
+if (Tìm thấy?) then (không)
+  :Thông báo chưa tải được hồ sơ lịch hẹn;
+  stop
+endif
+:Lấy dịch vụ từ **appointment_services**,\nhồ sơ từ **medical_records**;
+if (Lịch hẹn chưa thanh toán?) then (có)
+  :Lấy giao dịch PENDING mới nhất từ **payments**;
+  if (Có giao dịch PENDING?) then (có)
+    |Cổng thanh toán|
+    :Tra cứu trạng thái giao dịch\n(khách có thể vừa quét QR);
+    |Hệ thống|
+    if (Đã nhận đủ tiền?) then (có)
+      :Cập nhật **payments** PAID và\n**appointments** payment_status = PAID;
+    endif
+  endif
+  :Đọc lại chi tiết lịch hẹn;
+endif
+:Hiển thị chủ, bé, bác sĩ, thanh toán, check-in, dịch vụ,\nhồ sơ khám (khi COMPLETED), nút Check-in / Thanh toán;
+stop
+@enduml
+
+
+@startuml AD-2.21b-CheckIn
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá check-in khi khách đến phòng khám
+
+|Y tá|
+start
+:Chọn lịch hẹn của khách vừa đến\n(Lịch hẹn hôm nay ở Trang chủ\nhoặc hồ sơ lịch hẹn);
+|Hệ thống|
+if (Lịch hẹn đang BOOKED?) then (không)
+  :Không hiện nút Check-in;
+  stop
+elseif (Đã thanh toán?) then (chưa)
+  :Khóa nút Check-in, nhắc cần thanh toán trước\n(AD-2.23a);
+  stop
+else (rồi)
+endif
+|Y tá|
+:Nhấn Check-in;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**;
+if (Tìm thấy và status là BOOKED?) then (không)
+  :Thông báo lỗi (không tìm thấy lịch hẹn\nhoặc chỉ check-in được lịch hẹn đang chờ);
+else (có)
+  :Cập nhật **appointments** status = CHECKED_IN;
+  :Làm mới danh sách, thời khóa biểu, chi tiết;
+  :Thông báo đã check-in cho bé;
+endif
+stop
+@enduml

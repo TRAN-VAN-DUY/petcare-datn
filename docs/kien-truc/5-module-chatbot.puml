@@ -1,0 +1,107 @@
+' Hình 5. Module chatbot (UML component)
+' Theo backend/src/controllers/chatController.js, services/chatService.js, chatbotService.js,
+' chatTools.js, chatBookingService.js, chatMessaging.js, models/chatModel.js, sockets/index.js
+' và src/FE/components/customer/chat-widget.tsx (gọi API qua src/FE/services/chat.service.ts).
+' Phòng khám không có nhân viên chat: khách chỉ trò chuyện với trợ lý ảo. Đặt / hủy lịch qua chat chỉ cho tài khoản CUSTOMER.
+' Xếp theo tầng: trên gọi xuống dưới.
+
+@startuml 5-module-chatbot
+!pragma layout smetana
+top to bottom direction
+title Module chatbot
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam ArrowColor #3C4855
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #475569
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam component {
+  BackgroundColor #F2FAF7
+  BorderColor #0C8E6C
+}
+skinparam rectangle {
+  BackgroundColor #F7F9FA
+  BorderColor #B9C4CC
+}
+skinparam database {
+  BackgroundColor #FFFFFF
+  BorderColor #3C4855
+}
+
+' ---------- Frontend ----------
+rectangle "Frontend (React)" as FE #E8F1FB {
+  component "chat-widget\n(khách hàng, khách vãng lai)" as widget #FFFFFF
+}
+
+' ---------- Controller ----------
+component "chatController\n/api/chat/conversations/..." as ctrl #FFFFFF
+
+' ---------- Service ----------
+component "chatService\nmở hội thoại, nhận tin, botReply,\nkiểm tra chủ hội thoại, kết thúc" as chat #CDEFE2
+component "chatbotService\ncâu cấp cứu, câu chào (không gọi Gemini),\nGemini function calling,\ntối đa 5 vòng, model dự phòng" as bot
+component "chatBookingService\nmáy trạng thái đặt / hủy lịch\n(chỉ tài khoản CUSTOMER)" as booking
+component "chatTools\ncông cụ lọc theo vai trò" as tools
+component "chatMessaging\nlưu tin + đẩy socket" as msg
+component "AppointmentService\nbook, cancelByCustomer,\ndiscardUnpaid" as appt
+component "PaymentService\ncreateQr, syncWithProvider" as pay
+component "AvailabilityService\ngiờ trống, bác sĩ rảnh" as avail
+component "ScheduleService\nweekSchedule" as sched
+component "NotificationService\nMailService" as notif
+
+' ---------- Hạ tầng ----------
+component "ChatModel" as cmodel #FFFFFF
+rectangle "Các Model khác\n(Service, User, Pet, Appointment,\nMedicalRecord, Leave, Post, Notification, ...)" as models #FFFFFF
+component "sockets/index.js (Socket.IO)\nphòng conv:id, user:id" as sock #FFFFFF
+
+database "MySQL" as DB {
+  rectangle "conversations\nmessages" as tchat #CDEFE2
+  rectangle "services · users · pets · posts\ndoctor_schedules · doctor_leaves\nappointments · appointment_services\nmedical_records · service_reviews\nfavorites · notifications · payments" as tbiz
+}
+
+cloud "Gemini API" as xGemini
+cloud "Máy chủ email (SMTP)" as xMail
+
+' ---------- Luồng ----------
+widget --> ctrl : HTTP
+ctrl --> chat
+
+chat --> bot : isEmergency / smallTalkReply\n/ answer()
+chat --> booking : handleIntent / handleCancelIntent\n/ handleAction
+chat --> msg
+chat --> cmodel
+chat --> sock : canAccessConversation
+
+bot --> xGemini : generateContent
+bot --> tools : toolsFor / runTool
+
+tools --> models : đọc dữ liệu\n(kiểm tra lại quyền)
+tools --> avail
+tools --> sched : weekSchedule
+tools --> appt : getAppointmentDetail
+
+booking --> cmodel : booking_draft
+booking --> msg
+booking --> appt
+booking --> pay
+booking --> avail
+booking --> models
+
+msg --> cmodel
+msg --> sock : chat:message\nchat:conversation
+
+appt --> notif : lịch tại quầy\nhoặc đã thanh toán
+pay --> notif : đã nhận tiền
+notif --> xMail
+notif --> sock : notification:new
+notif --> models
+
+appt --> models
+pay --> models
+avail --> models
+sched --> models
+sock --> cmodel : findConversation
+cmodel --> tchat : SQL
+models --> tbiz : SQL
+@enduml

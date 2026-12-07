@@ -1,0 +1,81 @@
+' 2.23 Tiếp nhận thanh toán tại quầy
+' Tách hai luồng: khách chuyển khoản qua QR (a) và y tá xác nhận đã nhận tiền (b)
+
+@startuml AD-2.23a-ThanhToanTaiQuayQR
+!include _style.iuml
+title Biểu đồ hoạt động: Thanh toán tại quầy bằng chuyển khoản QR
+
+|Y tá|
+start
+:Mở tab Thanh toán;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**,\nlọc lịch UNPAID chưa hủy, tính tổng tiền cần thu;
+if (Có lịch hẹn?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách;
+|Y tá|
+:Tìm theo tên bé / chủ, chọn lịch hẹn,\nnhấn Thanh toán;
+|Hệ thống|
+:Kiểm tra lịch hẹn chưa thanh toán, chưa hủy (**appointments**);
+:Tìm giao dịch PENDING trong **payments**;
+if (Có giao dịch COUNTER cùng số tiền?) then (có)
+  :Dùng lại mã QR đã lưu;
+else (không)
+  :Hủy giao dịch PENDING cũ trong **payments**;
+  :Tạo mã QR (payOS) hoặc dựng ảnh VietQR\nnội dung TC{mã lịch hẹn} (SePay);
+  :Tạo bản ghi trong **payments** (COUNTER, PENDING);
+endif
+:Hiển thị số tiền, mã QR cho khách quét;
+|Khách hàng|
+:Quét mã QR và chuyển khoản;
+|Cổng thanh toán|
+:Gửi webhook báo tiền vào;
+|Hệ thống|
+:Kiểm tra Apikey / chữ ký, đối chiếu mã và số tiền\nvới giao dịch PENDING trong **payments**;
+if (Khớp nội dung và số tiền?) then (có)
+  :Cập nhật **payments** PAID, **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
+  :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+  :Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ), đẩy qua Socket.IO;
+  :Giao diện hỏi lại mỗi 4 giây, thấy PAID thì\nbáo đã nhận tiền và đóng hộp thoại;
+else (không)
+  :Giữ lịch hẹn UNPAID,\ny tá xác nhận thủ công (AD-2.23b);
+endif
+stop
+@enduml
+
+
+@startuml AD-2.23b-XacNhanDaNhanTien
+!include _style.iuml
+title Biểu đồ hoạt động: Y tá xác nhận đã nhận tiền tại quầy
+
+|Y tá|
+start
+note right
+  Dùng khi khách trả tiền mặt, hoặc chuyển khoản
+  sai nội dung / số tiền nên hệ thống không tự khớp.
+end note
+:Mở hộp thoại Thu tiền tại quầy, nhận tiền;
+:Tích ô đã nhận đủ tiền,\nnhấn Xác nhận đã nhận tiền mặt;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**;
+if (Đã thanh toán?) then (rồi)
+  :Thông báo lỗi đã thanh toán;
+  stop
+endif
+:Tìm giao dịch PENDING trong **payments**;
+if (Có giao dịch PENDING?) then (có)
+  :Cập nhật **payments** PAID, ghi confirmed_by;
+else (không)
+  :Tạo bản ghi trong **payments**\n(COUNTER, PAID, confirmed_by);
+endif
+:Cập nhật **appointments**.payment_status = PAID\n(chỉ khi UNPAID và chưa hủy);
+if (Lịch hẹn vừa chuyển sang PAID?) then (có)
+  :Gửi email thanh toán thành công cho khách\n(dịch vụ lấy từ **appointment_services**);
+  :Thêm thông báo cho khách vào **notifications**\n(lịch chọn online: báo thêm bác sĩ), đẩy qua Socket.IO;
+else (không)
+endif
+:Thông báo đã ghi nhận thanh toán tại quầy;
+stop
+@enduml

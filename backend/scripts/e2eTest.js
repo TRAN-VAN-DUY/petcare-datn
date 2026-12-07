@@ -3,7 +3,7 @@
 import { pool, query } from '../src/config/db.js';
 import { generateToken, hashToken } from '../src/services/jwtService.js';
 import { SessionModel } from '../src/models/sessionModel.js';
-import { toDateTimeStr, addDays, todayStr, mondayOf, weekdayOf } from '../src/utils/time.js';
+import { CLINIC_WORKDAYS, isClinicWorkday, toDateTimeStr, addDays, todayStr, mondayOf, weekdayOf } from '../src/utils/time.js';
 import { AppointmentService } from '../src/services/appointmentService.js';
 
 const B = `http://localhost:${process.env.PORT || 4000}/api`;
@@ -82,9 +82,9 @@ try {
   r = await call(cust, 'POST', '/me/favorites', { serviceId: 1 });
   check('thêm dịch vụ đã chọn', r.status === 200);
 
-  // Ngày làm việc xa trong tương lai (ngoài phạm vi dữ liệu demo), bỏ Chủ nhật
+  // Ngày làm việc xa trong tương lai (ngoài phạm vi dữ liệu demo), bỏ thứ Bảy, Chủ nhật
   let date = addDays(todayStr(), 30);
-  if (weekdayOf(date) === 7) date = addDays(date, 1);
+  while (!isClinicWorkday(date)) date = addDays(date, 1);
   const ids = `${s30.id},${s15.id}`;
   r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${ids}`);
   check('khung giờ trống', r.status === 200 && r.data.totalDuration === 45 && r.data.slots[0]?.time === '08:00', `${r.data?.slots?.length} slot`);
@@ -108,7 +108,7 @@ try {
   r = await call(null, 'GET', `/booking/slots?date=${date}&serviceIds=${s15.id}&petId=${petId}`);
   check('giờ thú cưng đã có lịch hẹn không hiện khi đặt', !r.data.slots.some((x) => ['08:00', '08:30'].includes(x.time)) && r.data.slots.some((x) => x.time === '09:00'));
   // Admin sửa lịch làm việc làm lịch hẹn đã đặt rơi ra ngoài giờ làm thì bị chặn
-  const allDays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startTime: '08:00', endTime: '16:00' }));
+  const allDays = CLINIC_WORKDAYS.map((weekday) => ({ weekday, startTime: '08:00', endTime: '17:00' }));
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.filter((d) => d.weekday !== weekdayOf(date)) });
   check('sửa lịch bỏ ngày đã có lịch hẹn bị chặn', r.status === 409 && r.message.includes(`#${apptId}`), r.message);
   r = await call(admin, 'PUT', `/admin/doctors/${doctor.id}/schedule`, { days: allDays.map((d) => ({ ...d, startTime: '09:00' })) });
@@ -201,7 +201,9 @@ try {
   r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: '  ' });
   check('hủy lịch thiếu lý do bị từ chối', r.status === 400, r.message);
   r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: 'Bận việc đột xuất' });
-  check('khách hủy lịch kèm lý do', r.status === 200 && r.data.status === 'CANCELLED' && r.data.cancel_reason === 'Khách hủy: Bận việc đột xuất', r.message);
+  check('khách hủy lịch kèm lý do', r.status === 200, r.message);
+  r = await call(cust, 'GET', `/me/appointments/${moveId}`);
+  check('lịch đã hủy lưu lý do', r.data.status === 'CANCELLED' && r.data.cancel_reason.startsWith('Khách hủy: Bận việc đột xuất'), r.data.cancel_reason);
   r = await call(cust, 'POST', `/me/appointments/${moveId}/cancel`, { reason: 'Lần hai' });
   check('không hủy lại lịch đã hủy', r.status === 400);
   r = await call(cust, 'POST', `/me/appointments/${apptId}/cancel`, { reason: 'x' });
@@ -226,9 +228,9 @@ try {
 
   // Tự hủy khi quá 15 phút sau giờ hẹn chưa check-in
   await query('UPDATE appointments SET start_at = DATE_SUB(NOW(), INTERVAL 20 MINUTE), end_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = ?', [counterId]);
-  await AppointmentService.autoCancelNoShow(15);
+  await AppointmentService.expireNoShows();
   r = await call(cust, 'GET', `/me/appointments/${counterId}`);
-  check('quá 15 phút chưa check-in thì tự hủy', r.data.status === 'CANCELLED' && r.data.cancel_reason.startsWith('Tự động hủy'), r.data.cancel_reason);
+  check('quá 15 phút chưa check-in thì tự hủy', r.data.status === 'CANCELLED' && r.data.cancel_reason.startsWith('Khách không đến'), r.data.cancel_reason);
   r = await call(cust, 'GET', '/me/notifications');
   check('khách nhận thông báo lịch bị tự hủy', r.data.items.some((n) => n.type === 'APPOINTMENT_CANCELLED' && n.appointment_id === counterId));
 
@@ -277,6 +279,16 @@ try {
   r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);
   check('đánh giá hiện công khai, không lộ email', r.status === 200 && r.data.items.some((x) => x.comment === 'Sửa lại') && r.data.items.every((x) => !('customer_email' in x)));
   const reviewId = mine.find((x) => x.service_id === svcIds[0]).id;
+  r = await call(null, 'GET', `/services/${svcIds[0]}/reviews?rating=3&withComment=1&sort=lowest`);
+  check('lọc đánh giá theo số sao và có nhận xét', r.status === 200 && r.data.items.every((x) => x.rating === 3 && x.comment)
+    && typeof r.data.summary.satisfiedPercent === 'number');
+  r = await call(cust, 'PUT', `/admin/reviews/${reviewId}/reply`, { reply: 'x' });
+  check('khách không phản hồi đánh giá được', r.status === 403);
+  r = await call(admin, 'PUT', `/admin/reviews/${reviewId}/reply`, { reply: 'Cảm ơn anh/chị đã góp ý' });
+  check('admin phản hồi đánh giá', r.status === 200 && r.data.reply === 'Cảm ơn anh/chị đã góp ý' && r.data.replied_at);
+  r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);
+  const pub = r.data.items.find((x) => x.id === reviewId);
+  check('phản hồi hiện công khai, không lộ người trả lời', pub?.reply === 'Cảm ơn anh/chị đã góp ý' && !('replied_by' in pub) && pub.doctor_name);
   r = await call(admin, 'PUT', `/admin/reviews/${reviewId}/status`, { status: 'HIDDEN' });
   check('admin ẩn đánh giá', r.status === 200 && r.data.status === 'HIDDEN');
   r = await call(null, 'GET', `/services/${svcIds[0]}/reviews`);
@@ -307,22 +319,16 @@ try {
   r = await call(null, 'GET', `/booking/doctors?date=${nextMon}&startTime=13:00&serviceIds=1`);
   check('chiều vẫn nhận lịch', r.data.some((d) => d.id === doctor.id));
 
-  // Chat: khách yêu cầu nhân viên, y tá nhận và trả lời
+  // Chat: chỉ có chatbot. Dấu hiệu cấp cứu thì bot trả hotline ngay, hội thoại vẫn ở chế độ bot.
   r = await call(cust, 'POST', '/chat/conversations');
   const convId = r.data.conversation.id;
   check('mở hội thoại', r.status === 200 && r.data.conversation.status === 'BOT');
   r = await call(cust, 'POST', `/chat/conversations/${convId}/messages`, { content: 'Mèo nhà mình bị khó thở' });
-  r = await call(cust, 'POST', '/chat/conversations');
-  check('dấu hiệu cấp cứu chuyển nhân viên', r.data.conversation.status === 'WAITING_STAFF', r.data.conversation.handover_reason);
-  r = await call(nurse, 'POST', `/staff/chats/${convId}/claim`);
-  check('y tá nhận hội thoại', r.status === 200 && r.data.status === 'WITH_STAFF');
-  r = await call(admin, 'POST', `/staff/chats/${convId}/claim`);
-  check('người thứ hai không nhận được', r.status === 409);
-  r = await call(nurse, 'POST', `/staff/chats/${convId}/messages`, { content: 'Bạn mang bé tới ngay nhé' });
-  check('y tá trả lời', r.status === 200);
-  r = await call(cust, 'POST', `/chat/conversations/${convId}/messages`, { content: 'Cảm ơn' });
-  const msgs = (await call(nurse, 'GET', `/staff/chats/${convId}/messages`)).data;
-  check('lịch sử chat đủ', msgs.some((m) => m.sender_type === 'STAFF') && msgs.at(-1).content === 'Cảm ơn' && !msgs.some((m) => m.sender_type === 'BOT' && m.created_at > msgs.find((x) => x.sender_type === 'STAFF').created_at));
+  check('dấu hiệu cấp cứu trả hotline', r.status === 200 && r.data.conversation.status === 'BOT' && r.data.messages.some((m) => m.sender_type === 'BOT' && m.content.includes('hotline')));
+  r = await call(nurse, 'GET', `/chat/conversations/${convId}/messages`);
+  check('y tá không xem được hội thoại của khách', r.status === 403);
+  r = await call(cust, 'GET', `/chat/conversations/${convId}/messages`);
+  check('khách xem lại được hội thoại', r.status === 200 && r.data.messages.length >= 2);
 
   // Bài viết: admin đăng, bản nháp và bài hẹn giờ chưa hiện, hết hạn thì ẩn
   r = await call(cust, 'POST', '/admin/posts', { title: 'x', content: 'y', status: 'PUBLISHED' });

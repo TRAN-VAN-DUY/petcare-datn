@@ -5,6 +5,7 @@
 process.env.TZ = process.env.CLINIC_TIMEZONE || 'Asia/Ho_Chi_Minh';
 import mysql from 'mysql2/promise';
 import { dbSslOption } from '../src/config/dbSsl.js';
+import { CLINIC_WORKDAYS } from '../src/utils/time.js';
 import {
   IMG, AVATAR, PORTRAIT, CATEGORIES as BASE_CATEGORIES, SERVICES as BASE_SERVICES, DOCTORS as BASE_DOCTORS, NURSES, CUSTOMERS, PETS,
   NOTES as BASE_NOTES, LEAVES, POSTS, HO, DEM_NAM, DEM_NU, TEN_NAM, TEN_NU, STREETS, DISTRICTS, BUILDINGS, PET_NAMES, BREEDS, PET_NOTES,
@@ -13,8 +14,10 @@ import {
 import {
   MORE_CATEGORIES, MORE_SERVICES, MORE_NOTES, MORE_REVIEW_DETAIL, MORE_DOCTOR_SERVICES, FEMALE_ADULT_SERVICES, MALE_CAT_SERVICES,
 } from './demoServicesMore.js';
-// Mô tả chi tiết dịch vụ và nội dung bài viết bản dài (Góc chăm sóc).
-import LONG from './demoLongContent.json' with { type: 'json' };
+import { AFTERCARE_BY_CATEGORY, AFTERCARE_BY_SERVICE, REPLIES } from './demoServiceDetails.js';
+import { composeDescription } from './serviceContent/index.js';
+import { REWRITTEN_POSTS } from './posts/rewritten.js';
+import { NEW_POSTS } from './posts/newPosts.js';
 import { galleryFor } from './demoGallery.js';
 
 // Gộp dịch vụ cơ bản và dịch vụ mở rộng.
@@ -126,10 +129,13 @@ const admin = adminEmail ? (await q('SELECT id FROM users WHERE email = ?', [adm
 
 await bulk('service_categories', ['id', 'name'], CATEGORIES.map((name, i) => [i + 1, name]));
 const serviceById = new Map();
-await bulk('services', ['id', 'category_id', 'name', 'description', 'process_steps', 'preparation_notes', 'price', 'duration_minutes', 'image_url', 'is_featured'],
+await bulk('services', ['id', 'category_id', 'name', 'description', 'process_steps', 'preparation_notes', 'aftercare_notes', 'target_species', 'price',
+  'duration_minutes', 'image_url', 'is_featured'],
   SERVICES.map(([id, cat, name, desc, steps, prep, price, duration, img, featured, species]) => {
     serviceById.set(id, { id, cat, name, price, duration, species });
-    return [id, cat + 1, name, LONG.services[id] || desc, steps, prep, price, duration, img ? IMG(img) : null, featured];
+    const aftercare = AFTERCARE_BY_SERVICE[id] || AFTERCARE_BY_CATEGORY[cat] || null;
+    const description = composeDescription({ id, intro: desc, steps, prep, aftercare, minutes: duration, species });
+    return [id, cat + 1, name, description, steps, prep, aftercare, species, price, duration, img ? IMG(img) : null, featured];
   }));
 // Ảnh phụ: mỗi dịch vụ 2–3 ảnh, cùng ảnh chính là 3–4 ảnh ở trang chi tiết.
 await bulk('service_images', ['service_id', 'image_url', 'sort_order'],
@@ -305,6 +311,7 @@ const apptServiceRows = [];
 const recordRows = [];
 const paymentRows = [];
 const reviewRows = [];
+const reviewMeta = []; // cùng vị trí với reviewRows: tên khách, thú cưng, bác sĩ để viết phản hồi
 const notificationRows = [];
 let orderSeq = 100000000;
 const stats = { COMPLETED: 0, CANCELLED: 0, BOOKED: 0, CHECKED_IN: 0, IN_PROGRESS: 0 };
@@ -312,7 +319,7 @@ const stats = { COMPLETED: 0, CANCELLED: 0, BOOKED: 0, CHECKED_IN: 0, IN_PROGRES
 for (let offset = -HISTORY_DAYS; offset <= FUTURE_DAYS; offset++) {
   const date = addDays(TODAY, offset);
   const wd = weekday(date);
-  if (wd === 7) continue;
+  if (!CLINIC_WORKDAYS.includes(wd)) continue;
   for (const doctor of doctors) {
     const work = doctor.work.find((s) => s.w === wd);
     if (!work) continue;
@@ -377,6 +384,7 @@ for (let offset = -HISTORY_DAYS; offset <= FUTURE_DAYS; offset++) {
           for (const s of services) {
             const rating = sampleRating(doctor.quality);
             reviewRows.push([id, s.id, pet.owner.id, rating, makeComment(rating, s, pet.name), 'VISIBLE', at, at]);
+            reviewMeta.push({ customer: pet.owner.name, pet: pet.name, doctor: doctor.name });
           }
         }
         // Chuông: lịch hẹn hoàn thành trong 14 ngày gần đây có thông báo mời đánh giá (đã đánh giá thì đã đọc).
@@ -395,12 +403,38 @@ for (let i = 0; i < 12; i++) {
   r[5] = 'HIDDEN';
 }
 
+// Phòng khám phản hồi: gần như mọi đánh giá 1–3 sao, một phần đánh giá 4–5 sao có nhận xét. Phản hồi trong vòng 1–20 giờ.
+// Chạy sau vòng lặp lịch hẹn nên không làm đổi các dữ liệu ngẫu nhiên phía trên.
+const firstName = (name) => name.trim().split(/\s+/).at(-1);
+const doctorTitle = (name) => `BS. ${name.replace(/^(BS\.|Bác sĩ)\s*/i, '')}`;
+let replyCount = 0;
+reviewRows.forEach((r, i) => {
+  const [, , , rating, comment, status, at] = r;
+  const p = rating <= 3 ? 0.92 : comment ? (rating === 4 ? 0.45 : 0.3) : 0;
+  if (status !== 'VISIBLE' || !chance(p)) {
+    r.push(null, null, null);
+    return;
+  }
+  const m = reviewMeta[i];
+  const text = pick(REPLIES[rating <= 2 ? 'low' : rating])
+    .replaceAll('{name}', firstName(m.customer)).replaceAll('{pet}', m.pet).replaceAll('{doctor}', doctorTitle(m.doctor));
+  const [d, time] = at.split(' ');
+  const [hh, mm] = time.split(':').map(Number);
+  const total = hh * 60 + mm + between(60, 1200);
+  let repliedAt = dt(addDays(d, Math.floor(total / 1440)), total % 1440);
+  if (repliedAt > nowDt()) repliedAt = nowDt();
+  if (repliedAt < at) repliedAt = at;
+  r.push(text, admin?.id || null, repliedAt);
+  replyCount++;
+});
+
 await bulk('appointments', ['id', 'user_id', 'pet_id', 'doctor_id', 'start_at', 'end_at', 'total_duration', 'total_amount', 'status', 'payment_method',
   'payment_status', 'cancel_reason', 'note', 'created_at'], apptRows);
 await bulk('appointment_services', ['appointment_id', 'service_id', 'service_name', 'price', 'duration_minutes', 'is_done', 'done_at'], apptServiceRows);
 await bulk('medical_records', ['appointment_id', 'pet_id', 'doctor_id', 'notes', 'health_status', 'weight_kg', 'created_at'], recordRows);
 await bulk('payments', ['appointment_id', 'order_code', 'amount', 'method', 'status', 'reference', 'confirmed_by', 'paid_at', 'created_at'], paymentRows);
-await bulk('service_reviews', ['appointment_id', 'service_id', 'user_id', 'rating', 'comment', 'status', 'created_at', 'updated_at'], reviewRows);
+await bulk('service_reviews', ['appointment_id', 'service_id', 'user_id', 'rating', 'comment', 'status', 'created_at', 'updated_at', 'reply', 'replied_by',
+  'replied_at'], reviewRows);
 await bulk('notifications', ['user_id', 'type', 'title', 'body', 'link', 'appointment_id', 'is_read', 'created_at'], notificationRows);
 
 // ---------- Dịch vụ đã chọn ----------
@@ -411,19 +445,18 @@ for (const c of customers.slice(0, 300)) {
 await bulk('favorites', ['user_id', 'service_id'], [...favRows].map((k) => k.split('|').map(Number)));
 
 // ---------- Hội thoại chat ----------
-async function conversation({ userId = null, guest = null, status, staff = null, reason = null, minutesAgo, messages }) {
+// Phòng khám chỉ có chatbot (không có nhân viên chat): hội thoại ở trạng thái BOT hoặc CLOSED.
+async function conversation({ userId = null, guestKey = null, status, minutesAgo, messages }) {
   const start = minusMinutes(minutesAgo);
   const r = await q(
-    `INSERT INTO conversations (user_id, guest_key, guest_name, guest_phone, status, assigned_staff_id, handover_reason, waiting_since, created_at, closed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [userId, guest ? guest.key : null, guest?.name || null, guest?.phone || null, status, staff?.id || null, reason,
-      reason ? minusMinutes(minutesAgo - 3) : null, start, status === 'CLOSED' ? minusMinutes(Math.max(0, minutesAgo - 40)) : null],
+    'INSERT INTO conversations (user_id, guest_key, status, created_at, closed_at) VALUES (?, ?, ?, ?, ?)',
+    [userId, guestKey, status, start, status === 'CLOSED' ? minusMinutes(Math.max(0, minutesAgo - 40)) : null],
   );
   let t = minutesAgo;
   for (const [type, content, meta] of messages) {
     t -= 1;
     await q('INSERT INTO messages (conversation_id, sender_type, sender_id, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
-      r.insertId, type, type === 'STAFF' ? staff.id : type === 'USER' ? userId : null, content, meta ? JSON.stringify(meta) : null, minusMinutes(Math.max(0, t)),
+      r.insertId, type, type === 'USER' ? userId : null, content, meta ? JSON.stringify(meta) : null, minusMinutes(Math.max(0, t)),
     ]);
   }
   await q('UPDATE conversations SET updated_at = ? WHERE id = ?', [minusMinutes(Math.max(0, t)), r.insertId]);
@@ -441,44 +474,33 @@ await conversation({
   ],
 });
 await conversation({
-  userId: customers[1].id, status: 'WITH_STAFF', staff: nurses[0], reason: 'Cần tư vấn chuyên sâu', minutesAgo: 25,
+  userId: customers[1].id, status: 'BOT', minutesAgo: 25,
   messages: [
     ['USER', 'Chó nhà mình bỏ ăn 2 ngày nay, sáng nay còn nôn ra dịch vàng'],
-    ['BOT', 'Bé có dấu hiệu cần bác sĩ thăm khám. Mình đang chuyển bạn sang nhân viên tư vấn để hỗ trợ kỹ hơn nhé.'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
-    ['SYSTEM', `Nhân viên ${nurses[0].name} đã tham gia hội thoại.`],
-    ['STAFF', 'Chào anh Tuấn, em là Mai. Bé Ngáo có bị tiêu chảy hay sốt không ạ? Bé có ăn phải gì lạ như xương, đồ chơi không anh?'],
-    ['USER', 'Không tiêu chảy, nhưng người hơi nóng. Hôm kia bé có gặm xương gà'],
-    ['STAFF', 'Anh nên đưa bé qua sớm để bác sĩ khám và chụp X-quang kiểm tra dị vật nhé. Chiều nay BS Khoa còn trống lúc 14:00, em giữ lịch cho anh được không ạ?'],
+    ['BOT', `Bé có dấu hiệu cần bác sĩ thăm khám, chúng tôi không chẩn đoán qua chat được. Bạn đặt lịch khám sớm hoặc gọi hotline ${process.env.CLINIC_HOTLINE || '1900 0000'} nếu bé yếu đi nhé.`],
   ],
 });
 await conversation({
-  guest: { key: '6f1c2a9e-4b7d-4c1e-9a55-1d2f3e4a5b6c', name: 'Chị Hạnh', phone: '0983123789' }, status: 'WAITING_STAFF',
-  reason: 'Chatbot không tìm thấy thông tin hai lần liên tiếp', minutesAgo: 9,
+  guestKey: '6f1c2a9e-4b7d-4c1e-9a55-1d2f3e4a5b6c', status: 'BOT', minutesAgo: 9,
   messages: [
     ['USER', 'Phòng khám có nhận trông giữ mèo dịp nghỉ lễ không?'],
-    ['BOT', 'Hiện mình chưa có thông tin về dịch vụ trông giữ thú cưng. Bạn có muốn gặp nhân viên tư vấn không?'],
-    ['USER', 'Thế có dịch vụ đón mèo tận nhà không?'],
-    ['BOT', 'Xin lỗi, mình chưa có thông tin về dịch vụ đưa đón. Mình sẽ chuyển bạn sang nhân viên tư vấn nhé.'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
+    ['BOT', `Hiện chúng tôi chưa có thông tin về dịch vụ trông giữ thú cưng. Bạn gọi hotline ${process.env.CLINIC_HOTLINE || '1900 0000'} để được giải đáp nhé.`],
   ],
 });
 await conversation({
   userId: customers[3].id, status: 'BOT', minutesAgo: 4,
   messages: [
     ['USER', 'Phòng khám làm việc đến mấy giờ vậy?'],
-    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Bảy, 08:00–16:00, Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
+    ['BOT', 'Phòng khám làm việc từ thứ Hai đến thứ Sáu, 08:00–17:00, thứ Bảy và Chủ nhật nghỉ. Bạn có thể đặt lịch online bất cứ lúc nào nhé.'],
   ],
 });
 await conversation({
-  userId: customers[6].id, status: 'CLOSED', staff: nurses[1], reason: 'Khách yêu cầu gặp nhân viên', minutesAgo: 60 * 26,
+  userId: customers[6].id, status: 'CLOSED', minutesAgo: 60 * 26,
   messages: [
-    ['USER', 'Mình muốn đổi lịch hẹn của bé Bông sang thứ Bảy được không?'],
-    ['SYSTEM', 'Đang kết nối nhân viên tư vấn, bạn vui lòng chờ trong giây lát.'],
-    ['SYSTEM', `Nhân viên ${nurses[1].name} đã tham gia hội thoại.`],
-    ['STAFF', 'Chào chị Linh, em đã kiểm tra: sáng thứ Bảy BS Hà còn trống lúc 9:30. Chị đặt lại lịch mới trên web giúp em, lịch cũ em sẽ hủy cho chị nhé.'],
-    ['USER', 'Ok em, cảm ơn em nhiều'],
-    ['SYSTEM', 'Nhân viên đã kết thúc hội thoại. Cảm ơn bạn!'],
+    ['USER', 'Mình muốn đổi lịch hẹn của bé Bông sang thứ Sáu được không?'],
+    ['BOT', 'Bạn hủy lịch cũ ngay trong khung chat rồi đặt lịch mới vào thứ Sáu nhé. Bạn muốn chúng tôi hiện lịch để hủy không?'],
+    ['USER', 'Ok cảm ơn nhé'],
+    ['SYSTEM', 'Hội thoại đã kết thúc.'],
   ],
 });
 
@@ -490,18 +512,19 @@ await q(
 );
 
 // ---------- Bài viết ----------
-// Bài ghim: nghỉ thứ Bảy đầu tiên sau 15 ngày tới (ngoài khoảng có lịch hẹn demo).
+// Bài ghim: nghỉ thứ Sáu đầu tiên sau 15 ngày tới (ngoài khoảng có lịch hẹn demo).
 let closedDay = addDays(TODAY, 15);
-while (weekday(closedDay) !== 6) closedDay = addDays(closedDay, 1);
+while (weekday(closedDay) !== 5) closedDay = addDays(closedDay, 1);
 const vnDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const hotline = process.env.CLINIC_HOTLINE || '1900 0000';
 const posts = [
-  [`Phòng khám nghỉ thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện`,
-    `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)}. Trường hợp cấp cứu vui lòng gọi hotline.`,
-    `Phòng khám tạm nghỉ cả ngày thứ Bảy ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
+  [`Phòng khám nghỉ thứ Sáu ${vnDate(closedDay)} để bảo trì hệ thống điện`,
+    `Phòng khám tạm nghỉ cả ngày thứ Sáu ${vnDate(closedDay)}. Trường hợp cấp cứu vui lòng gọi hotline.`,
+    `Phòng khám tạm nghỉ cả ngày thứ Sáu ${vnDate(closedDay)} để bảo trì hệ thống điện và máy xét nghiệm.\n\nTrường hợp thú cưng cần cấp cứu, vui lòng gọi hotline ${hotline} để được hướng dẫn.\n\nPhòng khám làm việc lại bình thường từ thứ Hai. Xin lỗi quý khách vì sự bất tiện này.`,
     'photo-1581578731548-c64695cc6952', 1, 'PUBLISHED', 5, `${closedDay} 23:59:00`],
-  ...POSTS.map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [
-    title, LONG.posts.find((x) => x.title === title)?.summary || summary, LONG.posts.find((x) => x.title === title)?.content || content, img, pinned, status, hoursAgo, expireDays ? `${addDays(TODAY, expireDays)} 23:59:00` : null,
+  // Bài viết Góc chăm sóc: 11 bài viết lại đầy đủ + 12 bài mới + bản nháp nghỉ Tết (bài cuối của POSTS)
+  ...[...REWRITTEN_POSTS, ...NEW_POSTS, POSTS.at(-1)].map(([title, summary, content, img, pinned, status, hoursAgo, expireDays]) => [
+    title, summary, content, img, pinned, status, hoursAgo, expireDays ? `${addDays(TODAY, expireDays)} 23:59:00` : null,
   ]),
 ];
 for (const [title, summary, content, img, pinned, status, hoursAgo, expireAt] of posts) {
@@ -517,7 +540,7 @@ const count = async (sql) => (await q(sql))[0].n;
 console.log('Đã tạo dữ liệu demo:');
 console.log(`  ${DOCTORS.length} bác sĩ, ${NURSES.length} y tá, ${customers.length} khách hàng, ${pets.length} thú cưng (có ảnh), ${SERVICES.length} dịch vụ`);
 console.log(`  ${apptRows.length} lịch hẹn (${Object.entries(stats).map(([k, v]) => `${k}: ${v}`).join(', ')}), ${recordRows.length} hồ sơ bệnh án, ${paymentRows.length} thanh toán`);
-console.log(`  ${reviewRows.length} đánh giá, ${leaveRows.length} yêu cầu nghỉ, ${posts.length} bài viết, 5 hội thoại chat`);
+console.log(`  ${reviewRows.length} đánh giá (${replyCount} có phản hồi của phòng khám), ${leaveRows.length} yêu cầu nghỉ, ${posts.length} bài viết, 5 hội thoại chat`);
 console.log(`  ${await count('SELECT COUNT(*) AS n FROM notifications WHERE is_read = 0')} thông báo mời đánh giá chưa đọc`);
 console.log(`  Giữ nguyên ${keptUsers} tài khoản thật (không phải @example.com).`);
 if (!adminEmail) console.log('  Lưu ý: chưa có ADMIN_EMAIL trong .env nên chưa tạo tài khoản Admin.');

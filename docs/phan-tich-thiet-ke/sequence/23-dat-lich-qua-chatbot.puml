@@ -1,0 +1,129 @@
+' 23. Đặt lịch qua chatbot
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/services/chatService.js (sendFromCustomer, botReply), chatbotService.js (answer),
+' chatTools.js (công cụ startBooking, chỉ vai trò CUSTOMER), chatBookingService.js (handleIntent, handleAction, advance,
+' confirm, checkPayment), appointmentService.js (book), paymentService.js (createQr, syncWithProvider).
+' Chỉ tài khoản khách hàng đặt được: handleIntent gọi ensureCustomer, handleAction kiểm tra role CUSTOMER.
+
+@startuml SD-23-DatLichQuaChatbot
+title Biểu đồ tuần tự: Đặt lịch qua chatbot
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Khung chat" as GD
+control "Điều khiển\nchat" as DC
+participant "Google\nGemini" as AI
+control "Điều khiển\nđặt lịch qua chat" as DLC
+control "Điều khiển\nđặt lịch" as DL
+control "Điều khiển\nthanh toán" as TT
+entity "conversations" as conversations
+entity "messages" as messages
+entity "services" as services
+entity "pets" as pets
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Dịch vụ\nemail" as MAIL
+
+KH -> GD : Nhắn "đặt lịch 15h thứ 6 cho bé Mướp"
+GD -> DC : POST /chat/conversations/:id/messages
+activate DC
+DC -> messages : Lưu tin của khách (USER)
+DC -> conversations : Đọc booking_draft (lịch đang đặt dở)
+DC -> AI : answer: câu hỏi, 12 tin gần nhất, mô tả bản nháp,\ncông cụ của vai trò Khách hàng
+AI --> DC : Gọi startBooking(dịch vụ, tên bé, bác sĩ, ngày, giờ)\n→ { type: booking }
+DC -> DLC : handleIntent(hội thoại, khách, gợi ý đã lọc đúng định dạng)
+deactivate DC
+activate DLC
+DLC -> DLC : ensureCustomer: chưa đăng nhập thì mời đăng nhập,\nkhông phải CUSTOMER thì từ chối
+DLC -> services : Bỏ id dịch vụ không còn cung cấp
+DLC -> pets : Khớp tên bé trong danh sách bé của khách
+DLC -> users : Tìm bác sĩ theo tên (nếu khách nói)
+note right of DLC
+  Câu gõ bắt đầu lịch mới là "đặt nhanh":
+  tự chọn dịch vụ mặc định, bác sĩ ít ca nhất,
+  thanh toán tại quầy, đặt luôn không cần Xác nhận.
+end note
+loop Còn bước thiếu: dịch vụ → bé → ngày → giờ → bác sĩ → thanh toán → liên hệ
+  opt Bước ngày khám
+    DLC -> DLC : Kiểm tra ngày khách gõ hoặc chọn (dateError):\nđã qua, quá 60 ngày, thứ Bảy hoặc Chủ nhật thì báo\n"phòng khám nghỉ. Phòng khám chỉ làm việc từ thứ Hai\nđến thứ Sáu", bỏ ngày, hỏi lại
+    note right of DLC
+      Thẻ chọn ngày gửi kèm minDate, maxDate và
+      closedWeekdays: thứ Bảy, Chủ nhật hiện xám,
+      không bấm được.
+    end note
+  end
+  DLC -> doctor_schedules : Giờ làm của bác sĩ
+  DLC -> doctor_leaves : Lịch nghỉ đã duyệt
+  DLC -> appointments : Lịch còn hiệu lực trong ngày
+  DLC -> DLC : Lọc giờ còn bác sĩ rảnh suốt thời lượng,\nbé chưa có lịch trùng
+  DLC -> conversations : Lưu booking_draft và bước hiện tại
+  DLC -> messages : Lưu thẻ của bước (BOT, meta.type)
+  DLC --> GD : Thẻ lựa chọn
+  KH -> GD : Bấm chọn trên thẻ
+  GD -> DLC : POST /chat/conversations/:id/actions
+  DLC -> messages : Lưu lựa chọn của khách (USER)
+end
+DLC --> GD : Thẻ tóm tắt
+KH -> GD : Bấm Xác nhận
+GD -> DLC : action = confirm
+DLC -> DL : book(khách, bản nháp, nguồn CHAT)
+activate DL
+DL -> DL : Kiểm tra ngày làm việc (thứ Bảy, Chủ nhật: lỗi 400)
+DL -> users : Khóa dòng bác sĩ (FOR UPDATE)
+DL -> appointments : Kiểm tra lại bác sĩ rảnh, bé không trùng lịch
+alt Giờ vừa bị đặt mất (409) hoặc dữ liệu sai (400)
+  DL --> DLC : Lỗi
+  DLC -> conversations : Xóa giờ, bác sĩ trong bản nháp (409)
+  DLC -> messages : Lý do và thẻ chọn lại
+else Còn trống
+  DL -> users : Cập nhật số điện thoại, địa chỉ (lần đầu)
+  DL -> appointments : Thêm lịch hẹn (source = CHAT)
+  DL -> appointment_services : Thêm dịch vụ của lịch
+  opt Thanh toán tại quầy
+    DL -> MAIL : Email xác nhận đặt lịch
+    DL -> notifications : Báo khách và bác sĩ có lịch mới
+  end
+  DL --> DLC : Chi tiết lịch hẹn
+  deactivate DL
+  alt Thanh toán tại quầy
+    DLC -> conversations : Xóa booking_draft
+    DLC -> messages : Thẻ đặt lịch thành công
+  else Thanh toán online
+    DLC -> TT : createQr(lịch hẹn, ONLINE)
+    activate TT
+    TT -> payments : Thêm giao dịch PENDING, mã QR
+    TT --> DLC : Mã QR
+    deactivate TT
+    DLC -> conversations : Bản nháp bước paying, mã lịch
+    DLC -> messages : Thẻ mã QR
+    KH -> GD : Bấm "Tôi đã thanh toán"
+    GD -> DLC : action = check_payment
+    DLC -> appointments : checkPayment: đọc payment_status
+    opt Còn UNPAID
+      DLC -> TT : syncWithProvider(mã lịch)
+      activate TT
+      TT -> payments : Hỏi cổng thanh toán; đã nhận tiền thì PAID
+      TT -> appointments : payment_status = PAID
+      TT -> MAIL : Email thanh toán thành công
+      TT -> notifications : Báo khách và bác sĩ
+      deactivate TT
+    end
+    opt Đã thanh toán (PAID)
+      DLC -> conversations : Xóa booking_draft
+      DLC -> messages : Thẻ đặt lịch thành công
+    end
+  end
+end
+DLC --> GD : Các tin vừa tạo
+deactivate DLC
+GD --> KH : Hiển thị kết quả
+@enduml

@@ -14,10 +14,11 @@ import { AppointmentService, PHONE_REGEX, loadServices } from './appointmentServ
 import { PaymentService } from './paymentService.js';
 import { post } from './chatMessaging.js';
 import { HttpError, badRequest, conflict, forbidden } from '../utils/httpError.js';
-import { addDays, isValidDateStr, isValidTimeStr, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
+import { CLINIC_CLOSED_MESSAGE, CLINIC_WORKDAYS, addDays, isClinicWorkday, isValidDateStr, isValidTimeStr, timeToMinutes, todayStr, weekdayOf } from '../utils/time.js';
 
 const MAX_DAYS_AHEAD = 60;
-const CLOSED_WEEKDAYS = [7]; // Chủ nhật nghỉ
+// Thứ phòng khám nghỉ (thứ Bảy, Chủ nhật), suy ra từ CLINIC_WORKDAYS; gửi xuống thẻ chọn ngày của chatbot.
+const CLOSED_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].filter((w) => !CLINIC_WORKDAYS.includes(w));
 const PAYMENT_LABEL = { ONLINE: 'Thanh toán online (QR)', COUNTER: 'Thanh toán tại quầy' };
 
 const EMPTY_DRAFT = {
@@ -75,7 +76,7 @@ function dateError(date) {
   const today = todayStr();
   if (date < today) return `Ngày ${viDate(date)} đã qua.`;
   if (date > addDays(today, MAX_DAYS_AHEAD)) return `Chỉ đặt được lịch trong vòng ${MAX_DAYS_AHEAD} ngày tới.`;
-  if (CLOSED_WEEKDAYS.includes(weekdayOf(date))) return `${viDate(date)} phòng khám nghỉ.`;
+  if (!isClinicWorkday(date)) return `${viDate(date)} phòng khám nghỉ. ${CLINIC_CLOSED_MESSAGE}.`;
   return null;
 }
 
@@ -510,7 +511,7 @@ export const ChatBookingService = {
 
   // Gemini gọi công cụ cancelAppointment (khách nhắn "hủy lịch cho tôi"...). hints: { appointmentId, petName, date, reason }.
   // Chỉ một lịch khớp thì hủy luôn (giống đặt nhanh); nhiều lịch thì liệt kê để khách nói rõ lịch nào; không có thì báo.
-  // Hủy bằng đúng AppointmentService.customerCancel của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
+  // Hủy bằng đúng AppointmentService.cancelByCustomer của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
   async handleCancelIntent(conv, user, hints = {}) {
     const ctx = context(conv, user);
     if (!(await ensureCustomer(ctx))) return ctx.out;
@@ -518,7 +519,7 @@ export const ChatBookingService = {
       // Lịch đang chờ QR của lần đặt dở thì để luồng đặt lịch xử lý (nút "Hủy, không đặt nữa").
       const draft = readDraft(await ChatModel.findConversation(conv.id));
       const pendingId = draft?.step === 'paying' ? draft.appointmentId : null;
-      const cancellable = (await AppointmentModel.list({ userId: user.id, status: 'BOOKED', limit: 500 }))
+      const cancellable = (await AppointmentModel.list({ userId: user.id, status: 'BOOKED' }))
         .filter((a) => a.id !== pendingId)
         .sort((a, b) => a.start_at.localeCompare(b.start_at));
 
@@ -562,7 +563,7 @@ export const ChatBookingService = {
       const a = matches[0];
       const reason = `Hủy qua chatbot${hints.reason ? `: ${hints.reason}` : ''}`;
       try {
-        await AppointmentService.customerCancel(user, a.id, reason);
+        await AppointmentService.cancelByCustomer(user, a.id, { reason });
       } catch (err) {
         if (err instanceof HttpError && err.status < 500) {
           await say(ctx, `Không hủy được lịch hẹn #${a.id}: ${err.message}`);
@@ -574,7 +575,9 @@ export const ChatBookingService = {
         `Đã hủy lịch hẹn #${a.id}:`,
         line(a).replace(/^• #\d+: /, '• '),
         ...(a.payment_status === 'PAID' ? [`Lịch này đã thanh toán, bạn liên hệ hotline ${env.clinicHotline} để được hỗ trợ hoàn tiền nhé.`] : []),
-        'Email xác nhận hủy đã được gửi tới bạn. Muốn đặt lại lịch khác, bạn cứ nhắn cho mình nhé.',
+        // cancelByCustomer chỉ gửi email khi lịch đã được xác nhận (tại quầy hoặc đã thanh toán)
+        ...(a.payment_method === 'COUNTER' || a.payment_status === 'PAID' ? ['Email xác nhận hủy đã được gửi tới bạn.'] : []),
+        'Muốn đặt lại lịch khác, bạn cứ nhắn cho mình nhé.',
       ].join('\n'), { type: 'booking_cancelled', appointmentId: a.id });
       return ctx.out;
     });
@@ -600,11 +603,11 @@ export const ChatBookingService = {
         return { draft: ctx.draft ?? null, messages: ctx.out };
       }
 
-      // Hủy lịch vừa đặt nhanh (nút "Hủy lịch này" trên thẻ đặt thành công). customerCancel kiểm tra lịch thuộc khách.
+      // Hủy lịch vừa đặt nhanh (nút "Hủy lịch này" trên thẻ đặt thành công). cancelByCustomer kiểm tra lịch thuộc khách.
       if (action === 'cancel_booked') {
         const id = Number(body.appointmentId);
         await echo(ctx, `Hủy lịch hẹn #${id}`, action);
-        await AppointmentService.customerCancel(user, id, 'Khách hủy ngay sau khi đặt qua chatbot');
+        await AppointmentService.cancelByCustomer(user, id, { reason: 'Khách hủy ngay sau khi đặt qua chatbot' });
         await say(ctx, `Đã hủy lịch hẹn #${id}. Bạn có thể nhắn lại thời gian khác, hoặc bấm "Đặt lịch" để tự chọn từng bước.`, {
           type: 'booking_cancelled', appointmentId: id,
         });

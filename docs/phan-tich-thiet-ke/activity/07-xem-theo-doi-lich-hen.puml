@@ -1,0 +1,166 @@
+' 2.16 Xem và theo dõi lịch hẹn của người dùng
+
+@startuml AD-2.16a-XemLichHenCuaToi
+!include _style.iuml
+title Biểu đồ hoạt động: Xem danh sách và chi tiết lịch hẹn của tôi
+
+|Khách hàng|
+start
+:Mở trang Lịch hẹn của tôi;
+|Hệ thống|
+:Tìm lịch hẹn của khách trong **appointments**\n(bỏ lịch giữ chỗ online đã hủy);
+:Chia theo tab Sắp tới, Đã khám, Đã hủy, Tất cả;
+|Khách hàng|
+:Chọn tab, lọc theo bé cưng, thanh toán;
+|Hệ thống|
+if (Có lịch hẹn phù hợp?) then (không)
+  :Hiển thị trạng thái rỗng, gợi ý đặt lịch;
+  stop
+endif
+:Hiển thị danh sách: ngày giờ, bé, bác sĩ, trạng thái, thanh toán;\nnút Đặt lại lịch hẹn (COMPLETED, CANCELLED)\nhoặc Đặt cho bé khác (lịch sắp tới);
+|Khách hàng|
+if (Thao tác?) then (Xem chi tiết)
+  :Chọn một lịch hẹn;
+  |Hệ thống|
+  :Lấy lịch hẹn từ **appointments**;
+  if (Lịch hẹn thuộc khách?) then (không)
+    :Thông báo không tìm thấy;
+    stop
+  endif
+  :Lấy dịch vụ (**appointment_services**), hồ sơ khám\n(**medical_records**), đánh giá đã gửi (**service_reviews**);
+  :Hiển thị tiến độ dịch vụ, ghi chú khám, thanh toán,\nLý do hủy (lịch CANCELLED);
+  :Hiện nút Thanh toán online (online, chưa trả),\nĐánh giá (đã xong), Hủy lịch (BOOKED, chưa trả, chưa tới giờ);\ncuối khối "Dịch vụ trong lịch hẹn": Đặt lại lịch hẹn;
+  |Khách hàng|
+  if (Nhấn Đặt lại lịch hẹn?) then (không)
+    stop
+  endif
+else (Đặt lại từ danh sách)
+  :Nhấn Đặt lại lịch hẹn ở dòng lịch hẹn;
+  |Hệ thống|
+  :Tải chi tiết lịch hẹn (**appointments**,\n**appointment_services**) để lấy mã dịch vụ;
+endif
+|Hệ thống|
+if (Lịch hẹn còn dịch vụ?) then (không)
+  :Nhắc chọn dịch vụ mới, mở trang Dịch vụ;
+  stop
+endif
+:Mở /dat-lich?services=<mã dịch vụ>&petId=<mã bé>\n(Đặt cho bé khác: không gửi petId);
+:Form đặt lịch điền sẵn dịch vụ, bé cưng;\nngày, giờ, bác sĩ để trống (tiếp tục ở AD-2.14);
+stop
+@enduml
+
+
+@startuml AD-2.16b-HuyLichHen
+!include _style.iuml
+title Biểu đồ hoạt động: Khách hàng hủy lịch hẹn
+
+|Khách hàng|
+start
+:Chọn lịch hẹn, nhấn Hủy lịch;
+|Hệ thống|
+:Hiển thị hộp thoại nhập lý do hủy;
+|Khách hàng|
+:Nhập lý do và xác nhận;
+|Hệ thống|
+:Lấy lịch hẹn từ **appointments**;
+if (Lịch hẹn thuộc khách?) then (không)
+  :Thông báo lỗi không có quyền;
+  stop
+elseif (Còn BOOKED và chưa tới giờ hẹn?) then (không)
+  :Thông báo liên hệ phòng khám để hủy;
+  stop
+elseif (Có lý do, tối đa 400 ký tự?) then (không)
+  :Thông báo lỗi dữ liệu;
+  stop
+else (có)
+  :Cập nhật **appointments** CANCELLED, cancel_reason;
+  :Hủy giao dịch PENDING trong **payments**;
+  note right
+    Lịch CANCELLED không còn tính khi tìm giờ rảnh,
+    giờ của bác sĩ được trả lại.
+  end note
+  if (Lịch trả tại quầy hoặc đã thanh toán?) then (có)
+    :Thêm thông báo hủy cho bác sĩ và mọi y tá đang hoạt động\n(y tá lấy từ **users**) vào **notifications**, đẩy qua Socket.IO;
+    :Gửi email xác nhận hủy lịch cho khách;
+  else (không: lịch online chưa trả, chỉ giữ chỗ)
+    :Không báo ai, không gửi email;
+  endif
+  :Thông báo hủy thành công, cập nhật danh sách;
+endif
+stop
+@enduml
+
+
+@startuml AD-2.16c-DanhGiaDichVu
+!include _style.iuml
+title Biểu đồ hoạt động: Đánh giá dịch vụ sau khi khám
+
+|Khách hàng|
+start
+:Mở lịch hẹn đã hoàn thành (từ danh sách\nhoặc từ thông báo mời đánh giá);
+|Hệ thống|
+:Hiển thị form đánh giá cho từng dịch vụ;
+|Khách hàng|
+repeat
+  :Chọn số sao, nhập nhận xét và nhấn Gửi;
+  |Hệ thống|
+  :Lấy lịch hẹn (**appointments**) và dịch vụ\n(**appointment_services**);
+  if (Thuộc khách và COMPLETED?) then (không)
+    :Thông báo chỉ đánh giá được lịch đã khám xong;
+    stop
+  endif
+  :Kiểm tra sao trong 1-5, dịch vụ thuộc lịch hẹn,\nnhận xét tối đa 1.000 ký tự;
+  backward :Thông báo lỗi;
+repeat while (Dữ liệu hợp lệ?) is (không) not (có)
+repeat
+  :Lưu đánh giá một dịch vụ vào **service_reviews**\n(gửi lại thì sửa đánh giá cũ);
+repeat while (Còn dịch vụ được đánh giá?) is (còn) not (hết)
+:Đánh dấu đã đọc thông báo REVIEW_REQUEST\ntrong **notifications**;
+:Hiển thị lời cảm ơn;
+stop
+@enduml
+
+
+@startuml AD-2.16d-TheoDoiThongBao
+!include _style.iuml
+title Biểu đồ hoạt động: Theo dõi thông báo về lịch hẹn
+
+|Khách hàng|
+start
+note right
+  Thông báo được tạo khi đặt lịch tại quầy,
+  thanh toán xong, bị đổi lịch, bị hủy,
+  tự hủy do không đến, hoặc khám xong (mời đánh giá).
+  Admin duyệt lịch nghỉ của bác sĩ (diagram 12):
+  lịch trong buổi nghỉ bị hủy, lý do "Bác sĩ bận
+  việc đột xuất", khách nhận email và thông báo
+  APPOINTMENT_CANCELLED.
+end note
+:Mở trang có chuông thông báo;
+|Hệ thống|
+:Mỗi 20 giây lấy 20 thông báo mới nhất, số chưa đọc\n(**notifications**) và lịch hẹn của khách (**appointments**);
+:Bổ sung thông báo dựng từ lịch hẹn;
+|Khách hàng|
+:Nhấn chuông thông báo;
+|Hệ thống|
+if (Có thông báo?) then (không)
+  :Hiển thị trạng thái rỗng;
+  stop
+endif
+:Hiển thị danh sách, đánh dấu thông báo chưa đọc;
+|Khách hàng|
+:Chọn một thông báo hoặc nhấn\nĐánh dấu tất cả đã đọc;
+|Hệ thống|
+if (Thao tác?) then (Chọn một thông báo)
+  :Cập nhật is_read trong **notifications**\n(thông báo dựng từ lịch hẹn: lưu ở trình duyệt);
+  if (Thông báo gắn với lịch hẹn?) then (có)
+    :Mở chi tiết /lich-hen/<mã>: lấy **appointments**,\n**appointment_services**;
+    :Hiển thị chi tiết; lịch bị hủy (APPOINTMENT_CANCELLED)\nhiện Lý do hủy, ví dụ "Bác sĩ bận việc đột xuất";
+  else (không)
+  endif
+else (Đánh dấu tất cả)
+  :Cập nhật is_read mọi thông báo của khách\ntrong **notifications**;
+  :Xóa số đếm chưa đọc;
+endif
+stop
+@enduml

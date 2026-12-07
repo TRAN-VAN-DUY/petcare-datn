@@ -1,0 +1,83 @@
+' 22. Kiểm tra phiên đăng nhập và phân quyền ở mỗi yêu cầu
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/middlewares/auth.js (requireAuth, requireRole), AuthService.checkLogin,
+' backend/src/routes/index.js; giao diện: CustomerSiteGate (src/routes/__root.tsx), staffPortalPath (src/FE/hooks/useAuth.tsx)
+
+@startuml SD-22-KiemTraPhienPhanQuyen
+title Biểu đồ tuần tự: Kiểm tra phiên đăng nhập và phân quyền
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Người dùng" as ND
+boundary "Giao diện" as GD
+control "Kiểm tra phiên\n(requireAuth)" as KT
+control "Phân quyền\n(requireRole)" as PQ
+participant "Bộ nhớ đệm phiên\n(sessionCache, 60 giây)" as CACHE
+entity "session_tokens" as session_tokens
+entity "users" as users
+control "Controller,\nService" as CS
+
+ND -> GD : Mở một trang, chức năng
+GD -> GD : Kiểm tra vai trò theo trang
+alt Bác sĩ, Y tá mở trang của khách (mọi trang ngoài cổng riêng)
+  GD --> ND : Chuyển về /bac-si (Bác sĩ) hoặc /y-ta (Y tá)
+else Mở cổng riêng sai vai trò\n(/admin: ADMIN; /bac-si: DOCTOR; /y-ta: NURSE, ADMIN)
+  GD --> ND : Màn hình Không có quyền truy cập
+else Được mở trang
+  GD -> KT : Gửi yêu cầu kèm token\n(header Bearer, hoặc cookie sessionToken)
+  activate KT
+  KT -> KT : Kiểm tra có token, chữ ký và hạn của JWT
+  opt JWT hợp lệ
+    KT -> CACHE : Tìm người dùng theo token_hash (SHA-256)
+    alt Có trong bộ nhớ đệm, chưa quá 60 giây
+      CACHE --> KT : Người dùng
+    else Chưa có
+      KT -> session_tokens : Tìm phiên theo token_hash
+      session_tokens --> KT : Phiên (user_id, expires_at, is_deleted)
+      KT -> users : Tìm tài khoản theo user_id
+      users --> KT : Tài khoản (role, status)
+      note right of KT
+        Không có phiên, is_deleted = 1,
+        quá expires_at, hoặc status khác 'ACTIVE'
+        thì trả 401 ngay
+      end note
+      KT -> CACHE : Lưu người dùng theo token_hash
+    end
+  end
+
+  alt Không có token, JWT sai chữ ký / hết hạn,\nhoặc phiên, tài khoản không hợp lệ
+    KT --> GD : 401
+    deactivate KT
+    GD -> GD : Xóa token trong trình duyệt
+    GD --> ND : Về trạng thái chưa đăng nhập, mời đăng nhập lại
+  else Phiên hợp lệ
+    KT -> PQ : Yêu cầu kèm người dùng
+    activate PQ
+    alt role không nằm trong danh sách được phép của nhóm đường dẫn\n(/me: CUSTOMER, ADMIN; /doctor: DOCTOR; /staff: NURSE, ADMIN; /admin: ADMIN)
+      PQ --> GD : 403
+      GD --> ND : Thông báo không có quyền
+    else Được phép
+      PQ -> CS : Xử lý yêu cầu
+      deactivate PQ
+      activate CS
+      CS -> CS : Kiểm tra quyền sở hữu dữ liệu\n(thú cưng, lịch hẹn thuộc tài khoản đang đăng nhập;\nlịch hẹn thuộc bác sĩ)
+      alt Không thuộc người dùng
+        CS --> GD : 403 / 404
+        GD --> ND : Thông báo lỗi
+      else Hợp lệ
+        CS --> GD : Kết quả
+        GD --> ND : Hiển thị dữ liệu
+      end
+      deactivate CS
+    end
+  end
+end
+
+note across
+  /uploads/image chỉ cần đăng nhập (mọi vai trò). /chat/* dùng optionalAuth: phiên không hợp lệ thì coi là khách vãng lai, không trả 401.
+  Quản trị viên vừa là quản trị vừa là khách: gọi được /me/* với chính tài khoản của mình.
+end note
+@enduml

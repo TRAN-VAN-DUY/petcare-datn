@@ -1,0 +1,108 @@
+' 24. Tư vấn qua chatbot
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+' Theo backend/src/controllers/chatController.js, services/chatService.js (sendFromCustomer, botReply),
+' chatbotService.js (answer, generate), chatTools.js (toolsFor, runTool).
+' Công cụ của khách: getClinicInfo, searchServices, getServiceDetail, listDoctors, checkDoctorAvailability,
+' getMyAccountData (chỉ khách hàng). Bảng đọc kèm qua JOIN: service_categories, service_images, service_reviews,
+' appointment_services, favorites, notifications.
+
+@startuml SD-24-TuVanQuaChatbot
+title Biểu đồ tuần tự: Tư vấn qua chatbot
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng /\nkhách vãng lai" as KH
+boundary "Khung chat" as GD
+control "Điều khiển\nchat" as DC
+control "Chatbot" as CB
+participant "Google\nGemini" as AI
+control "Công cụ\nchatbot" as CT
+entity "conversations" as conversations
+entity "messages" as messages
+entity "posts" as posts
+entity "services" as services
+entity "users" as users
+entity "doctor_schedules" as doctor_schedules
+entity "doctor_leaves" as doctor_leaves
+entity "appointments" as appointments
+entity "pets" as pets
+entity "medical_records" as medical_records
+
+KH -> GD : Mở khung chat
+GD -> DC : POST /chat/conversations
+activate DC
+DC -> conversations : Tìm hội thoại chưa CLOSED theo user_id\nhoặc guest_key; chưa có thì tạo mới (BOT)
+DC -> messages : Đọc tin cũ
+DC --> GD : Hội thoại, tin nhắn, guestKey (khách vãng lai)
+deactivate DC
+
+KH -> GD : Nhập câu hỏi
+GD -> DC : POST /chat/conversations/:id/messages
+activate DC
+DC -> DC : Kiểm tra hội thoại thuộc người gọi,\ntin không trống, tối đa 2000 ký tự, chưa CLOSED
+DC -> messages : Lưu tin của khách (USER)
+group Chatbot trả lời
+  alt Có dấu hiệu cấp cứu (khó thở, co giật, ngộ độc...)
+    DC -> messages : Lưu tin BOT: gọi hotline hoặc đưa bé tới phòng khám ngay,\nkhông gọi Gemini
+  else Câu chào, cảm ơn, tạm biệt
+    DC -> messages : Lưu câu trả lời có sẵn (BOT), không gọi Gemini
+  else Câu hỏi khác
+    DC -> conversations : Đọc booking_draft (khách hàng đang đặt dở)
+    DC -> messages : Đọc 12 tin gần nhất
+    DC -> CB : answer(câu hỏi, lịch sử, người dùng, bản nháp)
+    activate CB
+    CB -> CT : toolsFor(vai trò)
+    CT --> CB : Công cụ được phép của vai trò
+    loop Tối đa MAX_TOOL_ROUNDS = 5 vòng
+      CB -> AI : generateContent(model, prompt hệ thống, lịch sử, công cụ)
+      note right of CB
+        Lỗi 503 / 429 / 404 hoặc quá thời gian chờ:
+        đổi sang model dự phòng, hết danh sách thì chờ
+        rồi thử thêm một vòng, không quá hạn chót
+        (2 × GEMINI_TIMEOUT_MS).
+      end note
+      AI --> CB : Câu trả lời chữ hoặc lời gọi công cụ
+      alt Không gọi công cụ
+        CB --> DC : { type: answer, text, serviceIds }
+      else Gọi startBooking / cancelAppointment (chỉ vai trò CUSTOMER có hai công cụ này)
+        CB --> DC : { type: booking / cancel }
+      else Gọi công cụ tra cứu
+        CB -> CT : runTool(người dùng, tên, tham số)
+        activate CT
+        CT -> CT : Kiểm tra lại vai trò được dùng công cụ
+        CT -> posts : getClinicInfo: thông báo đang hiện
+        CT -> services : searchServices, getServiceDetail
+        CT -> users : listDoctors
+        CT -> doctor_schedules : checkDoctorAvailability: giờ làm
+        CT -> doctor_leaves : Lịch nghỉ đã duyệt
+        CT -> appointments : Lịch đã đặt / lịch của khách
+        CT -> pets : getMyAccountData: bé của khách
+        CT -> medical_records : Hồ sơ khám của các bé
+        CT --> CB : { result } hoặc { error }
+        deactivate CT
+        CB -> CB : Thêm kết quả vào lịch sử, sang vòng sau
+      end
+    end
+    opt Hết 5 vòng vẫn gọi công cụ
+      CB --> DC : { type: answer, text: "Câu hỏi này cần tra cứu nhiều quá..." }
+    end
+    deactivate CB
+    alt Gemini lỗi hết các lần thử hoặc quá hạn chót
+      DC -> messages : Lưu "Trợ lý AI đang bận..." (meta.botUnavailable),\nhội thoại vẫn ở BOT
+    else type = answer
+      DC -> messages : Lưu câu trả lời (BOT, meta.serviceIds)
+    else type = booking
+      ref over DC : Đặt lịch qua chatbot (SD-23)
+    else type = cancel
+      ref over DC : Hủy lịch qua chatbot (SD-26)
+    end
+  end
+end
+DC -> messages : Đọc các tin mới từ tin của khách
+DC --> GD : Hội thoại, các tin mới
+deactivate DC
+GD --> KH : Hiển thị câu trả lời
+@enduml

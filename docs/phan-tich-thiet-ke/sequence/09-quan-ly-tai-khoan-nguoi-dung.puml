@@ -1,0 +1,135 @@
+' 2.25 Quản lý tài khoản người dùng (khách hàng)
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.25a-XemTaiKhoanNguoiDung
+title Biểu đồ tuần tự: Xem danh sách và chi tiết tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "users" as users
+entity "pets" as pets
+entity "appointments" as appointments
+entity "service_reviews" as service_reviews
+
+QTV -> GD : Mở trang Khách hàng, nhập từ khóa\n(tên, email, số điện thoại), chọn trạng thái
+GD -> DK : Lấy danh sách khách hàng (từ khóa, trạng thái)
+activate DK
+DK -> users : Tìm users có role = 'CUSTOMER'\ntheo full_name / email / phone và status
+users --> DK : Danh sách tài khoản
+group Số liệu tổng hợp (truy vấn con trong cùng câu lệnh)
+  DK -> pets : Đếm thú cưng theo owner_id
+  DK -> appointments : Đếm lịch hẹn, lần khám gần nhất,\ntổng tiền đã thanh toán (payment_status = 'PAID')
+  DK -> service_reviews : Đếm đánh giá đã viết
+end
+DK --> GD : Danh sách tài khoản kèm số liệu
+deactivate DK
+alt Danh sách rỗng
+  GD --> QTV : Thông báo không tìm thấy khách hàng
+else Có kết quả
+  GD --> QTV : Hiển thị bảng phân trang
+  QTV -> GD : Chọn một tài khoản (Chi tiết)
+  GD -> DK : Lấy chi tiết tài khoản (mã tài khoản)
+  activate DK
+  DK -> users : Lấy users theo id
+  users --> DK : Tài khoản
+  alt Không tìm thấy hoặc role khác 'CUSTOMER'
+    DK --> GD : Lỗi không tìm thấy tài khoản
+    GD --> QTV : Thông báo lỗi, nút Thử lại
+  else Là khách hàng
+    DK -> users : Lấy số liệu tổng hợp của tài khoản\n(như danh sách, tìm theo email)
+    users --> DK : Số liệu
+    DK -> pets : Lấy pets theo owner_id
+    pets --> DK : Danh sách thú cưng
+    DK -> appointments : Lấy 20 appointments gần nhất theo user_id
+    appointments --> DK : Danh sách lịch hẹn
+    DK --> GD : Chi tiết tài khoản
+    GD --> QTV : Hiển thị thông tin, bé cưng, lịch hẹn\n(trạng thái rỗng nếu chưa có)
+  end
+  deactivate DK
+end
+@enduml
+
+
+@startuml SD-2.25b-CapNhatTaiKhoanNguoiDung
+title Biểu đồ tuần tự: Cập nhật thông tin tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "users" as users
+participant "Bộ nhớ đệm\nphiên đăng nhập" as CACHE
+
+QTV -> GD : Chọn tài khoản, sửa họ tên, số điện thoại,\nđịa chỉ, ảnh đại diện và nhấn Lưu
+GD -> DK : Cập nhật tài khoản (mã, thông tin mới)
+activate DK
+DK -> users : Lấy users theo id
+users --> DK : Tài khoản
+alt Không tìm thấy hoặc role khác 'CUSTOMER'
+  DK --> GD : Lỗi không tìm thấy tài khoản
+  GD --> QTV : Thông báo lỗi
+else Họ tên trống hoặc số điện thoại sai định dạng
+  DK --> GD : Lỗi dữ liệu
+  GD --> QTV : Thông báo lỗi tại trường tương ứng
+else Hợp lệ
+  DK -> users : Cập nhật full_name, phone, address, avatar_url
+  DK -> CACHE : Xóa thông tin tài khoản đã lưu tạm
+  DK -> users : Đọc lại tài khoản
+  users --> DK : Tài khoản đã cập nhật
+  DK --> GD : Cập nhật thành công
+  GD --> QTV : Thông báo thành công, làm mới danh sách
+end
+deactivate DK
+@enduml
+
+
+@startuml SD-2.25c-KhoaMoKhoaTaiKhoan
+title Biểu đồ tuần tự: Khóa / mở khóa tài khoản người dùng
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Quản trị viên" as QTV
+boundary "Giao diện quản lý\ntài khoản người dùng" as GD
+control "Điều khiển\ntài khoản" as DK
+entity "users" as users
+entity "session_tokens" as session_tokens
+participant "Bộ nhớ đệm\nphiên đăng nhập" as CACHE
+
+QTV -> GD : Mở chi tiết khách, nhấn Khóa (hoặc Mở khóa)
+GD --> QTV : Khung xác nhận, nêu hệ quả\n(khóa thì khách bị đăng xuất ngay)
+QTV -> GD : Xác nhận
+GD -> DK : Đổi trạng thái tài khoản (mã, ACTIVE / LOCKED)
+activate DK
+DK -> users : Lấy users theo id
+users --> DK : Tài khoản
+alt Không tìm thấy hoặc role khác 'CUSTOMER'
+  DK --> GD : Lỗi không tìm thấy tài khoản
+  GD --> QTV : Thông báo lỗi
+else Là khách hàng
+  DK -> users : Cập nhật users.status
+  opt Khóa tài khoản (LOCKED)
+    DK -> session_tokens : Lấy token_hash các phiên còn hiệu lực
+    session_tokens --> DK : Danh sách phiên
+    DK -> CACHE : Xóa các phiên khỏi bộ nhớ đệm
+    DK -> session_tokens : Cập nhật is_deleted = 1\ncho mọi phiên của tài khoản
+  end
+  DK -> users : Đọc lại tài khoản
+  users --> DK : Tài khoản đã cập nhật
+  DK --> GD : Đã khóa / đã mở khóa
+  GD --> QTV : Thông báo thành công,\nlàm mới chi tiết và danh sách
+end
+deactivate DK
+@enduml

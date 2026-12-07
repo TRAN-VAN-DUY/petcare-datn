@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 624" width="760" height="624" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="760" height="624" fill="#FFFFFF"/>
+  <text x="24" y="34" font-size="16" font-weight="700" fill="#0D1A17">Hình 3. Kiến trúc phân lớp: mỗi lớp chỉ gọi lớp ngay bên dưới</text>
+
+  <!-- Khung Frontend -->
+  <rect x="24" y="56" width="336" height="472" rx="8" fill="#F5F8FF" stroke="#3B6FD8" stroke-width="1.5"/>
+  <text x="40" y="78" font-weight="700" fill="#0D1A17">Frontend (ReactJS + TypeScript)</text>
+  <g fill="#FFFFFF" stroke="#3B6FD8" stroke-width="1.25">
+    <rect x="40" y="88" width="304" height="88" rx="8"/>
+    <rect x="40" y="200" width="304" height="88" rx="8"/>
+    <rect x="40" y="312" width="304" height="88" rx="8"/>
+    <rect x="40" y="424" width="304" height="88" rx="8"/>
+  </g>
+
+  <!-- Khung Backend -->
+  <rect x="400" y="56" width="336" height="472" rx="8" fill="#F1FAF6" stroke="#0C8E6C" stroke-width="1.5"/>
+  <text x="416" y="78" font-weight="700" fill="#0D1A17">Backend (Node.js + Express)</text>
+  <g fill="#FFFFFF" stroke="#0C8E6C" stroke-width="1.25">
+    <rect x="416" y="88" width="304" height="88" rx="8"/>
+    <rect x="416" y="200" width="304" height="88" rx="8"/>
+    <rect x="416" y="312" width="304" height="88" rx="8"/>
+    <rect x="416" y="424" width="304" height="88" rx="8"/>
+  </g>
+
+  <!-- Mũi tên trong từng cột và giữa hai bên -->
+  <g fill="none" stroke="#475569" stroke-width="1.4">
+    <path d="M192 176V198" marker-end="url(#a)"/>
+    <path d="M192 288V310" marker-end="url(#a)"/>
+    <path d="M192 400V422" marker-end="url(#a)"/>
+    <path d="M568 176V198" marker-end="url(#a)"/>
+    <path d="M568 288V310" marker-end="url(#a)"/>
+    <path d="M568 400V422" marker-end="url(#a)"/>
+    <path d="M568 512V542" marker-end="url(#a)"/>
+    <path d="M344 468H392V132H414" marker-end="url(#a)"/>
+  </g>
+  <text x="0" y="0" transform="translate(384 300) rotate(-90)" text-anchor="middle" font-size="11.5" fill="#475569">Gọi REST API (HTTP, JSON)</text>
+
+  <!-- Nội dung lớp Frontend -->
+  <g fill="#0D1A17">
+    <text x="56" y="112" font-weight="600">1. Lớp Trang</text>
+    <text x="56" y="128" font-size="11.5" fill="#3B6FD8">src/routes/</text>
+    <text x="56" y="146" font-size="11.5" fill="#475569">Khai báo route, thẻ head, kiểm tra quyền</text>
+    <text x="56" y="162" font-size="11.5" fill="#475569">Ghép component; không gọi API trực tiếp</text>
+
+    <text x="56" y="224" font-weight="600">2. Lớp Giao diện</text>
+    <text x="56" y="240" font-size="11.5" fill="#3B6FD8">src/FE/components/</text>
+    <text x="56" y="258" font-size="11.5" fill="#475569">Hiển thị, nhận thao tác của người dùng</text>
+    <text x="56" y="274" font-size="11.5" fill="#475569">Trạng thái tải, rỗng, lỗi; thông báo</text>
+
+    <text x="56" y="336" font-weight="600">3. Lớp Logic</text>
+    <text x="56" y="352" font-size="11.5" fill="#3B6FD8">src/FE/hooks/</text>
+    <text x="56" y="370" font-size="11.5" fill="#475569">TanStack Query: cache, làm mới dữ liệu</text>
+    <text x="56" y="386" font-size="11.5" fill="#475569">Phiên đăng nhập (useAuth), yêu thích</text>
+
+    <text x="56" y="448" font-weight="600">4. Lớp Dữ liệu</text>
+    <text x="56" y="464" font-size="11.5" fill="#3B6FD8">src/FE/services/</text>
+    <text x="56" y="482" font-size="11.5" fill="#475569">Mỗi hàm ứng với một API, có kiểu dữ liệu</text>
+    <text x="56" y="498" font-size="11.5" fill="#475569">http-client: gắn token, chuyển đổi lỗi</text>
+  </g>
+
+  <!-- Nội dung lớp Backend -->
+  <g fill="#0D1A17">
+    <text x="432" y="112" font-weight="600">1. Routes + Middleware</text>
+    <text x="432" y="128" font-size="11.5" fill="#0C8E6C">backend/src/routes, middlewares</text>
+    <text x="432" y="146" font-size="11.5" fill="#475569">Khai báo đường dẫn /api/...</text>
+    <text x="432" y="162" font-size="11.5" fill="#475569">Kiểm tra phiên JWT, phân quyền vai trò</text>
+
+    <text x="432" y="224" font-weight="600">2. Controller</text>
+    <text x="432" y="240" font-size="11.5" fill="#0C8E6C">backend/src/controllers</text>
+    <text x="432" y="258" font-size="11.5" fill="#475569">Đọc params, query, body, người dùng</text>
+    <text x="432" y="274" font-size="11.5" fill="#475569">Trả JSON { status, message, data }</text>
+
+    <text x="432" y="336" font-weight="600">3. Service</text>
+    <text x="432" y="352" font-size="11.5" fill="#0C8E6C">backend/src/services</text>
+    <text x="432" y="370" font-size="11.5" fill="#475569">Nghiệp vụ: đặt lịch, thanh toán, chat</text>
+    <text x="432" y="386" font-size="11.5" fill="#475569">Kiểm tra dữ liệu, quyền sở hữu, gửi email</text>
+
+    <text x="432" y="448" font-weight="600">4. Model</text>
+    <text x="432" y="464" font-size="11.5" fill="#0C8E6C">backend/src/models</text>
+    <text x="432" y="482" font-size="11.5" fill="#475569">Chỉ chứa câu lệnh SQL (mysql2)</text>
+    <text x="432" y="498" font-size="11.5" fill="#475569">Mỗi nhóm bảng chính một model</text>
+  </g>
+
+  <!-- Dùng chung phía Frontend -->
+  <rect x="24" y="544" width="336" height="56" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.25" stroke-dasharray="4 3"/>
+  <text x="192" y="568" text-anchor="middle" font-weight="600" fill="#0D1A17">Dùng chung cho mọi lớp</text>
+  <text x="192" y="585" text-anchor="middle" font-size="11.5" fill="#475569">src/FE/types (kiểu dữ liệu) · src/FE/lib (định dạng, lỗi)</text>
+
+  <!-- CSDL -->
+  <rect x="400" y="544" width="336" height="56" rx="8" fill="#FFF6E8" stroke="#C27C0E" stroke-width="1.5"/>
+  <text x="568" y="568" text-anchor="middle" font-weight="600" fill="#0D1A17">Cơ sở dữ liệu MySQL</text>
+  <text x="568" y="585" text-anchor="middle" font-size="11.5" fill="#475569">18 bảng, truy cập qua giao dịch (transaction)</text>
+</svg>

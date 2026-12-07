@@ -39,7 +39,7 @@ const socket = io('<địa chỉ backend>', { withCredentials: true, auth: { tok
 | --- | --- | --- |
 | \`notification:new\` | chính chủ tài khoản | một dòng thông báo (chuông), ví dụ mời đánh giá khi lịch hẹn hoàn thành |
 | \`chat:message\` | người trong phòng hội thoại | tin nhắn mới |
-| \`chat:conversation\` | phòng hội thoại và nhân viên | trạng thái hội thoại thay đổi (chờ nhân viên, đang tư vấn, đã đóng) |
+| \`chat:conversation\` | người trong phòng hội thoại | trạng thái hội thoại thay đổi (đã đóng) |
 
 Client gửi \`conversation:join\` (id, ack) để vào phòng hội thoại và \`conversation:leave\` (id) để rời.
 
@@ -61,16 +61,16 @@ const body = (properties, required = [], example) => ({
   required: true,
   content: { 'application/json': { schema: { type: 'object', ...(required.length ? { required } : {}), properties }, ...(example ? { example } : {}) } },
 });
-// Bộ lọc lịch sử hội thoại (khách và y tá/admin dùng chung).
+// Bộ lọc lịch sử hội thoại của khách.
 const CHAT_HISTORY_FILTERS = [
-  q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] }),
-  q('keyword', 'Tìm theo tên, email, số điện thoại của khách hoặc nội dung tin nhắn'),
+  q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'CLOSED'] }),
+  q('keyword', 'Tìm theo nội dung tin nhắn'),
   q('from', 'Tạo từ ngày', { type: 'string', format: 'date' }),
   q('to', 'Tạo đến ngày', { type: 'string', format: 'date' }),
   q('page', 'Trang, bắt đầu từ 1', { type: 'integer', default: 1 }),
   q('pageSize', 'Số dòng mỗi trang (tối đa 100)', { type: 'integer', default: 20 }),
 ];
-const ROLE_NOTE = { CUSTOMER: 'Khách (CUSTOMER)', DOCTOR: 'Bác sĩ (DOCTOR)', STAFF: 'Y tá hoặc Admin', ADMIN: 'Admin' };
+const ROLE_NOTE = { CUSTOMER: 'Khách (CUSTOMER) hoặc Admin', DOCTOR: 'Bác sĩ (DOCTOR)', STAFF: 'Y tá hoặc Admin', ADMIN: 'Admin' };
 
 // op: một API. auth: undefined (không cần), 'optional', 'login' hoặc vai trò trong ROLE_NOTE.
 function op(tag, summary, { description = '', params, requestBody, auth, data, responses = {} } = {}) {
@@ -150,6 +150,13 @@ const paths = {
     }),
   },
   '/services/{id}': { get: op('Công khai', 'Chi tiết dịch vụ', { params: [idPath()], data: ref('Service'), responses: { 404: err('Không tìm thấy dịch vụ') } }) },
+  '/services/{id}/often-with': {
+    get: op('Công khai', 'Dịch vụ thường được đặt kèm', {
+      description: 'Các dịch vụ hay nằm chung một lịch hẹn (không tính lịch đã hủy) với dịch vụ này, xếp theo số lịch hẹn chung (together_count). Mảng rỗng nếu chưa có dữ liệu.',
+      params: [idPath()],
+      responses: { 404: err('Không tìm thấy dịch vụ') },
+    }),
+  },
   '/services/{id}/reviews': {
     get: op('Công khai', 'Đánh giá của một dịch vụ', {
       description: 'Điểm trung bình, số lượt theo từng mức sao (luôn tính trên toàn bộ) và danh sách nhận xét đã lọc, sắp xếp (không gồm nhận xét bị Admin ẩn). total: số nhận xét khớp bộ lọc.',
@@ -198,6 +205,11 @@ const paths = {
 
   // ---------- Chat ----------
   '/chat/conversations': {
+    get: op('Chat', 'Lịch sử chat của chính người gọi', {
+      auth: 'optional',
+      description: 'Các cuộc trò chuyện (có ít nhất một tin) của tài khoản đang đăng nhập, hoặc của khách vãng lai theo header `X-Guest-Key`, mới nhất trước. Mỗi mục có `title` (câu đầu tiên khách gõ), `last_message`, `message_count`.',
+      params: [{ name: 'X-Guest-Key', in: 'header', schema: { type: 'string', format: 'uuid' }, description: 'Mã khách vãng lai' }],
+    }),
     post: op('Chat', 'Mở hội thoại (lấy hội thoại đang mở hoặc tạo mới)', {
       auth: 'optional',
       description: 'Khách vãng lai: lưu `data.guestKey` và gửi header `X-Guest-Key` ở các lần sau.',
@@ -206,9 +218,14 @@ const paths = {
     }),
   },
   '/chat/conversations/{id}/messages': {
+    get: op('Chat', 'Xem lại tin nhắn của một cuộc trò chuyện', {
+      auth: 'optional',
+      description: 'Cuộc trò chuyện phải thuộc về người gọi (tài khoản hoặc mã khách vãng lai), nếu không trả 403.',
+      params: [idPath('id', 'Mã hội thoại')],
+    }),
     post: op('Chat', 'Khách gửi tin nhắn', {
       auth: 'optional',
-      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Khách cần tư vấn chuyên sâu thì chuyển sang chờ nhân viên. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',
+      description: 'Hội thoại ở trạng thái BOT thì chatbot Gemini trả lời bằng function calling: Gemini chọn công cụ tra dữ liệu theo vai trò người chat (khách vãng lai, khách hàng, bác sĩ, y tá, admin), server chạy truy vấn với quyền của phiên đăng nhập. Phòng khám không có nhân viên chat: câu hỏi về triệu chứng, thuốc, khiếu nại thì bot khuyên gọi hotline hoặc đặt lịch khám; tin có dấu hiệu cấp cứu thì bot trả hotline ngay. Gemini lỗi hoặc quá tải (đã thử lại tối đa 3 lần) thì bot báo thử lại sau, hội thoại vẫn ở chế độ bot.',
       params: [idPath('id', 'Mã hội thoại')],
       requestBody: body({ content: { type: 'string' } }, ['content'], { content: 'Tiêm phòng dại giá bao nhiêu?' }),
       data: { type: 'object', properties: { conversation: ref('Conversation'), messages: arr(ref('Message')) } },
@@ -265,14 +282,6 @@ const paths = {
         },
       },
       responses: { 409: err('Đang xử lý thao tác trước') },
-    }),
-  },
-  '/chat/conversations/{id}/request-staff': {
-    post: op('Chat', 'Yêu cầu gặp nhân viên', {
-      auth: 'optional',
-      description: 'Khách vãng lai phải gửi kèm họ tên và số điện thoại.',
-      params: [idPath('id', 'Mã hội thoại')],
-      requestBody: body({ guestName: { type: 'string' }, guestPhone: { type: 'string' } }),
     }),
   },
   '/chat/conversations/{id}/close': { post: op('Chat', 'Khách kết thúc hội thoại', { auth: 'optional', params: [idPath('id', 'Mã hội thoại')] }) },
@@ -349,12 +358,15 @@ const paths = {
     }),
   },
   '/me/appointments/{id}/cancel': {
-    post: op('Khách', 'Hủy lịch hẹn kèm lý do', {
+    post: op('Khách', 'Khách tự hủy lịch hẹn', {
       auth: 'CUSTOMER',
-      description: 'Chỉ hủy được lịch đang BOOKED (chưa check-in). Lý do bắt buộc, tối đa 500 ký tự; lưu vào cancel_reason dạng "Khách hủy: <lý do>" và gửi email xác nhận. '
-        + 'Ngoài ra hệ thống tự hủy lịch BOOKED quá 15 phút sau giờ hẹn mà chưa check-in (AUTO_CANCEL_MINUTES), kèm thông báo chuông loại APPOINTMENT_CANCELLED.',
-      params: [idPath()], requestBody: body({ reason: { type: 'string', example: 'Bé đã khỏe, không cần khám nữa' } }, ['reason']),
-      data: ref('AppointmentDetail'),
+      description: 'Dùng ở mục Lịch hẹn của tôi. Lý do bắt buộc (tối đa 400 ký tự), lưu vào cancel_reason dạng "Khách hủy: <lý do>" để admin xem. '
+        + 'Đóng mã QR khi chưa trả tiền thì gọi DELETE /me/appointments/{id}, không cần lý do. '
+        + 'Chỉ lịch chưa check-in (BOOKED) và chưa tới giờ hẹn. Lịch đã thanh toán vẫn hủy được, phòng khám liên hệ hoàn tiền. '
+        + 'Lịch thật sự đã đặt (tại quầy hoặc online đã trả tiền) thì báo bác sĩ và gửi email xác nhận hủy. '
+        + 'Lưu ý: lịch chưa check-in quá 15 phút so với giờ hẹn sẽ được hệ thống tự hủy.',
+      params: [idPath()],
+      requestBody: body({ reason: { type: 'string', maxLength: 400, example: 'Bé đã khỏe, không cần khám nữa' } }, ['reason']),
     }),
   },
   '/me/appointments/{id}/payment-qr': {
@@ -478,26 +490,16 @@ const paths = {
       data: arr(ref('MedicalRecord')),
     }),
   },
-  '/staff/chats': {
-    get: op('Y tá', 'Danh sách hội thoại', {
-      auth: 'STAFF', params: [q('status', 'Trạng thái', { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] })], data: arr(ref('Conversation')),
+  '/staff/notifications': {
+    get: op('Y tá', 'Thông báo (chuông): lịch hẹn bị hủy do khách tự hủy hoặc khách không đến', {
+      auth: 'STAFF',
+      data: { type: 'object', properties: { items: arr(ref('Notification')), unread: { type: 'integer' } } },
     }),
   },
-  '/staff/chats/history': {
-    get: op('Y tá', 'Lịch sử mọi cuộc trò chuyện (lọc, phân trang)', {
-      auth: 'STAFF', params: [...CHAT_HISTORY_FILTERS, q('staffId', 'Nhân viên đã nhận hội thoại', { type: 'integer' })], data: ref('ConversationPage'),
-    }),
+  '/staff/notifications/read-all': { put: op('Y tá', 'Đánh dấu đã đọc tất cả', { auth: 'STAFF' }) },
+  '/staff/notifications/{id}/read': {
+    put: op('Y tá', 'Đánh dấu một thông báo đã đọc', { auth: 'STAFF', params: [idPath()], data: { type: 'object', properties: { unread: { type: 'integer' } } } }),
   },
-  '/staff/chats/{id}': {
-    get: op('Y tá', 'Chi tiết một cuộc trò chuyện (kèm toàn bộ tin nhắn)', { auth: 'STAFF', params: [idPath()], data: ref('ConversationDetail'), responses: { 404: err('Không tìm thấy') } }),
-  },
-  '/staff/chats/{id}/messages': {
-    get: op('Y tá', 'Toàn bộ tin nhắn của hội thoại (cả phần chat với bot)', { auth: 'STAFF', params: [idPath()], data: arr(ref('Message')) }),
-    post: op('Y tá', 'Nhân viên gửi tin nhắn', { auth: 'STAFF', params: [idPath()], requestBody: body({ content: { type: 'string' } }, ['content']) }),
-  },
-  '/staff/chats/{id}/claim': { post: op('Y tá', 'Nhận hội thoại đang chờ', { auth: 'STAFF', params: [idPath()], responses: { 409: err('Đã có người nhận') } }) },
-  '/staff/chats/{id}/close': { post: op('Y tá', 'Kết thúc hội thoại', { auth: 'STAFF', params: [idPath()] }) },
-  '/staff/chats/{id}/return-bot': { post: op('Y tá', 'Trả hội thoại lại cho chatbot', { auth: 'STAFF', params: [idPath()] }) },
 
   // ---------- Admin ----------
   '/admin/customers': {
@@ -560,7 +562,7 @@ const paths = {
       description: 'Trả 409 kèm danh sách nếu lịch hẹn sắp tới của khách nằm ngoài lịch làm mới (bỏ ngày làm hoặc rút ngắn giờ).',
       responses: { 409: err('Còn lịch hẹn của khách nằm ngoài lịch làm mới') },
       requestBody: body(
-        { days: arr({ type: 'object', properties: { weekday: { type: 'integer', minimum: 1, maximum: 7, description: '1 = thứ Hai' }, startTime: { type: 'string', example: '08:00' }, endTime: { type: 'string', example: '16:00' } } }) },
+        { days: arr({ type: 'object', properties: { weekday: { type: 'integer', minimum: 1, maximum: 7, description: '1 = thứ Hai' }, startTime: { type: 'string', example: '08:00' }, endTime: { type: 'string', example: '17:00' } } }) },
         ['days'],
       ),
     }),
@@ -634,12 +636,17 @@ const paths = {
   '/admin/reviews': {
     get: op('Admin', 'Tất cả đánh giá', {
       auth: 'ADMIN',
-      params: [q('serviceId', 'Dịch vụ', { type: 'integer' }), q('rating', 'Số sao', { type: 'integer', minimum: 1, maximum: 5 }), q('status', 'Trạng thái', { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }), q('keyword', 'Tên, email khách hoặc nội dung')],
+      params: [q('serviceId', 'Dịch vụ', { type: 'integer' }), q('rating', 'Số sao', { type: 'integer', minimum: 1, maximum: 5 }), q('status', 'Trạng thái', { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }), q('replied', '1: đã phản hồi, 0: chưa phản hồi', { type: 'string', enum: ['0', '1'] }), q('keyword', 'Tên, email khách hoặc nội dung')],
       data: arr(ref('Review')),
     }),
   },
   '/admin/reviews/{id}/status': {
     put: op('Admin', 'Ẩn hoặc hiện lại đánh giá', { auth: 'ADMIN', params: [idPath()], requestBody: body({ status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] } }, ['status']), data: ref('Review') }),
+  },
+  '/admin/reviews/{id}/reply': {
+    put: op('Admin', 'Phản hồi công khai dưới đánh giá (gửi rỗng để xóa phản hồi)', {
+      auth: 'ADMIN', params: [idPath()], requestBody: body({ reply: { type: 'string', maxLength: 1000 } }), data: ref('Review'),
+    }),
   },
   '/admin/posts': {
     get: op('Admin', 'Tất cả bài viết (kể cả nháp, hẹn giờ, hết hạn)', { auth: 'ADMIN', data: arr(ref('Post')) }),
@@ -700,6 +707,8 @@ const schemas = {
       id: { type: 'integer' }, category_id: { type: 'integer' }, category_name: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
       process_steps: { type: 'string', nullable: true, description: 'Quy trình thực hiện, mỗi bước một dòng' },
       preparation_notes: { type: 'string', nullable: true, description: 'Lưu ý trước khi đến (nhịn ăn, mang sổ tiêm, sẽ cân, lấy máu...), mỗi ý một dòng' },
+      aftercare_notes: { type: 'string', nullable: true, description: 'Chăm sóc tại nhà sau khi làm dịch vụ, mỗi ý một dòng' },
+      target_species: { type: 'string', enum: ['ALL', 'Chó', 'Mèo'], description: 'Loài áp dụng' },
       price: { type: 'integer', example: 150000 }, duration_minutes: { type: 'integer', example: 30 }, image_url: { type: 'string' },
       is_featured: { type: 'integer', enum: [0, 1] }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
       rating_avg: { type: 'string', nullable: true, example: '4.4', description: 'Điểm trung bình (chuỗi số thập phân)' }, rating_count: { type: 'integer', example: 20 },
@@ -767,17 +776,25 @@ const schemas = {
   },
   ReviewSummary: {
     type: 'object',
-    properties: { average: { type: 'number', nullable: true, example: 4.4 }, count: { type: 'integer' }, distribution: { type: 'object', example: { 1: 0, 2: 1, 3: 2, 4: 6, 5: 11 } } },
+    properties: {
+      average: { type: 'number', nullable: true, example: 4.4 }, count: { type: 'integer' }, distribution: { type: 'object', example: { 1: 0, 2: 1, 3: 2, 4: 6, 5: 11 } },
+      withComment: { type: 'integer', description: 'Số đánh giá có nhận xét' },
+      satisfiedPercent: { type: 'integer', nullable: true, example: 85, description: 'Tỉ lệ đánh giá 4–5 sao (%)' },
+    },
   },
   PublicReview: {
     type: 'object',
     properties: {
-      id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' }, customer_name: { type: 'string' }, customer_avatar: { type: 'string' },
-      pet_name: { type: 'string' }, pet_species: { type: 'string' }, rating: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', nullable: true }, created_at: datetime, updated_at: datetime,
+      id: { type: 'integer' }, service_id: { type: 'integer' }, service_name: { type: 'string' },
+      customer_name: { type: 'string', description: 'Công khai: tên rút gọn (Nguyễn T. Hoa)' }, customer_avatar: { type: 'string' },
+      pet_name: { type: 'string' }, pet_species: { type: 'string' }, doctor_name: { type: 'string', description: 'Bác sĩ thực hiện lịch hẹn' },
+      rating: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', nullable: true },
+      reply: { type: 'string', nullable: true, description: 'Phản hồi của phòng khám' }, replied_at: { ...datetime, nullable: true },
+      created_at: datetime, updated_at: datetime,
     },
   },
   Review: {
-    allOf: [ref('PublicReview'), { type: 'object', properties: { appointment_id: { type: 'integer' }, user_id: { type: 'integer' }, customer_email: { type: 'string' }, status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] } } }],
+    allOf: [ref('PublicReview'), { type: 'object', properties: { appointment_id: { type: 'integer' }, user_id: { type: 'integer' }, customer_email: { type: 'string' }, status: { type: 'string', enum: ['VISIBLE', 'HIDDEN'] }, replied_by: { type: 'integer', nullable: true }, replied_by_name: { type: 'string', nullable: true } } }],
   },
   Post: {
     type: 'object',
@@ -798,14 +815,13 @@ const schemas = {
   Conversation: {
     type: 'object',
     properties: {
-      id: { type: 'integer' }, user_id: { type: 'integer', nullable: true }, status: { type: 'string', enum: ['BOT', 'WAITING_STAFF', 'WITH_STAFF', 'CLOSED'] },
-      handover_reason: { type: 'string', nullable: true }, staff_id: { type: 'integer', nullable: true }, guest_name: { type: 'string', nullable: true },
+      id: { type: 'integer' }, user_id: { type: 'integer', nullable: true }, status: { type: 'string', enum: ['BOT', 'CLOSED'] },
       booking_draft: { type: 'object', nullable: true, description: 'Lịch đang đặt dở qua chatbot: step, serviceIds, petId, date, startTime, doctorId, paymentMethod, appointmentId' },
     },
   },
   Message: {
     type: 'object',
-    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'STAFF', 'SYSTEM'] }, content: { type: 'string' },
+    properties: { id: { type: 'integer' }, conversation_id: { type: 'integer' }, sender_type: { type: 'string', enum: ['USER', 'BOT', 'SYSTEM'] }, content: { type: 'string' },
       meta: { type: 'object', nullable: true, description: 'Dữ liệu kèm theo. meta.type: loại thẻ đặt lịch cần vẽ (xem API /chat/conversations/{id}/actions)' }, created_at: datetime },
   },
   ConversationHistoryItem: {
@@ -815,7 +831,6 @@ const schemas = {
         type: 'object',
         properties: {
           customer_name: { type: 'string', nullable: true }, customer_email: { type: 'string', nullable: true }, customer_phone: { type: 'string', nullable: true },
-          guest_phone: { type: 'string', nullable: true }, assigned_staff_id: { type: 'integer', nullable: true }, staff_name: { type: 'string', nullable: true },
           message_count: { type: 'integer' }, last_message: { type: 'string', nullable: true }, last_message_at: { ...datetime, nullable: true },
           created_at: datetime, updated_at: datetime, closed_at: { ...datetime, nullable: true },
         },
@@ -851,6 +866,7 @@ export function buildOpenApi() {
           {
             name: { type: 'string' }, categoryId: { type: 'integer' }, description: { type: 'string' },
             processSteps: { type: 'string', description: 'Mỗi bước một dòng' }, preparationNotes: { type: 'string', description: 'Mỗi ý một dòng' },
+            aftercareNotes: { type: 'string', description: 'Mỗi ý một dòng' }, targetSpecies: { type: 'string', enum: ['ALL', 'Chó', 'Mèo'] },
             price: { type: 'integer' }, durationMinutes: { type: 'integer', maximum: 480 },
             imageUrl: { type: 'string' }, isFeatured: { type: 'boolean' }, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
             gallery: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'Ảnh phụ theo thứ tự hiển thị; gửi thì thay toàn bộ, không gửi thì giữ nguyên' },

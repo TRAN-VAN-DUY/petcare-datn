@@ -1,0 +1,130 @@
+' 2.15 Thanh toán online
+' Mức phân tích thiết kế: Actor - Boundary - Control - Entity
+
+@startuml SD-2.15-ThanhToanOnline
+title Biểu đồ tuần tự: Thanh toán online
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+autonumber
+
+actor "Khách hàng" as KH
+boundary "Giao diện\nthanh toán" as GD
+control "Điều khiển\nthanh toán" as DK
+entity "appointments" as appointments
+entity "appointment_services" as appointment_services
+entity "payments" as payments
+entity "notifications" as notifications
+participant "Cổng thanh toán\n(SePay / payOS)" as CTT
+participant "Dịch vụ email" as MAIL
+participant "Socket.IO" as SIO
+participant "Bộ quét định kỳ\n(mỗi 60 giây)" as SCH
+
+note over KH, GD
+  Bắt đầu ngay sau khi đặt lịch (SD-2.14),
+  hoặc khi khách nhấn Thanh toán online trên một lịch hẹn
+  chưa thanh toán trong mục Lịch hẹn của tôi.
+end note
+
+GD -> DK : Tạo mã QR (mã lịch hẹn)
+activate DK
+DK -> appointments : Lấy lịch hẹn
+appointments --> DK : Lịch hẹn, total_amount
+alt Không thuộc khách, chọn trả tại quầy, đã hủy hoặc đã thanh toán
+  DK --> GD : Lỗi
+  GD --> KH : Thông báo lỗi
+else Hợp lệ
+  DK -> payments : Tìm giao dịch PENDING mới nhất của lịch hẹn
+  payments --> DK : Giao dịch (hoặc không có)
+  alt Có giao dịch PENDING cùng phương thức, cùng số tiền
+    DK -> DK : Dùng lại mã QR đã lưu (qr_code)
+  else Chưa có
+    DK -> payments : Hủy các giao dịch PENDING cũ (CANCELLED)
+    alt SePay
+      DK -> DK : Dựng ảnh VietQR (số tài khoản, số tiền,\nnội dung TC{mã lịch hẹn})
+    else payOS
+      DK -> CTT : Tạo yêu cầu thanh toán (order_code, số tiền, nội dung)
+      CTT --> DK : Mã QR, đường dẫn thanh toán
+    end
+    DK -> payments : Thêm giao dịch (ONLINE, PENDING, order_code, amount, qr_code)
+  end
+  DK --> GD : Mã QR, số tiền, thông tin chuyển khoản
+  GD --> KH : Hiển thị mã QR
+end
+deactivate DK
+
+alt Khách chuyển khoản
+  KH -> CTT : Quét mã QR và chuyển khoản
+  CTT -> DK : Webhook báo tiền vào
+  activate DK
+  DK -> DK : Kiểm tra Apikey (SePay) hoặc chữ ký HMAC (payOS)
+  DK -> payments : SePay: tìm giao dịch PENDING mới nhất theo nội dung TC{mã}\npayOS: tìm giao dịch theo order_code
+  opt Có giao dịch và số tiền khớp
+    DK -> payments : Cập nhật PAID, reference, paid_at (chỉ khi đang PENDING)
+    opt Giao dịch vừa chuyển sang PAID
+      DK -> appointments : Cập nhật payment_status = PAID\n(chỉ khi UNPAID và chưa hủy)
+      opt Lịch hẹn vừa chuyển sang PAID
+        DK -> appointment_services : Lấy dịch vụ của lịch hẹn
+        DK -> MAIL : Gửi email thanh toán thành công cho khách
+        DK -> notifications : Thêm PAYMENT_SUCCEEDED cho khách,\nAPPOINTMENT_BOOKED cho bác sĩ
+        DK -> SIO : Đẩy thông báo mới tới khách, bác sĩ
+      end
+    end
+  end
+  deactivate DK
+  loop Mỗi 4 giây khi đang hiện mã QR, đến khi PAID
+    GD -> DK : Kiểm tra trạng thái thanh toán
+    activate DK
+    DK -> appointments : Lấy payment_status
+    opt Còn UNPAID (dự phòng webhook chưa tới, tối đa 1 lần / 5 giây)
+      DK -> payments : Lấy giao dịch PENDING
+      DK -> CTT : Tra cứu giao dịch
+      CTT --> DK : Trạng thái
+      DK -> DK : Đã nhận đủ tiền thì xử lý như khi nhận webhook
+    end
+    DK --> GD : payment_status
+    deactivate DK
+  end
+  GD --> KH : Hiển thị thanh toán thành công
+
+else Khách đóng mã QR (dấu X) khi chưa thanh toán
+  KH -> GD : Đóng mã QR
+  GD -> DK : Bỏ lịch hẹn giữ chỗ (DELETE lịch hẹn)
+  activate DK
+  DK -> appointments : Kiểm tra lịch ONLINE, BOOKED, UNPAID của khách
+  DK -> CTT : Tra cứu lần cuối (bỏ qua giới hạn 5 giây)
+  DK -> appointments : Đọc lại payment_status
+  alt Đã nhận tiền (PAID)
+    DK --> GD : Lỗi 409, lịch hẹn được giữ lại
+  else Vẫn UNPAID
+    group Transaction
+      DK -> notifications : Xóa thông báo của lịch hẹn
+      DK -> payments : Xóa giao dịch của lịch hẹn
+      DK -> appointment_services : Xóa dịch vụ của lịch hẹn
+      DK -> appointments : Xóa lịch hẹn (chỉ khi UNPAID)
+    end
+    DK --> GD : Đã bỏ lịch giữ chỗ
+  end
+  deactivate DK
+  GD --> KH : Quay về form đặt lịch, giữ nguyên thông tin đã nhập\n(lỗi thì báo lịch sẽ tự hủy sau 15 phút)
+
+else Khách rời trang, không thanh toán
+  SCH -> DK : Hủy lịch giữ chỗ quá hạn
+  activate DK
+  DK -> appointments : Tìm lịch ONLINE, BOOKED, UNPAID có giao dịch\nPENDING mới nhất tạo quá 15 phút
+  loop Mỗi lịch hẹn
+    DK -> CTT : Tra cứu lần cuối
+    opt Vẫn UNPAID và BOOKED
+      DK -> appointments : Cập nhật CANCELLED, cancel_reason
+      DK -> payments : Hủy giao dịch PENDING (CANCELLED)
+    end
+  end
+  deactivate DK
+  note over DK, appointments
+    Không gửi thông báo, email (lịch chỉ là giữ chỗ).
+    Giờ của bác sĩ được trả lại: khi tìm giờ rảnh,
+    lịch CANCELLED không còn được tính.
+  end note
+end
+@enduml

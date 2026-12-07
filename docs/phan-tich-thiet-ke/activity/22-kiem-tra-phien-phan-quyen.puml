@@ -1,0 +1,78 @@
+' 22. Kiểm tra phiên đăng nhập và phân quyền ở mỗi yêu cầu
+' Theo backend/src/middlewares/auth.js (requireAuth, requireRole), AuthService.checkLogin,
+' backend/src/routes/index.js; giao diện: CustomerSiteGate (src/routes/__root.tsx), staffPortalPath (src/FE/hooks/useAuth.tsx)
+
+@startuml AD-22-KiemTraPhienPhanQuyen
+title Biểu đồ hoạt động: Kiểm tra phiên đăng nhập và phân quyền
+!include _style.iuml
+
+|Người dùng|
+start
+:Mở một trang, chức năng\n(ví dụ trang Lịch hẹn của bác sĩ);
+|Hệ thống|
+if (Bác sĩ, Y tá mở trang của khách?) then (có)
+  :Chuyển về /bac-si (Bác sĩ)\nhoặc /y-ta (Y tá);
+  stop
+endif
+if (Mở cổng riêng đúng vai trò?\n/admin: ADMIN; /bac-si: DOCTOR;\n/y-ta: NURSE, ADMIN) then (sai vai trò)
+  :Hiển thị màn hình\nKhông có quyền truy cập;
+  stop
+endif
+:Nhận yêu cầu kèm token\n(header Bearer hoặc cookie sessionToken);
+if (Có token?) then (không)
+  :Trả lỗi 401 Chưa đăng nhập;
+  |Người dùng|
+  :Hiển thị yêu cầu đăng nhập;
+  stop
+endif
+|Hệ thống|
+:Kiểm tra chữ ký và hạn của JWT;
+if (JWT hợp lệ?) then (không)
+  :Trả lỗi 401 Phiên không hợp lệ / hết hạn;
+  |Người dùng|
+  :Xóa token trong trình duyệt,\nmời đăng nhập lại;
+  stop
+endif
+|Hệ thống|
+:Tính token_hash (SHA-256) của token;
+if (Có trong bộ nhớ đệm phiên\n(chưa quá 60 giây)?) then (có)
+  :Lấy người dùng từ bộ nhớ đệm;
+else (không)
+  :Tìm phiên theo token_hash trong **session_tokens**;
+  if (Có phiên, is_deleted = 0\nvà chưa quá expires_at?) then (không)
+    :Trả lỗi 401;
+    |Người dùng|
+    :Xóa token trong trình duyệt,\nmời đăng nhập lại;
+    stop
+  endif
+  |Hệ thống|
+  :Lấy tài khoản theo user_id trong **users**;
+  if (status = ACTIVE?) then (không)
+    :Trả lỗi 401 Tài khoản không được phép đăng nhập;
+    |Người dùng|
+    :Xóa token trong trình duyệt,\nmời đăng nhập lại;
+    stop
+  endif
+  |Hệ thống|
+  :Lưu người dùng vào bộ nhớ đệm phiên;
+endif
+if (role nằm trong danh sách được phép?\n/me: CUSTOMER, ADMIN; /doctor: DOCTOR;\n/staff: NURSE, ADMIN; /admin: ADMIN) then (không)
+  :Trả lỗi 403 Không có quyền;
+  |Người dùng|
+  :Hiển thị thông báo không có quyền;
+  stop
+endif
+|Hệ thống|
+:Chuyển yêu cầu tới controller;
+if (Service kiểm tra quyền sở hữu dữ liệu\n(thú cưng, lịch hẹn thuộc tài khoản,\nlịch hẹn thuộc bác sĩ…)?) then (không thuộc)
+  :Trả lỗi 403 / 404;
+  |Người dùng|
+  :Hiển thị thông báo lỗi;
+  stop
+endif
+|Hệ thống|
+:Trả kết quả;
+|Người dùng|
+:Hiển thị dữ liệu;
+stop
+@enduml
