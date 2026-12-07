@@ -20,10 +20,11 @@ repeat
   elseif (Có bác sĩ nào?) then (không)
     :Hiển thị trạng thái rỗng;
   elseif (Chế độ xem?) then (Tất cả bác sĩ)
-    :Hiển thị bảng tổng quan tuần: mỗi bác sĩ một hàng,\ngiờ làm, buổi nghỉ, số lịch hẹn, mức kín lịch;
+    :Hiển thị bảng phân ca thứ Hai - thứ Sáu:\nmỗi bác sĩ hai hàng Sáng / Chiều, mỗi ô ghi\ngiờ làm và số lịch hẹn của buổi (hoặc "Còn trống");
+    :Tô đỏ buổi nghỉ đã duyệt ("Nghỉ phép")\nvà buổi không làm ("Nghỉ");
   else (Một bác sĩ)
     :Lọc lịch hẹn của bác sĩ đó (bỏ lịch đã hủy);
-    :Hiển thị thời khóa biểu tuần của bác sĩ;
+    :Hiển thị thời khóa biểu thứ Hai - thứ Sáu của bác sĩ,\nbuổi nghỉ đã duyệt tô đỏ, nhãn đỏ ở đầu cột ngày;
   endif
 repeat while (Y tá chuyển tuần hoặc đổi bác sĩ?) is (có) not (không)
 stop

@@ -25,6 +25,11 @@ if (Lịch mới từ câu gõ?) then (có)
 else (đang đặt dở)
 endif
 while (Còn bước thiếu?\n(dịch vụ → bé → ngày → giờ\n→ bác sĩ → thanh toán → liên hệ)) is (còn)
+  if (Ngày khách gõ hoặc chọn đã qua, quá 60 ngày,\nhoặc là thứ Bảy, Chủ nhật?) then (có)
+    :Báo "Phòng khám chỉ làm việc từ thứ Hai\nđến thứ Sáu" (hoặc lý do khác), bỏ ngày;
+    :Hiện thẻ chọn ngày: thứ Bảy, Chủ nhật\nvà ngày ngoài hạn hiện xám;
+  else (không)
+  endif
   :Tính giờ trống từ **doctor_schedules**,\n**doctor_leaves**, **appointments**;
   :Lưu bản nháp vào **conversations**.booking_draft,\nlưu thẻ của bước vào **messages**;
   |Khách hàng|
@@ -38,7 +43,7 @@ if (Đặt nhanh?) then (không)
   |Hệ thống|
 else (có)
 endif
-:Gọi book (nguồn CHAT): khóa dòng bác sĩ trong **users**,\nkiểm tra lại **appointments** trong một giao dịch;
+:Gọi book (nguồn CHAT): kiểm tra ngày làm việc,\nkhóa dòng bác sĩ trong **users**,\nkiểm tra lại **appointments** trong một giao dịch;
 if (Còn trống?) then (không)
   :Báo lý do, xóa giờ và bác sĩ trong bản nháp,\nquay lại bước chọn giờ;
   stop

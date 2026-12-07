@@ -14,7 +14,7 @@ repeat
   :Chọn ngày, ca (Sáng / Chiều),\nnhập lý do và gửi;
   |Hệ thống|
   :Kiểm tra ngày, buổi, lý do không trống,\nlý do và ghi chú tối đa 500 ký tự,\ntuần của ngày nghỉ phải sau tuần hiện tại;
-  :Kiểm tra ngày nghỉ là ngày làm trong **doctor_schedules**;
+  :Kiểm tra ngày nghỉ từ thứ Hai đến thứ Sáu\nvà là ngày làm trong **doctor_schedules**;
   :Kiểm tra trong **doctor_leaves** chưa có yêu cầu\ncùng ngày, cùng buổi (chưa bị từ chối);
   backward :Thông báo lỗi kèm lý do;
 repeat while (Hợp lệ?) is (không) not (có)
@@ -36,7 +36,7 @@ endif
 |Quản trị viên|
 :Duyệt hoặc từ chối yêu cầu (AD-2.28b);
 |Hệ thống|
-:Lưu thông báo LEAVE_REVIEWED vào **notifications**,\nchuông của bác sĩ hiện kết quả;
+:Lưu thông báo LEAVE_REVIEWED vào **notifications**\n(kèm số lịch hẹn đã hủy nếu có),\nchuông của bác sĩ hiện kết quả;
 |Bác sĩ|
 if (Nhấn thông báo trên chuông?) then (có)
   |Hệ thống|

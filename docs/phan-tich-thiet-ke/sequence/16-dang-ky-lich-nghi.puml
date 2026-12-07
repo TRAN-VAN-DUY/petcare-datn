@@ -35,8 +35,9 @@ break Dữ liệu sai hoặc tuần đã bắt đầu
   GD --> BS : Thông báo lỗi
 end
 DK -> doctor_schedules : Lấy các weekday làm việc của bác sĩ
-doctor_schedules --> DK : Ngày làm (chưa khai báo thì dùng lịch mặc định)
-break Ngày nghỉ không phải ngày làm việc
+doctor_schedules --> DK : Ngày làm (chưa khai báo thì dùng mặc định\nthứ Hai - thứ Sáu, 08:00 - 17:00)
+DK -> DK : Ngày nghỉ phải từ thứ Hai đến thứ Sáu\nvà là ngày làm của bác sĩ
+break Thứ Bảy, Chủ nhật hoặc không phải ngày làm của bác sĩ
   DK --> GD : Lỗi 400 kèm lý do
   GD --> BS : Thông báo lỗi
 end
@@ -63,7 +64,7 @@ GD -> GD : Làm mới lịch tuần, đóng hộp thoại
 GD --> BS : Thông báo đã gửi yêu cầu nghỉ, chờ quản lý duyệt
 
 == Quản trị viên duyệt hoặc từ chối yêu cầu (SD-2.28b) ==
-DK -> notifications : INSERT thông báo cho bác sĩ, type = 'LEAVE_REVIEWED',\nlink = '/bac-si?tab=schedule' (kèm lý do từ chối, ghi chú nếu có)
+DK -> notifications : INSERT thông báo cho bác sĩ, type = 'LEAVE_REVIEWED',\nlink = '/bac-si?tab=schedule' (kèm lý do từ chối, ghi chú nếu có;\nduyệt mà đã hủy lịch hẹn thì ghi số lịch hẹn đã hủy)
 DK -> SOCK : Đẩy notification:new tới bác sĩ
 GD -> DK : Chuông thông báo tự lấy lại mỗi 30 giây
 DK -> notifications : Lấy 20 thông báo mới nhất theo user_id

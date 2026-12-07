@@ -9,11 +9,12 @@ start
 :Mở tab Lịch làm việc (hoặc nhấn thông báo\nkết quả duyệt nghỉ trên chuông),\nchọn tuần (mặc định tuần hiện tại);
 |Hệ thống|
 :Tính thứ Hai và Chủ nhật của tuần;
-:Lấy giờ làm theo thứ từ **doctor_schedules**\n(chưa có thì dùng lịch mặc định);
+:Lấy giờ làm theo thứ từ **doctor_schedules**\n(chưa có thì dùng mặc định thứ Hai - thứ Sáu, 08:00 - 17:00);
 :Lấy buổi nghỉ APPROVED trong tuần\nvà mọi yêu cầu nghỉ từ **doctor_leaves**;
 :Lấy toàn bộ lịch hẹn của bác sĩ từ **appointments**;
 :Bỏ lịch hẹn đã hủy, xếp lịch hẹn vào ô giờ;
-:Hiển thị thời khóa biểu tuần: giờ làm,\nbuổi nghỉ đã duyệt, lịch hẹn;
+:Hiển thị thời khóa biểu tuần: giờ làm, lịch hẹn,\nthứ Bảy, Chủ nhật ghi "Phòng khám nghỉ";
+:Tô đỏ mọi buổi nghỉ đã duyệt, đầu cột ngày có nhãn đỏ\n"Nghỉ buổi sáng / chiều / cả ngày";
 if (Tuần có lịch hẹn?) then (không)
   :Hiển thị thông báo tuần này chưa có lịch hẹn;
   stop

@@ -53,6 +53,14 @@ note right of DLC
   thanh toán tại quầy, đặt luôn không cần Xác nhận.
 end note
 loop Còn bước thiếu: dịch vụ → bé → ngày → giờ → bác sĩ → thanh toán → liên hệ
+  opt Bước ngày khám
+    DLC -> DLC : Kiểm tra ngày khách gõ hoặc chọn (dateError):\nđã qua, quá 60 ngày, thứ Bảy hoặc Chủ nhật thì báo\n"phòng khám nghỉ. Phòng khám chỉ làm việc từ thứ Hai\nđến thứ Sáu", bỏ ngày, hỏi lại
+    note right of DLC
+      Thẻ chọn ngày gửi kèm minDate, maxDate và
+      closedWeekdays: thứ Bảy, Chủ nhật hiện xám,
+      không bấm được.
+    end note
+  end
   DLC -> doctor_schedules : Giờ làm của bác sĩ
   DLC -> doctor_leaves : Lịch nghỉ đã duyệt
   DLC -> appointments : Lịch còn hiệu lực trong ngày
@@ -69,6 +77,7 @@ KH -> GD : Bấm Xác nhận
 GD -> DLC : action = confirm
 DLC -> DL : book(khách, bản nháp, nguồn CHAT)
 activate DL
+DL -> DL : Kiểm tra ngày làm việc (thứ Bảy, Chủ nhật: lỗi 400)
 DL -> users : Khóa dòng bác sĩ (FOR UPDATE)
 DL -> appointments : Kiểm tra lại bác sĩ rảnh, bé không trùng lịch
 alt Giờ vừa bị đặt mất (409) hoặc dữ liệu sai (400)

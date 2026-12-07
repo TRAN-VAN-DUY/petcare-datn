@@ -43,11 +43,12 @@ alt Không tải được lịch tuần
 else Chưa có bác sĩ nào
   GD --> YT : Hiển thị trạng thái rỗng
 else Ô chọn bác sĩ là Tất cả bác sĩ
-  GD --> YT : Hiển thị bảng tổng quan tuần: mỗi bác sĩ một hàng,\nmỗi ô ghi giờ làm, buổi nghỉ, số lịch hẹn, mức kín lịch
+  GD -> GD : Bỏ lịch CANCELLED, đếm lịch hẹn theo bác sĩ, ngày, buổi
+  GD --> YT : Hiển thị bảng phân ca, chỉ các cột thứ Hai - thứ Sáu:\nmỗi bác sĩ hai hàng Sáng / Chiều (kèm số lịch hẹn cả tuần);\nmỗi ô ghi giờ làm trong buổi và số lịch hẹn (hoặc "Còn trống"),\nbuổi nghỉ đã duyệt tô đỏ "Nghỉ phép", buổi không làm tô đỏ "Nghỉ"
 else Chọn một bác sĩ (từ ô chọn hoặc nhấn ô trong bảng)
   YT -> GD : Chọn bác sĩ
   GD -> GD : Lọc lịch hẹn của bác sĩ đó, bỏ lịch CANCELLED
-  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ:\ngiờ làm, buổi nghỉ đã duyệt, các khối lịch hẹn
+  GD --> YT : Hiển thị thời khóa biểu tuần của bác sĩ, chỉ thứ Hai - thứ Sáu:\ngiờ làm, các khối lịch hẹn; mọi buổi nghỉ đã duyệt tô đỏ,\nđầu cột ngày có nhãn đỏ "Nghỉ buổi sáng / chiều / cả ngày"
 end
 opt Chuyển tuần
   YT -> GD : Nhấn mũi tên đổi tuần, chọn tuần hoặc Tuần này

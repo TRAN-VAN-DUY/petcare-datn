@@ -17,18 +17,35 @@ if (Có lịch hẹn phù hợp?) then (không)
   :Hiển thị trạng thái rỗng, gợi ý đặt lịch;
   stop
 endif
-:Hiển thị danh sách: ngày giờ, bé, bác sĩ,\ntrạng thái, thanh toán;
+:Hiển thị danh sách: ngày giờ, bé, bác sĩ, trạng thái, thanh toán;\nnút Đặt lại lịch hẹn (COMPLETED, CANCELLED)\nhoặc Đặt cho bé khác (lịch sắp tới);
 |Khách hàng|
-:Chọn một lịch hẹn;
+if (Thao tác?) then (Xem chi tiết)
+  :Chọn một lịch hẹn;
+  |Hệ thống|
+  :Lấy lịch hẹn từ **appointments**;
+  if (Lịch hẹn thuộc khách?) then (không)
+    :Thông báo không tìm thấy;
+    stop
+  endif
+  :Lấy dịch vụ (**appointment_services**), hồ sơ khám\n(**medical_records**), đánh giá đã gửi (**service_reviews**);
+  :Hiển thị tiến độ dịch vụ, ghi chú khám, thanh toán,\nLý do hủy (lịch CANCELLED);
+  :Hiện nút Thanh toán online (online, chưa trả),\nĐánh giá (đã xong), Hủy lịch (BOOKED, chưa trả, chưa tới giờ);\ncuối khối "Dịch vụ trong lịch hẹn": Đặt lại lịch hẹn;
+  |Khách hàng|
+  if (Nhấn Đặt lại lịch hẹn?) then (không)
+    stop
+  endif
+else (Đặt lại từ danh sách)
+  :Nhấn Đặt lại lịch hẹn ở dòng lịch hẹn;
+  |Hệ thống|
+  :Tải chi tiết lịch hẹn (**appointments**,\n**appointment_services**) để lấy mã dịch vụ;
+endif
 |Hệ thống|
-:Lấy lịch hẹn từ **appointments**;
-if (Lịch hẹn thuộc khách?) then (không)
-  :Thông báo không tìm thấy;
+if (Lịch hẹn còn dịch vụ?) then (không)
+  :Nhắc chọn dịch vụ mới, mở trang Dịch vụ;
   stop
 endif
-:Lấy dịch vụ (**appointment_services**), hồ sơ khám\n(**medical_records**), đánh giá đã gửi (**service_reviews**);
-:Hiển thị tiến độ dịch vụ, ghi chú khám, thanh toán;
-:Hiện nút Thanh toán online (online, chưa trả),\nĐánh giá (đã xong), Hủy lịch (BOOKED, chưa trả, chưa tới giờ);
+:Mở /dat-lich?services=<mã dịch vụ>&petId=<mã bé>\n(Đặt cho bé khác: không gửi petId);
+:Form đặt lịch điền sẵn dịch vụ, bé cưng;\nngày, giờ, bác sĩ để trống (tiếp tục ở AD-2.14);
 stop
 @enduml
 
@@ -114,6 +131,10 @@ note right
   Thông báo được tạo khi đặt lịch tại quầy,
   thanh toán xong, bị đổi lịch, bị hủy,
   tự hủy do không đến, hoặc khám xong (mời đánh giá).
+  Admin duyệt lịch nghỉ của bác sĩ (diagram 12):
+  lịch trong buổi nghỉ bị hủy, lý do "Bác sĩ bận
+  việc đột xuất", khách nhận email và thông báo
+  APPOINTMENT_CANCELLED.
 end note
 :Mở trang có chuông thông báo;
 |Hệ thống|
@@ -132,7 +153,11 @@ endif
 |Hệ thống|
 if (Thao tác?) then (Chọn một thông báo)
   :Cập nhật is_read trong **notifications**\n(thông báo dựng từ lịch hẹn: lưu ở trình duyệt);
-  :Mở danh sách lịch hẹn, làm nổi bật lịch liên quan;
+  if (Thông báo gắn với lịch hẹn?) then (có)
+    :Mở chi tiết /lich-hen/<mã>: lấy **appointments**,\n**appointment_services**;
+    :Hiển thị chi tiết; lịch bị hủy (APPOINTMENT_CANCELLED)\nhiện Lý do hủy, ví dụ "Bác sĩ bận việc đột xuất";
+  else (không)
+  endif
 else (Đánh dấu tất cả)
   :Cập nhật is_read mọi thông báo của khách\ntrong **notifications**;
   :Xóa số đếm chưa đọc;

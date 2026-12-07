@@ -39,7 +39,7 @@ DK --> GD : Danh sách lịch hẹn
 deactivate DK
 GD -> GD : Bỏ lịch hẹn CANCELLED, đặt từng lịch hẹn\nvào ô giờ của ngày tương ứng
 
-GD --> BS : Hiển thị thời khóa biểu tuần: giờ làm,\nbuổi nghỉ đã duyệt, các khối lịch hẹn
+GD --> BS : Hiển thị thời khóa biểu tuần: giờ làm, các khối lịch hẹn;\nthứ Bảy, Chủ nhật ghi "Phòng khám nghỉ";\nmọi buổi nghỉ đã duyệt tô đỏ (kể cả khi quá 1 buổi / tuần),\nđầu cột ngày có nhãn đỏ "Nghỉ buổi sáng / chiều / cả ngày"
 opt Tuần không có lịch hẹn
   GD --> BS : Hiển thị thông báo tuần này chưa có lịch hẹn
 end

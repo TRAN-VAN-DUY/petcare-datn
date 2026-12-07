@@ -688,13 +688,14 @@ Không lưu UTC vì hệ thống chỉ phục vụ **một phòng khám ở Hà 
 
 ### G1. Trình bày thuật toán tính giờ trống. Độ phức tạp thế nào?
 **Trả lời:**
+0. Ngày thứ Bảy, Chủ nhật trả danh sách rỗng ngay (`isClinicWorkday`): phòng khám chỉ làm thứ Hai đến thứ Sáu.
 1. **Nạp một lần** dữ liệu của ngày: danh sách bác sĩ, lịch làm theo thứ, buổi nghỉ đã duyệt, lịch hẹn chưa hủy (chạy song song bằng `Promise.all`).
 2. Duyệt các mốc **30 phút** từ 08:00, với điều kiện mốc + tổng thời lượng ≤ 17:00.
 3. Với mỗi mốc, kiểm từng bác sĩ có rảnh **suốt** khoảng [mốc, mốc + tổng thời lượng) không:
    - nằm trong giờ làm của thứ đó,
    - không chồng buổi nghỉ (sáng/chiều),
    - không chồng lịch hẹn nào.
-4. Bỏ mốc đã qua (so với giờ hiện tại) và mốc mà thú cưng đã có lịch khác.
+4. Bỏ mốc đã qua (so với giờ hiện tại). Nếu có truyền `petId` (chatbot có truyền, form web thì không) thì bỏ cả mốc bé đã có lịch khác; với form web, trùng lịch của bé được kiểm khi xác nhận đặt.
 5. Mốc nào còn ít nhất một bác sĩ rảnh thì hiện cho khách.
 
 Điều kiện chồng nhau: `aStart < bEnd && bStart < aEnd`, coi khoảng là **nửa mở** [bắt đầu, kết thúc): lịch 9:00–9:45 và lịch 9:45–10:15 **không** chồng nhau.
@@ -709,7 +710,7 @@ Không lưu UTC vì hệ thống chỉ phục vụ **một phòng khám ở Hà 
 
 **Hạn chế và cách sửa:** lấy khung mốc từ giờ bắt đầu sớm nhất và kết thúc muộn nhất trong lịch làm của các bác sĩ ngày đó, hoặc đưa giờ mở cửa vào cấu hình.
 
-**Chỉ cho thầy:** [availabilityService.js:70](../backend/src/services/availabilityService.js#L70)
+**Chỉ cho thầy:** [availabilityService.js:72](../backend/src/services/availabilityService.js#L72)
 
 ### G3. Frontend đã lọc giờ trống, sao backend còn kiểm lại? Client có thể gian lận chỗ nào?
 **Trả lời:** Ba lý do:
@@ -802,7 +803,7 @@ Trạng thái thanh toán là **trục riêng**: UNPAID → PAID, độc lập v
 **Chỉ cho thầy:** [appointmentService.js:157](../backend/src/services/appointmentService.js#L157), [appointmentModel.js:129](../backend/src/models/appointmentModel.js#L129)
 
 ### G12. Quy định đăng ký nghỉ của bác sĩ? Duyệt nghỉ rồi lịch khách đã đặt xử lý ra sao?
-**Trả lời:** Chỉ đăng ký cho **tuần sau**, theo buổi sáng hoặc chiều, đúng ngày làm việc (thứ Hai đến thứ Sáu, có lịch làm). Tối đa **một buổi mỗi tuần**; vượt thì backend trả mã `EXTRA_LEAVE_NEEDS_CONFIRM` để frontend hỏi bác sĩ xác nhận gửi thêm. Admin duyệt; nếu buổi đó đã có khách đặt thì admin thấy cảnh báo và phải xác nhận thêm một lần.
+**Trả lời:** Chỉ đăng ký cho **tuần sau**, theo buổi sáng hoặc chiều, đúng ngày làm việc (thứ Hai đến thứ Sáu, có lịch làm). Tối đa **một buổi mỗi tuần**; vượt thì backend trả mã `EXTRA_LEAVE_NEEDS_CONFIRM` để frontend hỏi bác sĩ xác nhận gửi thêm. Admin duyệt. Trang duyệt hiện hai cảnh báo: bác sĩ nghỉ quá 1 buổi trong tuần (`overWeeklyLimit`, tính từ `week_count`) và buổi đó đã có lịch hẹn (`hasAppointments`); có cảnh báo nào thì bấm Duyệt phải xác nhận thêm một lần. Admin vẫn được duyệt nhiều buổi, mọi buổi đã duyệt đều tô đỏ trên lịch của bác sĩ, y tá và admin.
 
 **Thầy hỏi vặn:** "Duyệt nghỉ rồi thì lịch khách đã đặt buổi đó xử lý ra sao?"
 **Trả lời:** Duyệt là hệ thống tự hủy mọi lịch chưa khám của bác sĩ trong buổi đó với lý do "Bác sĩ bận việc đột xuất" (`cancelAppointmentsForLeave`). Mỗi lịch: UPDATE có điều kiện `status IN ('BOOKED','CHECKED_IN')` nên lịch vừa bắt đầu khám không bị hủy nhầm, hủy mã QR đang chờ, gửi email và thông báo chuông cho khách (bấm vào mở chi tiết lịch kèm lý do), báo y tá. Lịch đã trả tiền thì email ghi phòng khám sẽ liên hệ hoàn tiền. Khách có nút "Đặt lại lịch hẹn" để đặt lại với cùng dịch vụ và bé cưng. Cải tiến: gợi ý bác sĩ khác rảnh cùng giờ thay vì hủy.
@@ -826,6 +827,26 @@ Trạng thái thanh toán là **trục riêng**: UNPAID → PAID, độc lập v
 - Hiển thị công khai: ẩn email, rút gọn tên.
 
 **Chỉ cho thầy:** [reviewService.js](../backend/src/services/reviewService.js)
+
+### G15. Phòng khám chỉ làm thứ Hai đến thứ Sáu, quy định này nằm ở đâu? Chỉ chặn ở giao diện có đủ không?
+**Trả lời:** Không đủ, nên chặn ở cả hai phía, dùng chung một hằng số mỗi phía:
+- Backend: `CLINIC_WORKDAYS`, `isClinicWorkday` trong `utils/time.js`. Tìm giờ trống trả rỗng vào cuối tuần; `book` và admin đổi lịch trả 400 "Phòng khám chỉ làm việc từ thứ Hai đến thứ Sáu"; bác sĩ không đăng ký nghỉ được vào cuối tuần; admin không lưu được giờ làm thứ Bảy, Chủ nhật; lịch mặc định là thứ Hai đến thứ Sáu 08:00–17:00. Chatbot dùng chung `AvailabilityService` nên cũng không đặt được.
+- Frontend: `CLINIC_WORKDAYS` trong `lib/date.ts`. Ô chọn ngày khóa thứ Bảy, Chủ nhật; trang y tá chỉ hiện cột thứ Hai đến thứ Sáu.
+
+Gọi thẳng API với ngày thứ Bảy vẫn bị từ chối, vì giao diện chỉ là lớp tiện dụng, quy tắc thật nằm ở backend.
+
+**Thầy hỏi vặn:** "Dữ liệu cũ còn giờ làm thứ Bảy thì sao?"
+**Trả lời:** Các bảng cũ có thể còn dòng `doctor_schedules` thứ Bảy, nhưng `isClinicWorkday` chặn trước khi xét giờ làm nên vẫn không đặt được. Em dọn bằng `DELETE FROM doctor_schedules WHERE weekday IN (6,7)` để thời khóa biểu không hiện nhầm.
+
+**Chỉ cho thầy:** [time.js:30](../backend/src/utils/time.js#L30), [availabilityService.js:61](../backend/src/services/availabilityService.js#L61), [appointmentService.js:178](../backend/src/services/appointmentService.js#L178)
+
+### G16. Nút "Đặt lại lịch hẹn" hoạt động thế nào? Sao không chép luôn ngày giờ và bác sĩ cũ?
+**Trả lời:** Lịch đã khám hoặc đã hủy có nút "Đặt lại lịch hẹn" (dưới khối dịch vụ ở trang chi tiết, và ở từng dòng của danh sách). Bấm vào thì mở `/dat-lich?services=<mã dịch vụ>&petId=<mã bé>`: form điền sẵn dịch vụ và bé cưng, còn ngày, giờ, bác sĩ để trống. Dữ liệu nằm trên URL nên tải lại trang vẫn giữ. Không chép ngày giờ cũ vì giờ đó đã qua hoặc có thể đã có người đặt; khách chọn lại theo giờ trống thật. Việc đặt đi qua đúng luồng đặt lịch bình thường, nên mọi kiểm tra (giờ trống, khóa dòng bác sĩ, trùng lịch của bé) giữ nguyên.
+
+**Thầy hỏi vặn:** "Dịch vụ cũ đã ngừng cung cấp, hoặc bé không còn thuộc khách thì sao?"
+**Trả lời:** Dịch vụ không còn hoạt động bị bỏ khỏi form kèm dòng báo; không còn dịch vụ nào thì hiện trạng thái rỗng kèm nút chọn dịch vụ. Bé không còn thuộc khách thì form bỏ chọn bé; backend vẫn kiểm bé thuộc khách khi đặt.
+
+**Chỉ cho thầy:** [rebook-appointment.tsx](../src/FE/components/customer/rebook-appointment.tsx), [dat-lich.tsx](../src/routes/dat-lich.tsx)
 
 ---
 
