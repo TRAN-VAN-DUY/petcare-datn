@@ -22,7 +22,6 @@ const CLOSED_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].filter((w) => !CLINIC_WORKDAYS.inc
 const PAYMENT_LABEL = { ONLINE: 'Thanh toán online (QR)', COUNTER: 'Thanh toán tại quầy' };
 
 const EMPTY_DRAFT = {
-  quick: false, // true: đặt nhanh từ câu gõ (tự chọn dịch vụ mặc định, bác sĩ, thanh toán tại quầy, đặt luôn không cần xác nhận)
   step: null,
   serviceIds: [],
   petId: null,
@@ -142,15 +141,6 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
       d.serviceIds = [];
     }
   }
-  if (!svc && d.quick) {
-    // Đặt nhanh: khách không nói dịch vụ thì dùng dịch vụ mặc định.
-    const n = normalize(env.chatDefaultService);
-    const def = (await ServiceModel.search({})).find((s) => normalize(s.name) === n);
-    if (def) {
-      d.serviceIds = [def.id];
-      svc = await loadServices(d.serviceIds);
-    }
-  }
   if (!svc) {
     const catalog = await ServiceModel.search({});
     return card(ctx, d, 'pick_services', 'Bạn muốn đặt dịch vụ nào? Có thể chọn nhiều dịch vụ.', {
@@ -161,14 +151,10 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
     }, notes);
   }
 
-  // 2. Thú cưng (phải thuộc khách đang chat)
+  // 2. Thú cưng (phải thuộc khách đang chat). Khách chưa nói tên bé thì luôn hỏi, kể cả khi chỉ có một bé.
   const pets = await PetModel.listByOwner(user.id);
   let pet = d.petId ? pets.find((p) => p.id === d.petId) : null;
   if (d.petId && !pet) d.petId = null;
-  if (!pet && pets.length === 1 && !petCandidates) {
-    pet = pets[0];
-    d.petId = pet.id;
-  }
   if (!pet) {
     if (!pets.length) {
       d.step = 'no_pet';
@@ -249,14 +235,6 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
     d.doctorId = d.preferredDoctorId;
     return advance(ctx, d, notes);
   }
-  if (!doctor && d.quick) {
-    // Đặt nhanh: chọn bác sĩ trống giờ này và có ít ca nhất trong ngày (chia đều cho các bác sĩ).
-    const busyCount = (await AppointmentModel.activeByDoctorsOnDate(doctors.map((x) => x.id), d.date))
-      .reduce((m, a) => m.set(a.doctor_id, (m.get(a.doctor_id) || 0) + 1), new Map());
-    const auto = [...doctors].sort((a, b) => (busyCount.get(a.id) || 0) - (busyCount.get(b.id) || 0))[0];
-    d.doctorId = auto.id;
-    return advance(ctx, d, notes);
-  }
   if (!doctor) {
     return card(ctx, d, 'pick_doctor', `Các bác sĩ còn trống lúc ${d.startTime} ngày ${viDate(d.date)}:`, {
       date: d.date, startTime: d.startTime, doctors: doctors.map(doctorCard),
@@ -269,7 +247,6 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
     notes.push('Hiện chưa thanh toán online được.');
     d.paymentMethod = null;
   }
-  if (!d.paymentMethod && d.quick) d.paymentMethod = 'COUNTER';
   if (!d.paymentMethod) {
     const options = (onlineReady ? ['ONLINE', 'COUNTER'] : ['COUNTER']).map((value) => ({ value, label: PAYMENT_LABEL[value] }));
     return card(ctx, d, 'pick_payment', 'Bạn muốn thanh toán bằng cách nào?', { options }, notes);
@@ -285,11 +262,7 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
     }, notes);
   }
 
-  // 8. Đặt nhanh: đặt luôn, không cần bấm Xác nhận. Đặt thường: hiện tóm tắt để khách xác nhận.
-  if (d.quick) {
-    d.step = 'summary';
-    return confirm(ctx, d, notes);
-  }
+  // 8. Hiện tóm tắt, khách bấm Xác nhận mới đặt lịch.
   return card(ctx, d, 'summary', 'Bạn kiểm tra lại thông tin lịch hẹn rồi bấm Xác nhận nhé.', {
     services: svc.services.map((s) => ({ id: s.id, name: s.name, price: s.price, durationMinutes: s.duration_minutes })),
     pet: petCard(pet),
@@ -306,7 +279,7 @@ async function advance(ctx, d, notes = [], { petCandidates } = {}) {
   }, notes);
 }
 
-async function bookedCard(ctx, appointment, { notes = [], quick = false } = {}) {
+async function bookedCard(ctx, appointment, { notes = [] } = {}) {
   await save(ctx, null);
   const paid = appointment.payment_status === 'PAID';
   const services = appointment.services?.map((s) => s.service_name).join(', ');
@@ -318,7 +291,7 @@ async function bookedCard(ctx, appointment, { notes = [], quick = false } = {}) 
     ...(services ? [`• Dịch vụ: ${services}${appointment.total_amount ? ` (${money(appointment.total_amount)})` : ''}`] : []),
     `• Bác sĩ ${appointment.doctor_name}`,
     paid ? '• Phòng khám đã nhận được thanh toán.' : '• Thanh toán tại quầy khi đến khám.',
-    quick ? 'Muốn đổi dịch vụ, giờ hay bác sĩ, bạn bấm "Hủy lịch này" rồi nhắn lại, hoặc bấm "Đặt lịch" để tự chọn từng bước.' : 'Email xác nhận đã được gửi tới bạn.',
+    'Email xác nhận đã được gửi tới bạn.',
   ];
   return say(ctx, lines.join('\n'), {
     type: 'booked', appointmentId: appointment.id, paymentStatus: appointment.payment_status, link: `/lich-hen/${appointment.id}`,
@@ -344,16 +317,13 @@ async function confirm(ctx, d, notes = []) {
       if (err.status === 409) {
         d.startTime = null;
         d.doctorId = null;
-      } else {
-        // Dữ liệu không hợp lệ: tắt đặt nhanh để khách xem tóm tắt và tự sửa (tránh đặt lại liên tục).
-        d.quick = false;
       }
       return advance(ctx, d, [...notes, err.message]);
     }
     throw err;
   }
 
-  if (d.paymentMethod === 'COUNTER') return bookedCard(ctx, detail, { notes, quick: d.quick });
+  if (d.paymentMethod === 'COUNTER') return bookedCard(ctx, detail, { notes });
 
   let qr;
   try {
@@ -453,8 +423,8 @@ export const ChatBookingService = {
         return ctx.out;
       }
 
-      // Câu gõ bắt đầu lịch mới: đặt nhanh. Đang đặt dở bằng nút thì giữ cách đặt từng bước.
-      const d = current || { ...EMPTY_DRAFT, quick: true };
+      // Chỉ điền thông tin khách đã nói; phần còn thiếu (dịch vụ, bé, ngày, giờ, bác sĩ, thanh toán) hệ thống hỏi lại từng bước.
+      const d = current || { ...EMPTY_DRAFT };
       const notes = [];
       const opts = {};
 
@@ -486,7 +456,7 @@ export const ChatBookingService = {
         if (doc) {
           d.preferredDoctorId = doc.id;
           d.doctorId = null;
-        } else notes.push(`Phòng khám không có bác sĩ tên "${hints.doctorName}", mình sẽ chọn bác sĩ còn trống.`);
+        } else notes.push(`Phòng khám không có bác sĩ tên "${hints.doctorName}", bạn chọn bác sĩ trong danh sách còn trống nhé.`);
       }
 
       const badDate = hints.date && dateError(hints.date);
@@ -510,7 +480,7 @@ export const ChatBookingService = {
   },
 
   // Gemini gọi công cụ cancelAppointment (khách nhắn "hủy lịch cho tôi"...). hints: { appointmentId, petName, date, reason }.
-  // Chỉ một lịch khớp thì hủy luôn (giống đặt nhanh); nhiều lịch thì liệt kê để khách nói rõ lịch nào; không có thì báo.
+  // Chỉ một lịch khớp thì hủy luôn; nhiều lịch thì liệt kê để khách nói rõ lịch nào; không có thì báo.
   // Hủy bằng đúng AppointmentService.cancelByCustomer của trang web (kiểm tra lịch thuộc khách, chưa check-in, gửi email).
   async handleCancelIntent(conv, user, hints = {}) {
     const ctx = context(conv, user);
@@ -603,7 +573,7 @@ export const ChatBookingService = {
         return { draft: ctx.draft ?? null, messages: ctx.out };
       }
 
-      // Hủy lịch vừa đặt nhanh (nút "Hủy lịch này" trên thẻ đặt thành công). cancelByCustomer kiểm tra lịch thuộc khách.
+      // Hủy lịch vừa đặt (nút "Hủy lịch này" trên thẻ đặt thành công). cancelByCustomer kiểm tra lịch thuộc khách.
       if (action === 'cancel_booked') {
         const id = Number(body.appointmentId);
         await echo(ctx, `Hủy lịch hẹn #${id}`, action);

@@ -79,8 +79,8 @@ ${role === 'CUSTOMER' ? `- Mọi câu hỏi về dữ liệu của chính khách
   gọi getMyAccountData một lần rồi trả lời từ dữ liệu đó.
 - Hỏi giờ trống của bác sĩ hoặc của phòng khám: gọi checkDoctorAvailability.
 - Khách muốn ĐẶT LỊCH (ví dụ "đặt lịch 15h chiều thứ 6", "đặt với BS Vân sáng thứ 3"), hoặc đang đặt dở và muốn đổi bé, bác sĩ,
-  ngày, giờ, hoặc dừng: gọi startBooking NGAY, không hỏi thêm dịch vụ hay bác sĩ. Chỉ khi khách có nhắc tên dịch vụ thì gọi searchServices trước để lấy id.
-  Không tự kiểm tra giờ trống hay chọn bác sĩ, hệ thống tự làm.
+  ngày, giờ, hoặc dừng: gọi startBooking NGAY với đúng thông tin khách đã nói. Khách có nhắc tên dịch vụ thì gọi searchServices trước để lấy id.
+  Không tự chọn dịch vụ, bé, bác sĩ hay cách thanh toán thay khách: phần nào thiếu hệ thống sẽ hỏi lại khách bằng thẻ chọn.
 - Khách muốn HỦY lịch hẹn đã đặt (ví dụ "hủy lịch mai của bé Mướp", "hủy lịch #12"): gọi cancelAppointment NGAY với thông tin khách nói.
   Khớp đúng một lịch thì hệ thống hủy ngay; khớp nhiều lịch thì hệ thống liệt kê để khách nhắn mã lịch. Bạn không cần hỏi lại.
 - Khách muốn ĐỔI lịch đã đặt: hướng dẫn khách hủy lịch cũ (cancelAppointment) rồi đặt lịch mới, hoặc gọi hotline ${env.clinicHotline}.

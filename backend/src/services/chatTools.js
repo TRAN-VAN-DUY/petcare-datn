@@ -147,7 +147,7 @@ function compactTimes(times = []) {
   return parts.join(', ');
 }
 
-const SESSION = { MORNING: 'buổi sáng (08:00–12:00)', AFTERNOON: 'buổi chiều (12:00–17:00)' };
+const SESSION = { MORNING: 'buổi sáng (08:00–13:00)', AFTERNOON: 'buổi chiều (13:00–17:00)' };
 const LEAVE_STATUS = { PENDING: 'chờ duyệt', APPROVED: 'đã duyệt', REJECTED: 'bị từ chối' };
 
 const scheduleText = (s) => s.map((x) => `${WEEKDAY[x.weekday]} ${x.start_time}–${x.end_time}`).join(', ');
@@ -475,9 +475,8 @@ const TOOLS = {
     roles: ['CUSTOMER'],
     special: true,
     description:
-      'Đặt lịch hẹn MỚI cho khách (hoặc cập nhật/dừng lịch đang đặt dở). Hệ thống đặt LUÔN: khách không nói dịch vụ thì đặt ' +
-      `"${env.chatDefaultService}", khách không nói bác sĩ thì tự chọn bác sĩ trống, thanh toán tại quầy. Chỉ hỏi lại khi thiếu ngày, khách có nhiều bé mà chưa nói tên, ` +
-      'hoặc giờ đó đã kín. Gọi ngay khi khách nói muốn đặt lịch, không cần hỏi thêm dịch vụ hay bác sĩ. Chỉ truyền thông tin khách đã nói, không đoán.',
+      'Bắt đầu đặt lịch hẹn MỚI cho khách (hoặc cập nhật/dừng lịch đang đặt dở). Chỉ truyền thông tin khách đã nói, không đoán, không điền mặc định. ' +
+      'Phần còn thiếu (dịch vụ, bé, ngày, giờ, bác sĩ, cách thanh toán) hệ thống tự hỏi lại khách bằng thẻ chọn, cuối cùng khách bấm Xác nhận mới đặt.',
     parameters: obj({
       serviceIds: { type: S.ARRAY, items: { type: S.INTEGER }, description: 'Id dịch vụ khách nhắc tới (tra bằng searchServices). Khách không nói dịch vụ thì để trống.' },
       petName: str('Tên bé đúng như khách nói'),

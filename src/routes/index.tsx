@@ -273,7 +273,7 @@ function LatestPosts() {
 function Home() {
   const { data: home } = useHome();
   const stats = useClinicStats();
-  const intro = home?.contents.intro?.body;
+  const intro = home?.contents?.intro?.body;
   const heroStats: Stat[] = [
     { value: stats.services, label: "Dịch vụ" },
     { value: stats.doctors, label: "Bác sĩ thú y" },

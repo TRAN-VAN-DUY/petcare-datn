@@ -105,6 +105,21 @@ export const MailService = {
     );
   },
 
+  // Phòng khám đổi ngày giờ hoặc bác sĩ của lịch hẹn: báo khách thông tin mới.
+  appointmentChanged(a, services) {
+    send(
+      a.customer_email,
+      `Lịch hẹn #${a.id} đã được đổi`,
+      layout(
+        'Lịch hẹn đã được đổi',
+        `<p>Phòng khám đã cập nhật lịch hẹn của bạn. Thông tin mới:</p>
+         ${appointmentTable(a, services)}
+         <p>Nếu giờ mới không phù hợp, bạn gọi hotline ${env.clinicHotline} để được hỗ trợ.</p>
+         <p><a href="${env.frontendUrl}/lich-hen/${a.id}">Xem lịch hẹn</a></p>`,
+      ),
+    );
+  },
+
   paymentSucceeded(a, services) {
     send(
       a.customer_email,

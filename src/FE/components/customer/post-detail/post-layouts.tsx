@@ -49,7 +49,7 @@ function HeroImage({ post, className }: { post: Post; className?: string }) {
 
 export function NoticeLayout({ post, blocks, minutes }: PostLayoutProps) {
   const { data: home } = useHome();
-  const hotline = home?.contents.hotline?.body?.trim() ?? "";
+  const hotline = home?.contents?.hotline?.body?.trim() ?? "";
   const [year = "", month = "", day = ""] = post.publish_at.slice(0, 10).split("-");
 
   return (

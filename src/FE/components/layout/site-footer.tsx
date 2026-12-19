@@ -78,7 +78,7 @@ export function SiteFooter() {
   const { open: openNow, reopen } = useOpenNow();
   // Hotline và đoạn giới thiệu do Admin sửa ở mục Nội dung trang chủ (GET /home → contents)
   const { data: home } = useHome();
-  const hotline = home?.contents.hotline?.body?.trim() ?? "";
+  const hotline = home?.contents?.hotline?.body?.trim() ?? "";
   const telHref = `tel:${hotline.replace(/[^\d+]/g, "")}`;
   // Trang Yêu thích đã có nút đặt lịch riêng cho dịch vụ đã chọn, nên không lặp lại thẻ kêu gọi đặt lịch
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -165,7 +165,7 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="mt-5 max-w-sm text-[15px] leading-[1.65] text-foreground/75">
-              {home?.contents.intro?.body ||
+              {home?.contents?.intro?.body ||
                 "Phòng khám thú cưng với đội ngũ bác sĩ tận tâm, trang thiết bị hiện đại và trợ lý ảo hỗ trợ bạn 24/7."}
             </p>
             <div className="mt-6 flex items-center gap-3">
@@ -244,7 +244,7 @@ export function SiteFooter() {
                     </span>
                     <span className="text-[15px] font-semibold">
                       <span className="sr-only">
-                        {home?.contents.hotline?.title || "Hotline"}:{" "}
+                        {home?.contents?.hotline?.title || "Hotline"}:{" "}
                       </span>
                       {hotline}
                     </span>

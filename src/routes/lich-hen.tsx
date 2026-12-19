@@ -83,7 +83,7 @@ const vnWeekday = new Intl.DateTimeFormat("vi-VN", {
 
 // Lưới cột dùng chung cho dòng tên cột và từng dòng lịch hẹn (máy tính)
 const columns =
-  "md:grid md:grid-cols-[40px_112px_116px_minmax(100px,0.9fr)_minmax(130px,1.1fr)_116px_136px_104px_104px_148px] md:items-center md:gap-4";
+  "md:grid md:grid-cols-[32px_96px_100px_minmax(72px,0.8fr)_minmax(104px,1fr)_108px_120px_84px_92px_128px] md:items-center md:gap-3";
 
 /** Nhãn trạng thái nhỏ trong bảng: cùng cỡ chữ, khác màu theo trạng thái */
 const pill = (tone: "ok" | "warn" | "info" | "danger" | "muted") =>
@@ -355,9 +355,9 @@ function MyAppointmentsPage() {
           data-reveal
           className="mt-3 overflow-hidden rounded-[28px] bg-card shadow-[0_28px_64px_-44px_rgb(0_0_0/0.55)] ring-1 ring-border"
         >
-          {/* Nhiều cột: màn hẹp thì cuộn ngang, hàng tên cột cuộn cùng danh sách để không lệch cột */}
+          {/* Nhiều cột: màn hẹp thì cuộn ngang ở đúng một chỗ (khung ngoài). Khung trong rộng bằng bảng (w-max) và chỉ cuộn dọc, nên không hiện thanh cuộn ngang thứ hai */}
           <div className="md:overflow-x-auto md:[scrollbar-width:thin]">
-            <div className="md:min-w-[1180px]">
+            <div className="md:w-max md:min-w-full">
               <div
                 className={cn(
                   "hidden border-b border-border bg-surface-2/70 px-5 py-3.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
@@ -380,7 +380,7 @@ function MyAppointmentsPage() {
                 role="region"
                 aria-label="Danh sách lịch hẹn"
                 tabIndex={0}
-                className="max-h-[max(360px,calc(100dvh-420px))] overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="max-h-[max(360px,calc(100dvh-420px))] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 {isLoading || loading ? (
                   <div className="space-y-3 p-4" aria-busy="true">

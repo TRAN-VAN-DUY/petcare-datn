@@ -48,9 +48,10 @@ DLC -> services : Bỏ id dịch vụ không còn cung cấp
 DLC -> pets : Khớp tên bé trong danh sách bé của khách
 DLC -> users : Tìm bác sĩ theo tên (nếu khách nói)
 note right of DLC
-  Câu gõ bắt đầu lịch mới là "đặt nhanh":
-  tự chọn dịch vụ mặc định, bác sĩ ít ca nhất,
-  thanh toán tại quầy, đặt luôn không cần Xác nhận.
+  Chỉ ghi thông tin khách đã nói. Thiếu dịch vụ,
+  bé (kể cả khi khách chỉ có một bé), ngày, giờ,
+  bác sĩ hay cách thanh toán thì hiện thẻ hỏi lại;
+  khách bấm Xác nhận ở thẻ tóm tắt mới đặt lịch.
 end note
 loop Còn bước thiếu: dịch vụ → bé → ngày → giờ → bác sĩ → thanh toán → liên hệ
   opt Bước ngày khám

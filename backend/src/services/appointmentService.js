@@ -297,6 +297,10 @@ export const AppointmentService = {
     });
     const detail = await getAppointmentDetail(appointmentId);
     await NotificationService.appointmentChanged(detail);
+    // Lịch đã thật sự đặt (tại quầy, hoặc online đã trả tiền) thì gửi email báo giờ mới
+    if (detail.payment_method === 'COUNTER' || detail.payment_status === 'PAID') {
+      MailService.appointmentChanged(detail, detail.services);
+    }
     return detail;
   },
 
@@ -326,7 +330,13 @@ export const AppointmentService = {
     await AppointmentModel.setStatus(appointmentId, status, status === 'CANCELLED' ? cancelReason.trim() : null);
     if (status === 'CANCELLED') await PaymentModel.cancelPendingByAppointment(appointmentId);
     const detail = await getAppointmentDetail(appointmentId);
-    if (status === 'CANCELLED' && a.status !== 'CANCELLED') NotificationService.appointmentCancelled(detail);
+    if (status === 'CANCELLED' && a.status !== 'CANCELLED') {
+      NotificationService.appointmentCancelled(detail);
+      // Lịch đã thật sự đặt (tại quầy, hoặc online đã trả tiền) thì gửi email xác nhận hủy kèm lý do
+      if (detail.payment_method === 'COUNTER' || detail.payment_status === 'PAID') {
+        MailService.appointmentCancelled(detail, detail.services);
+      }
+    }
     return detail;
   },
 

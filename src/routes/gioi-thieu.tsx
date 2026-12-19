@@ -61,7 +61,7 @@ function AboutPage() {
   const teamDoctors = [...(doctors ?? [])].sort(
     (x, y) => (y.experience_years ?? 0) - (x.experience_years ?? 0),
   );
-  const intro = home?.contents.intro;
+  const intro = home?.contents?.intro;
 
   return (
     <div data-reveal-replay="">

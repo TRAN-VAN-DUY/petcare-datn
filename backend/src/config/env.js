@@ -86,8 +86,6 @@ export const env = {
   // Số phút sau giờ hẹn mà khách chưa check-in thì lịch hẹn tự hủy.
   autoCancelMinutes: num(process.env.AUTO_CANCEL_MINUTES, 15),
   clinicHotline: process.env.CLINIC_HOTLINE || '1900 0000',
-  // Đặt lịch nhanh qua chat: khách không nói dịch vụ thì đặt dịch vụ này.
-  chatDefaultService: process.env.CHAT_DEFAULT_SERVICE || 'Khám tổng quát',
 };
 
 if (!env.jwtSecret || env.jwtSecret.length < 32) {

@@ -20,10 +20,7 @@ if (Người chat là tài khoản CUSTOMER?) then (không)
   stop
 endif
 :Lọc giá trị đúng định dạng; đối chiếu\n**services**, **pets** (bé của khách), **users** (bác sĩ);
-if (Lịch mới từ câu gõ?) then (có)
-  :Bật đặt nhanh: tự chọn dịch vụ mặc định,\nbác sĩ ít ca nhất, thanh toán tại quầy;
-else (đang đặt dở)
-endif
+:Chỉ ghi vào bản nháp thông tin khách đã nói,\nkhông tự chọn dịch vụ, bé, bác sĩ, thanh toán;
 while (Còn bước thiếu?\n(dịch vụ → bé → ngày → giờ\n→ bác sĩ → thanh toán → liên hệ)) is (còn)
   if (Ngày khách gõ hoặc chọn đã qua, quá 60 ngày,\nhoặc là thứ Bảy, Chủ nhật?) then (có)
     :Báo "Phòng khám chỉ làm việc từ thứ Hai\nđến thứ Sáu" (hoặc lý do khác), bỏ ngày;
@@ -36,13 +33,10 @@ while (Còn bước thiếu?\n(dịch vụ → bé → ngày → giờ\n→ bác
   :Bấm chọn trên thẻ hoặc nhắn tiếp\n(ví dụ "đổi sang 3h chiều");
   |Hệ thống|
 endwhile (đủ)
-if (Đặt nhanh?) then (không)
-  :Hiện thẻ tóm tắt;
-  |Khách hàng|
-  :Bấm Xác nhận;
-  |Hệ thống|
-else (có)
-endif
+:Hiện thẻ tóm tắt;
+|Khách hàng|
+:Bấm Xác nhận;
+|Hệ thống|
 :Gọi book (nguồn CHAT): kiểm tra ngày làm việc,\nkhóa dòng bác sĩ trong **users**,\nkiểm tra lại **appointments** trong một giao dịch;
 if (Còn trống?) then (không)
   :Báo lý do, xóa giờ và bác sĩ trong bản nháp,\nquay lại bước chọn giờ;
