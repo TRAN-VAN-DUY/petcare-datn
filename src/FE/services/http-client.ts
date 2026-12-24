@@ -8,7 +8,7 @@
  *   (cookie bên thứ ba hay bị trình duyệt chặn). Token lưu trong localStorage.
  */
 
-const REMOTE_API_URL = (
+export const REMOTE_API_URL = (
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ??
   "https://thu-cung-4amj.onrender.com/api"
 ).replace(/\/$/, "");

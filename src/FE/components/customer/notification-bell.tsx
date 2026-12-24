@@ -20,8 +20,9 @@ const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible
 
 /**
  * Chuông thông báo trên header (tài khoản khách, admin đang xem trang khách).
- * GET /me/notifications trả 20 thông báo mới nhất. Backend còn đẩy thông báo mới qua Socket.IO;
- * ở đây chưa dùng thư viện socket nên hỏi lại định kỳ. Cộng thêm thông báo dựng từ lịch hẹn.
+ * GET /me/notifications trả 20 thông báo mới nhất. Thông báo mới đến qua Socket.IO
+ * (hook useRealtime làm mới truy vấn này ngay); hỏi lại định kỳ chỉ để dự phòng khi mất kết nối.
+ * Cộng thêm thông báo dựng từ lịch hẹn.
  */
 export function NotificationBell() {
   const { user } = useAuth();

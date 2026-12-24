@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "@/FE/lib/lovable-error-reporting";
 import { AuthProvider, staffPortalPath, useAuth, useRememberedPortal } from "@/FE/hooks/useAuth";
 import { useScrollReveal } from "@/FE/hooks/use-scroll-reveal";
+import { useRealtime } from "@/FE/hooks/use-realtime";
 import { SiteHeader } from "@/FE/components/layout/site-header";
 import { AnnouncementBar } from "@/FE/components/layout/announcement-bar";
 import { SiteFooter } from "@/FE/components/layout/site-footer";
@@ -178,6 +179,12 @@ function CustomerSiteGate({ children }: { children: ReactNode }) {
   return portal ? null : <>{children}</>;
 }
 
+/** Kết nối Socket.IO: thông báo mới hiện ngay, không chờ lần hỏi lại định kỳ */
+function Realtime() {
+  useRealtime();
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -193,6 +200,7 @@ function RootComponent() {
     return (
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
+          <Realtime />
           <Outlet />
           <Toaster position="top-right" richColors />
         </AuthProvider>
@@ -203,6 +211,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <Realtime />
         <CustomerSiteGate>
           <ScrollProgress />
           <CursorGlow />

@@ -33,6 +33,8 @@ export default defineConfig({
       strictPort: true,
       proxy: {
         "/api": { target: apiOrigin, changeOrigin: true, secure: true },
+        // Socket.IO (thông báo, chat thời gian thực) đi cùng đường proxy, ws: true để chuyển cả WebSocket
+        "/socket.io": { target: apiOrigin, changeOrigin: true, secure: true, ws: true },
       },
     },
     // Đóng gói sẵn các thư viện chỉ một số trang mới dùng (thanh kéo giá, ô chọn…). Nếu không,

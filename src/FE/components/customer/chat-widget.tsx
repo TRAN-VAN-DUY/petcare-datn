@@ -23,6 +23,7 @@ import {
 import { useServices } from "@/FE/hooks/queries/use-public";
 import { ACTIVE_CARD_TYPES, ChatBookingCard } from "@/FE/components/customer/chat-booking-card";
 import { cn } from "@/FE/lib/utils";
+import { useChatRealtime } from "@/FE/hooks/use-realtime";
 import { TypingText } from "@/FE/components/customer/typing-text";
 import { ChatHistory } from "@/FE/components/customer/chat-history";
 
@@ -248,6 +249,11 @@ export function ChatWidget() {
     [conversationId, runBookingAction],
   );
   const onCardAction = useCallback((body: ChatBookingAction) => void act(body), [act]);
+
+  // Socket.IO: tin nhắn mới và trạng thái hội thoại được đẩy về ngay.
+  // merge() gộp theo id nên tin đã có từ phản hồi HTTP không bị lặp.
+  const onSocketMessage = useCallback((m: Message) => setMessages((prev) => merge(prev, [m])), []);
+  useChatRealtime(conversationId, onSocketMessage, setConversation);
 
   // Chỉ thẻ của bước đang đặt dở (thẻ cuối cùng của chatbot) mới bấm được; các thẻ cũ thu gọn
   const activeCardId = useMemo(() => {
