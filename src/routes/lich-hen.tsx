@@ -83,7 +83,7 @@ const vnWeekday = new Intl.DateTimeFormat("vi-VN", {
 
 // Lưới cột dùng chung cho dòng tên cột và từng dòng lịch hẹn (máy tính)
 const columns =
-  "md:grid md:grid-cols-[32px_96px_100px_minmax(72px,0.8fr)_minmax(104px,1fr)_108px_120px_84px_92px_128px] md:items-center md:gap-3";
+  "md:grid md:grid-cols-[32px_92px_100px_minmax(64px,0.7fr)_minmax(104px,1fr)_100px_120px_84px_88px_124px] md:items-center md:gap-3";
 
 /** Nhãn trạng thái nhỏ trong bảng: cùng cỡ chữ, khác màu theo trạng thái */
 const pill = (tone: "ok" | "warn" | "info" | "danger" | "muted") =>
@@ -355,9 +355,9 @@ function MyAppointmentsPage() {
           data-reveal
           className="mt-3 overflow-hidden rounded-[28px] bg-card shadow-[0_28px_64px_-44px_rgb(0_0_0/0.55)] ring-1 ring-border"
         >
-          {/* Nhiều cột: màn hẹp thì cuộn ngang ở đúng một chỗ (khung ngoài). Khung trong rộng bằng bảng (w-max) và chỉ cuộn dọc, nên không hiện thanh cuộn ngang thứ hai */}
+          {/* Bảng vừa khung trên laptop; chỉ màn hẹp hơn 1056px mới cuộn ngang ở khung ngoài */}
           <div className="md:overflow-x-auto md:[scrollbar-width:thin]">
-            <div className="md:w-max md:min-w-full">
+            <div className="md:min-w-[1056px]">
               <div
                 className={cn(
                   "hidden border-b border-border bg-surface-2/70 px-5 py-3.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
